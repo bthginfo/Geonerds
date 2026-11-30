@@ -68,7 +68,8 @@ export type GameId =
   | "place-trails"
   | "geo-brackets"
   | "atlas-blast"
-  | "rare-finds";
+  | "rare-finds"
+  | "city-finder";
 
 export type Difficulty = "easy" | "medium" | "hard";
 

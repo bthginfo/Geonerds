@@ -8,6 +8,7 @@ import { PLACE_TRAILS_MESSAGES } from "@/games/place-trails/messages";
 import { GEO_BRACKETS_MESSAGES } from "@/games/geo-brackets/messages";
 import { ATLAS_BLAST_MESSAGES } from "@/games/atlas-blast/messages";
 import { RARE_FINDS_MESSAGES } from "@/games/rare-finds/messages";
+import { CITY_FINDER_MESSAGES } from "@/games/city-finder/messages";
 
 type Dict = Record<string, string>;
 
@@ -22,6 +23,7 @@ export const messages: Record<Locale, Dict> = {
     ...GEO_BRACKETS_MESSAGES.en,
     ...ATLAS_BLAST_MESSAGES.en,
     ...RARE_FINDS_MESSAGES.en,
+    ...CITY_FINDER_MESSAGES.en,
     "neighbors.reveal": "Reveal another clue",
     "neighbors.clues": "{n} of {max} clues revealed",
     "neighbors.worth": "Worth {pts} pts",
@@ -792,6 +794,7 @@ export const messages: Record<Locale, Dict> = {
     ...GEO_BRACKETS_MESSAGES.de,
     ...ATLAS_BLAST_MESSAGES.de,
     ...RARE_FINDS_MESSAGES.de,
+    ...CITY_FINDER_MESSAGES.de,
     "neighbors.reveal": "Weiteren Hinweis aufdecken",
     "neighbors.clues": "{n} von {max} Hinweisen aufgedeckt",
     "neighbors.worth": "Wert: {pts} Pkt",
