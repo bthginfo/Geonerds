@@ -30,6 +30,7 @@ import {
   Brackets,
   Blocks,
   Gem,
+  Building2,
   type LucideIcon,
 } from "lucide-react";
 import type { AnswerMode, GameId } from "@/lib/types";
@@ -334,6 +335,16 @@ export const GAMES: GameConfig[] = [
     supportsTimed: false,
     variants: { labelKey: "puzzle.variantLabel", default: "daily", options: ["daily", "endless"] },
     setupNoteKey: "rarefinds.setupNote",
+  },
+  {
+    id: "city-finder",
+    featuredSince: "2026-11-30T19:00:00Z",
+    icon: Building2,
+    gradient: "from-sky-500 via-cyan-500 to-emerald-500",
+    supportsDifficulty: true,
+    countOptions: [5, 10, 20, 0],
+    supportsTimed: false,
+    setupNoteKey: "cityfinder.setupNote",
   },
   {
     id: "atlas-blast",

@@ -1,4 +1,5 @@
 import { feature } from "topojson-client";
+import { geoArea } from "d3-geo";
 import { geometryAreaScore } from "@/lib/geometry";
 import { COMPANION_FEATURE_NAMES, mergedCompanionGeometries } from "@/lib/geo-companions";
 
@@ -10,6 +11,20 @@ export interface CountryFeature {
 }
 
 type Resolution = "10m" | "50m" | "110m";
+
+/**
+ * A few tiny Natural Earth islets (Maldives at 1:10m) have reversed winding, so
+ * d3 reads them as "the whole globe minus the islet" and floods any map that
+ * draws them. No real country part covers more than a hemisphere, so such small
+ * inverted rings are dropped.
+ */
+export function dropInvertedIslets(geometry: GeoJSON.Geometry): GeoJSON.Geometry {
+  const inverted = (polygon: GeoJSON.Position[][]) => polygon[0].length <= 16 && geoArea({ type: "Polygon", coordinates: polygon }) > 2 * Math.PI;
+  if (geometry.type === "Polygon") return geometry;
+  if (geometry.type !== "MultiPolygon") return geometry;
+  const kept = geometry.coordinates.filter((polygon) => !inverted(polygon));
+  return kept.length === geometry.coordinates.length || kept.length === 0 ? geometry : { ...geometry, coordinates: kept };
+}
 
 const caches: Partial<Record<Resolution, Promise<CountryFeature[]>>> = {};
 
@@ -34,7 +49,7 @@ export function loadCountries(res: Resolution = "50m"): Promise<CountryFeature[]
           .filter((f) => f.id != null || !COMPANION_FEATURE_NAMES.has(f.properties?.name ?? ""))
           .map((f) => {
             const replacement = f.id != null ? merged.get(String(f.id)) : undefined;
-            return replacement ? { ...f, geometry: replacement } : f;
+            return { ...f, geometry: dropInvertedIslets(replacement ?? f.geometry) };
           });
       });
     caches[res] = request.catch((error) => {
