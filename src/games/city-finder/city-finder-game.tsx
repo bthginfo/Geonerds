@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, Check, Loader2, MapPin, Minus, RotateCcw, Star, Waypoints, X } from "lucide-react";
+import { ArrowRight, Check, Eraser, Loader2, MapPin, Minus, PenLine, RotateCcw, Star, Waypoints, X } from "lucide-react";
 import type { PlayHandlers } from "@/components/game/game-shell";
 import { GameTopBar, ProgressBar, RoundPill, ScorePill, StreakPill } from "@/components/game/hud";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,8 @@ import {
 } from "./logic";
 import { playRegionPoints } from "./projection";
 import { loadRegions, regionAt, regionBonus, regionName, regionOfCity, type Region, type RegionSet } from "./regions";
+import { DrawPad, type DrawResult } from "./draw-pad";
+import { drawFrameKm, drawableCities, loadCityShapes, loadShapeIndex, shapePoints, shapeShare, type CityShape } from "./shapes";
 
 const STORAGE_KEY = "geonerds-city-finder-country";
 
@@ -30,6 +32,8 @@ interface Run {
   cca3: string;
   ccn3: string;
   cities: City[];
+  /** Every listed city of the country (the map frame); `cities` may be a subset (Draw the city). */
+  allCities: City[];
   rounds: City[];
   scale: number;
   startedAt: number;
@@ -45,6 +49,13 @@ interface RoundResult {
   pinRegion?: Region | null;
   cityRegion?: Region | null;
   bonus: number;
+  /** Draw mode: overlap of the drawing with the built-up area, and its points. */
+  shape?: { iou: number; points: number; drawn: LngLat[] };
+}
+
+/** Draw mode: location and shape weigh the same for the round's verdict. */
+function combinedShare(entry: RoundResult): number {
+  return entry.shape ? (entry.score.share + shapeShare(entry.shape.iou)) / 2 : entry.score.share;
 }
 
 function readStoredCountry(): string | null {
@@ -68,7 +79,8 @@ function countryGeometry(features: readonly CountryFeature[], ccn3: string): Geo
 export function CityFinderGame(handlers: PlayHandlers) {
   const { difficulty, roundCount, practice, onExit, onFinish } = handlers;
   const withRegions = handlers.variant === "regions";
-  const variant = withRegions ? "regions" : "classic";
+  const drawMode = handlers.variant === "draw";
+  const variant = withRegions ? "regions" : drawMode ? "draw" : "classic";
   const { t, locale } = useT();
   const reducedMotion = useReducedMotion();
   const [data, setData] = useState<CityData | null>(null);
@@ -79,6 +91,12 @@ export function CityFinderGame(handlers: PlayHandlers) {
   const [mapAttempt, setMapAttempt] = useState(0);
   const [regionSet, setRegionSet] = useState<{ cca3: string; set: RegionSet } | null>(null);
   const [regionsFailed, setRegionsFailed] = useState(false);
+  const [shapeIndex, setShapeIndex] = useState<Record<string, string[]> | null>(null);
+  const [shapeIndexFailed, setShapeIndexFailed] = useState(false);
+  const [cityShapes, setCityShapes] = useState<{ cca3: string; shapes: Record<string, CityShape> } | null>(null);
+  const [shapesFailed, setShapesFailed] = useState(false);
+  const [draft, setDraft] = useState<DrawResult | null>(null);
+  const [clears, setClears] = useState(0);
   const [seed] = useState(() => handlers.seed ?? newRunSeed());
   const [run, setRun] = useState<Run | null>(null);
   const [phase, setPhase] = useState<"pick" | "play" | "summary">("pick");
@@ -122,31 +140,58 @@ export function CityFinderGame(handlers: PlayHandlers) {
   }, [withRegions, runCountry, mapAttempt]);
   const regions = withRegions && regionSet && regionSet.cca3 === runCountry ? regionSet.set : null;
 
+  useEffect(() => {
+    if (!drawMode) return;
+    let active = true;
+    loadShapeIndex()
+      .then((index) => { if (active) setShapeIndex(index); })
+      .catch(() => { if (active) setShapeIndexFailed(true); });
+    return () => { active = false; };
+  }, [drawMode]);
+  useEffect(() => {
+    if (!drawMode || !runCountry) return;
+    let active = true;
+    loadCityShapes(runCountry)
+      .then((shapes) => { if (active) setCityShapes({ cca3: runCountry, shapes }); })
+      .catch(() => { if (active) setShapesFailed(true); });
+    return () => { active = false; };
+  }, [drawMode, runCountry, mapAttempt]);
+  const shapes = drawMode && cityShapes && cityShapes.cca3 === runCountry ? cityShapes.shapes : null;
+  const playable = useMemo(
+    () => (data ? (drawMode ? (shapeIndex ? drawableCities(data.countries, shapeIndex) : null) : data.countries) : null),
+    [data, drawMode, shapeIndex],
+  );
+
   const country = run ? getCountryByCca3(run.cca3) : undefined;
   const countryLabel = country ? countryName(country, locale) : "";
   const framePoints = useMemo(
-    () => (run && features ? playRegionPoints(countryGeometry(features, run.ccn3), run.cities.map(cityLngLat)) : []),
+    () => (run && features ? playRegionPoints(countryGeometry(features, run.ccn3), run.allCities.map(cityLngLat)) : []),
     [run, features],
   );
 
   const total = run?.rounds.length ?? 0;
   const city = run?.rounds[index];
   const result = results[index];
-  const revealed = Boolean(result);
-  const score = results.reduce((sum, entry) => sum + entry.score.points + entry.bonus, 0);
+  /** Draw mode, step 2: the location is scored, the drawing is still open. */
+  const drawing = drawMode && Boolean(result) && !result?.shape;
+  const revealed = Boolean(result) && !drawing;
+  const shape = drawMode && city && shapes ? shapes[city.n] ?? null : null;
+  const score = results.reduce((sum, entry) => sum + entry.score.points + entry.bonus + (entry.shape?.points ?? 0), 0);
   const regionHits = results.filter((entry) => entry.cityRegion && entry.pinRegion?.id === entry.cityRegion.id).length;
   const pinRegion = withRegions && pin ? regionAt(pin, regions) : null;
-  const correct = results.filter((entry) => entry.score.correct).length;
+  const done = drawMode ? results.filter((entry) => entry.shape) : results;
+  const isCorrect = (entry: RoundResult) => (drawMode ? combinedShare(entry) >= 0.5 : entry.score.correct);
+  const correct = done.filter(isCorrect).length;
   let streak = 0;
   let bestStreak = 0;
-  for (const entry of results) {
-    streak = entry.score.correct ? streak + 1 : 0;
+  for (const entry of done) {
+    streak = isCorrect(entry) ? streak + 1 : 0;
     bestStreak = Math.max(bestStreak, streak);
   }
 
   function start(cca3: string) {
-    if (!data) return;
-    const cities = data.countries[cca3];
+    if (!data || !playable) return;
+    const cities = playable[cca3];
     const info = getCountryByCca3(cca3);
     if (!cities?.length || !info?.ccn3) return;
     storeCountry(cca3);
@@ -154,6 +199,7 @@ export function CityFinderGame(handlers: PlayHandlers) {
       cca3,
       ccn3: String(info.ccn3).padStart(3, "0"),
       cities,
+      allCities: data.countries[cca3],
       rounds: dealRounds(cities, difficulty, roundCount, seed, cca3),
       scale: scaleKm(cityPool(cities, difficulty)),
       startedAt: Date.now(),
@@ -161,13 +207,14 @@ export function CityFinderGame(handlers: PlayHandlers) {
     answeredRef.current = -1;
     setIndex(0);
     setPin(null);
+    setDraft(null);
     setResults([]);
     setPhase("play");
     window.scrollTo({ top: 0 });
   }
 
   function confirm() {
-    if (!run || !city || !pin || revealed || phase !== "play" || answeredRef.current === index || (withRegions && !regions)) return;
+    if (!run || !city || !pin || result || phase !== "play" || answeredRef.current === index || (withRegions && !regions) || (drawMode && !shape)) return;
     answeredRef.current = index;
     const distance = haversineKm(pin, cityLngLat(city));
     const graded = scoreGuess(distance, run.scale, difficulty, practice);
@@ -176,8 +223,27 @@ export function CityFinderGame(handlers: PlayHandlers) {
     const bonus = regionBonus(graded.points, Boolean(trueRegion && guessRegion?.id === trueRegion.id));
     const entry: RoundResult = { city, guess: pin, distance, score: graded, accuracy: accuracyOf(graded), pinRegion: guessRegion, cityRegion: trueRegion, bonus };
     setResults((list) => (list.length === index ? [...list, entry] : list));
-    if (index + 1 >= total) setEndedAt(Date.now());
+    if (index + 1 >= total && !drawMode) setEndedAt(Date.now());
     if (graded.correct) { sound.correct(); haptic.success(); } else { sound.wrong(); haptic.error(); }
+    focusNext();
+  }
+
+  /** Draw mode, step 2: score the drawing against the built-up area. */
+  function submitDrawing() {
+    if (!drawing || !draft || !result || result.shape) return;
+    const points = shapePoints(draft.iou, difficulty, practice);
+    setResults((list) => list.map((entry, i) => {
+      if (i !== index || entry.shape) return entry;
+      const next: RoundResult = { ...entry, shape: { iou: draft.iou, points, drawn: draft.drawn } };
+      const share = combinedShare(next);
+      return { ...next, accuracy: accuracyOf({ share, perfect: share >= 0.9, correct: share >= 0.5 }) };
+    }));
+    if (index + 1 >= total) setEndedAt(Date.now());
+    if (shapeShare(draft.iou) >= 0.5) { sound.correct(); haptic.success(); } else { sound.wrong(); haptic.error(); }
+    focusNext();
+  }
+
+  function focusNext() {
     requestAnimationFrame(() => {
       const button = nextRef.current;
       if (!button) return;
@@ -197,6 +263,7 @@ export function CityFinderGame(handlers: PlayHandlers) {
     }
     setIndex(index + 1);
     setPin(null);
+    setDraft(null);
   }
 
   function finish() {
@@ -223,6 +290,10 @@ export function CityFinderGame(handlers: PlayHandlers) {
       if (target?.closest("input, textarea, select, [contenteditable='true'], [role='dialog'], [aria-modal='true']")) return;
       const step = event.shiftKey ? 48 : 12;
       const arrows: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+      if (drawing) {
+        if (event.key === "Enter" && !event.repeat && !target?.closest("button, a")) { event.preventDefault(); submitDrawing(); }
+        return;
+      }
       if (arrows[event.key]) {
         if (revealed) return;
         event.preventDefault();
@@ -242,8 +313,8 @@ export function CityFinderGame(handlers: PlayHandlers) {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  if (dataFailed) return <GameLoadState onExit={onExit} failed />;
-  if (!data) return <GameLoadState onExit={onExit} />;
+  if (dataFailed || (drawMode && shapeIndexFailed)) return <GameLoadState onExit={onExit} failed />;
+  if (!data || !playable) return <GameLoadState onExit={onExit} />;
 
   const title = t("games.city-finder.name");
 
@@ -251,7 +322,7 @@ export function CityFinderGame(handlers: PlayHandlers) {
     return (
       <div className="geo-workbench flex flex-1 flex-col">
         <GameTopBar title={title} onExit={onExit} />
-        <CountryPicker countries={data.countries} difficulty={difficulty} roundCount={roundCount} initial={initialCountry} onPick={start} />
+        <CountryPicker countries={playable} difficulty={difficulty} roundCount={roundCount} initial={initialCountry} onPick={start} />
       </div>
     );
   }
@@ -261,13 +332,13 @@ export function CityFinderGame(handlers: PlayHandlers) {
   const flag = country?.cca2.toLowerCase() ?? "";
   const rName = (region: Region | null | undefined) => (region ? regionName(region, locale) : null);
 
-  const mapReady = Boolean(features && (!withRegions || regions));
+  const mapReady = Boolean(features && (!withRegions || regions) && (!drawMode || shapes));
   const mapArea = (content: React.ReactNode) => mapReady ? content : (
     <div className="flex h-full items-center justify-center p-5 text-center">
-      {mapFailed || (withRegions && regionsFailed) ? (
+      {mapFailed || (withRegions && regionsFailed) || (drawMode && shapesFailed) ? (
         <div role="alert" className="max-w-xs">
           <p className="text-sm leading-relaxed">{t("cityfinder.map.failed")}</p>
-          <Button className="mt-3" onClick={() => { setMapFailed(false); setRegionsFailed(false); setMapAttempt((attempt) => attempt + 1); }}>
+          <Button className="mt-3" onClick={() => { setMapFailed(false); setRegionsFailed(false); setShapesFailed(false); setMapAttempt((attempt) => attempt + 1); }}>
             <RotateCcw className="h-4 w-4" aria-hidden />{t("cityfinder.retry")}
           </Button>
         </div>
@@ -300,6 +371,7 @@ export function CityFinderGame(handlers: PlayHandlers) {
             <span className="rounded-full bg-primary/10 px-3 py-1 text-primary tabular-nums">
               {practice ? t("cityfinder.summary.practice") : t("cityfinder.summary.points", { score: formatNumber(score, locale) })}
             </span>
+            {drawMode && <span className="rounded-full bg-muted px-3 py-1 text-foreground">{t("cityfinder.draw.average", { percent: Math.round((100 * results.reduce((sum, entry) => sum + (entry.shape?.iou ?? 0), 0)) / Math.max(1, results.length)) })}</span>}
             {withRegions && <span className="rounded-full bg-muted px-3 py-1 text-foreground">{t("cityfinder.summary.regions", { n: regionHits, total: results.length })}</span>}
             {collected && <span className="rounded-full bg-success/10 px-3 py-1 text-success">{t("cityfinder.summary.collection", { country: countryLabel })}</span>}
           </div>
@@ -338,13 +410,14 @@ export function CityFinderGame(handlers: PlayHandlers) {
                     <AccuracyIcon accuracy={entry.accuracy} />{t(`cityfinder.verdict.${entry.accuracy}`)}
                   </span>
                   <span className="block text-xs tabular-nums text-muted-foreground">
-                    {t("cityfinder.off", { km: km(entry.distance) })}{!practice && <> · {t("cityfinder.points", { points: entry.score.points + entry.bonus })}</>}
+                    {t("cityfinder.off", { km: km(entry.distance) })}{!practice && <> · {t("cityfinder.points", { points: entry.score.points + entry.bonus + (entry.shape?.points ?? 0) })}</>}
+                    {entry.shape && <span className="block">{t("cityfinder.draw.overlapShort", { percent: Math.round(entry.shape.iou * 100) })}</span>}
                   </span>
                 </span>
               </li>
             ))}
           </ol>
-          <p className="mt-4 text-center text-xs text-muted-foreground">{t(withRegions ? "cityfinder.attributionRegions" : "cityfinder.attribution")}</p>
+          <p className="mt-4 text-center text-xs text-muted-foreground">{t(withRegions ? "cityfinder.attributionRegions" : drawMode ? "cityfinder.attributionDraw" : "cityfinder.attribution")}</p>
         </section>
       </div>
     );
@@ -369,7 +442,7 @@ export function CityFinderGame(handlers: PlayHandlers) {
       city: cityName(city, locale),
       distance: t("cityfinder.announceDistance", { km: km(result.distance) }),
       points: practice ? "" : t("cityfinder.announcePoints", { points: result.score.points + result.bonus }),
-    }).trim() + (withRegions && result.cityRegion ? ` ${regionVerdict(result)}` : "")
+    }).trim() + (withRegions && result.cityRegion ? ` ${regionVerdict(result)}` : "") + (result.shape ? ` ${t("cityfinder.draw.overlap", { percent: Math.round(result.shape.iou * 100) })}.` : drawing ? ` ${t("cityfinder.draw.hint", { city: cityName(city, locale) })}` : "")
     : withRegions && pinRegion ? t("cityfinder.pinRegion", { region: rName(pinRegion)! }) : "";
 
   return (
@@ -394,7 +467,9 @@ export function CityFinderGame(handlers: PlayHandlers) {
             </span>
           </div>
           <p className="mt-0.5 min-h-5 text-sm text-muted-foreground">
-            {result
+            {drawing
+              ? t("cityfinder.draw.hint", { city: cityName(city, locale) })
+              : result
               ? t("cityfinder.off", { km: km(result.distance) })
               : withRegions && pin
                 ? <span className="inline-flex max-w-full items-center gap-1.5"><Waypoints className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />{pinRegion ? <span className="truncate">{t("cityfinder.pinRegion", { region: rName(pinRegion)! })}</span> : t("cityfinder.pinNoRegion")}</span>
@@ -402,8 +477,20 @@ export function CityFinderGame(handlers: PlayHandlers) {
           </p>
         </div>
 
-        <div className={cn("relative overflow-hidden rounded-2xl border border-border", withRegions ? "h-[clamp(220px,min(58svh,calc(100svh-23rem)),620px)]" : "h-[clamp(220px,min(60svh,calc(100svh-21.5rem)),620px)]")}>
-          {mapArea(features && (
+        <div className={cn("relative overflow-hidden rounded-2xl border border-border", withRegions ? "h-[clamp(220px,min(58svh,calc(100svh-23rem)),620px)]" : drawMode ? "h-[clamp(220px,min(56svh,calc(100svh-25rem)),620px)]" : "h-[clamp(220px,min(60svh,calc(100svh-21.5rem)),620px)]")}>
+          {mapArea(features && (drawMode && result && shape ? (
+            <DrawPad
+              key={`${index}:${clears}`}
+              features={features}
+              ccn3={run.ccn3}
+              centre={cityLngLat(city)}
+              frameKm={drawFrameKm(shape, cityLngLat(city))}
+              shape={shape}
+              result={result.shape ? { iou: result.shape.iou, drawn: result.shape.drawn } : null}
+              onReady={setDraft}
+              label={t("cityfinder.draw.label", { city: cityName(city, locale) })}
+            />
+          ) : (
             <CountryMap
               ref={mapRef}
               features={features}
@@ -423,7 +510,7 @@ export function CityFinderGame(handlers: PlayHandlers) {
               viewKey={`${run.cca3}:${index}`}
               label={t("cityfinder.map.label", { country: countryLabel })}
             />
-          ))}
+          )))}
         </div>
 
         <p className="sr-only" aria-live="polite">{announcement}</p>
@@ -451,7 +538,7 @@ export function CityFinderGame(handlers: PlayHandlers) {
                   transition={{ type: "spring", stiffness: 420, damping: 18 }}
                   className={cn("shrink-0 rounded-full px-2.5 py-1 text-sm font-bold tabular-nums", result.score.points > 0 ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")}
                 >
-                  {t("cityfinder.points", { points: result.score.points + result.bonus })}
+                  {t("cityfinder.points", { points: result.score.points + result.bonus + (result.shape?.points ?? 0) })}
                 </motion.span>
               )}
             </div>
@@ -477,9 +564,35 @@ export function CityFinderGame(handlers: PlayHandlers) {
                 </span>
               </p>
             )}
-            <Button ref={nextRef} size="lg" className="mt-2.5 w-full" onClick={next}>
-              {index + 1 >= total ? t("cityfinder.finish") : t("cityfinder.next")}<ArrowRight className="h-4 w-4" aria-hidden />
-            </Button>
+            {result.shape && (
+              <p className="mt-1.5 flex items-start gap-1.5 text-xs font-semibold leading-snug">
+                <PenLine className="mt-px h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
+                <span>
+                  {t("cityfinder.draw.overlap", { percent: Math.round(result.shape.iou * 100) })}
+                  {!practice && <span className="font-normal text-muted-foreground"> · {t("cityfinder.draw.split", { location: result.score.points, shape: result.shape.points })}</span>}
+                </span>
+              </p>
+            )}
+            {drawing ? (
+              <div className="mt-2.5">
+                <p className="text-xs leading-snug text-muted-foreground">{t("cityfinder.draw.task")}</p>
+                <div className="mt-2 flex gap-2">
+                  <Button variant="outline" size="lg" className="flex-1" onClick={() => { setDraft(null); setClears((n) => n + 1); }}>
+                    <Eraser className="h-4 w-4" aria-hidden />{t("cityfinder.draw.clear")}
+                  </Button>
+                  <Button ref={nextRef} size="lg" className="flex-1" disabled={!draft} onClick={submitDrawing}>
+                    <Check className="h-4 w-4" aria-hidden />{t("cityfinder.draw.done")}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <>
+                {result.shape && <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{t("cityfinder.draw.legend")}</p>}
+                <Button ref={nextRef} size="lg" className="mt-2.5 w-full" onClick={next}>
+                  {index + 1 >= total ? t("cityfinder.finish") : t("cityfinder.next")}<ArrowRight className="h-4 w-4" aria-hidden />
+                </Button>
+              </>
+            )}
           </motion.div>
         ) : (
           <div className="flex flex-col gap-1.5">
