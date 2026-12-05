@@ -1,0 +1,719 @@
+{
+ "source": "Natural Earth 1:10m Admin-1 States, Provinces v5 (public domain)",
+ "sourceSha256": "22d0e3ad85eb3e27f17cabf8ba2d50e554fbc27a87796ff891d958185da62fb5",
+ "simplification": "mapshaper Visvalingam, interval ≈ country span / 1500, TopoJSON quantization 40000",
+ "countries": {
+  "AFG": {
+   "regions": 32,
+   "bytes": 35964
+  },
+  "AGO": {
+   "regions": 18,
+   "bytes": 23489
+  },
+  "ALB": {
+   "regions": 12,
+   "bytes": 15491
+  },
+  "ARE": {
+   "regions": 9,
+   "bytes": 13882,
+   "outside": [
+    "Jebel Ali"
+   ]
+  },
+  "ARG": {
+   "regions": 24,
+   "bytes": 23680,
+   "outside": [
+    "Posadas",
+    "Puerto Deseado"
+   ]
+  },
+  "ARM": {
+   "regions": 11,
+   "bytes": 12079
+  },
+  "AUS": {
+   "regions": 10,
+   "bytes": 22052,
+   "outside": [
+    "Darwin",
+    "Broome"
+   ]
+  },
+  "AUT": {
+   "regions": 9,
+   "bytes": 15531
+  },
+  "AZE": {
+   "regions": 10,
+   "bytes": 15875
+  },
+  "BDI": {
+   "regions": 17,
+   "bytes": 10823
+  },
+  "BEL": {
+   "regions": 11,
+   "bytes": 14375
+  },
+  "BEN": {
+   "regions": 12,
+   "bytes": 10184
+  },
+  "BFA": {
+   "regions": 45,
+   "bytes": 34205
+  },
+  "BGD": {
+   "regions": 7,
+   "bytes": 25423
+  },
+  "BGR": {
+   "regions": 28,
+   "bytes": 25540
+  },
+  "BIH": {
+   "regions": 18,
+   "bytes": 16256
+  },
+  "BLR": {
+   "regions": 7,
+   "bytes": 21013
+  },
+  "BLZ": {
+   "regions": 6,
+   "bytes": 8389
+  },
+  "BOL": {
+   "regions": 9,
+   "bytes": 15558
+  },
+  "BRA": {
+   "regions": 27,
+   "bytes": 34842,
+   "outside": [
+    "Florianópolis"
+   ]
+  },
+  "BTN": {
+   "regions": 20,
+   "bytes": 17563
+  },
+  "BWA": {
+   "regions": 15,
+   "bytes": 10813
+  },
+  "CAF": {
+   "regions": 17,
+   "bytes": 23404
+  },
+  "CAN": {
+   "regions": 13,
+   "bytes": 68934,
+   "outside": [
+    "Victoria",
+    "Prince Rupert",
+    "Nain",
+    "Churchill",
+    "Arviat"
+   ]
+  },
+  "CHE": {
+   "regions": 26,
+   "bytes": 27551
+  },
+  "CHL": {
+   "regions": 16,
+   "bytes": 31290,
+   "outside": [
+    "Ancud"
+   ]
+  },
+  "CHN": {
+   "regions": 32,
+   "bytes": 48968
+  },
+  "CIV": {
+   "regions": 19,
+   "bytes": 28827
+  },
+  "CMR": {
+   "regions": 10,
+   "bytes": 18649
+  },
+  "COD": {
+   "regions": 11,
+   "bytes": 21111
+  },
+  "COG": {
+   "regions": 12,
+   "bytes": 18999
+  },
+  "COL": {
+   "regions": 34,
+   "bytes": 36877
+  },
+  "CRI": {
+   "regions": 7,
+   "bytes": 13826
+  },
+  "CUB": {
+   "regions": 16,
+   "bytes": 26030
+  },
+  "CYP": {
+   "regions": 6,
+   "bytes": 7764
+  },
+  "CZE": {
+   "regions": 14,
+   "bytes": 21573
+  },
+  "DEU": {
+   "regions": 16,
+   "bytes": 36804
+  },
+  "DJI": {
+   "regions": 6,
+   "bytes": 3976
+  },
+  "DNK": {
+   "regions": 5,
+   "bytes": 22518
+  },
+  "DOM": {
+   "regions": 32,
+   "bytes": 18335
+  },
+  "DZA": {
+   "regions": 48,
+   "bytes": 25942
+  },
+  "ECU": {
+   "regions": 23,
+   "bytes": 27751
+  },
+  "EGY": {
+   "regions": 27,
+   "bytes": 21125
+  },
+  "ERI": {
+   "regions": 6,
+   "bytes": 10626
+  },
+  "ESP": {
+   "regions": 18,
+   "bytes": 29372
+  },
+  "EST": {
+   "regions": 15,
+   "bytes": 20336
+  },
+  "ETH": {
+   "regions": 11,
+   "bytes": 20089
+  },
+  "FIN": {
+   "regions": 18,
+   "bytes": 33792
+  },
+  "FJI": {
+   "regions": 5,
+   "bytes": 13391,
+   "outside": [
+    "Suva"
+   ]
+  },
+  "FRA": {
+   "regions": 13,
+   "bytes": 29562,
+   "outside": [
+    "Ajaccio"
+   ]
+  },
+  "GAB": {
+   "regions": 9,
+   "bytes": 16918
+  },
+  "GBR": {
+   "regions": 12,
+   "bytes": 39984,
+   "outside": [
+    "Lerwick"
+   ]
+  },
+  "GEO": {
+   "regions": 12,
+   "bytes": 11892
+  },
+  "GHA": {
+   "regions": 10,
+   "bytes": 18503
+  },
+  "GIN": {
+   "regions": 34,
+   "bytes": 27461
+  },
+  "GMB": {
+   "regions": 6,
+   "bytes": 5987
+  },
+  "GNB": {
+   "regions": 9,
+   "bytes": 18453
+  },
+  "GNQ": {
+   "regions": 7,
+   "bytes": 5430
+  },
+  "GRC": {
+   "regions": 14,
+   "bytes": 39485
+  },
+  "GTM": {
+   "regions": 22,
+   "bytes": 18394
+  },
+  "GUY": {
+   "regions": 10,
+   "bytes": 16237
+  },
+  "HND": {
+   "regions": 18,
+   "bytes": 20737
+  },
+  "HRV": {
+   "regions": 21,
+   "bytes": 31535
+  },
+  "HTI": {
+   "regions": 10,
+   "bytes": 11027
+  },
+  "HUN": {
+   "regions": 43,
+   "bytes": 27371
+  },
+  "IDN": {
+   "regions": 33,
+   "bytes": 41676,
+   "outside": [
+    "Ternate"
+   ]
+  },
+  "IND": {
+   "regions": 35,
+   "bytes": 50101,
+   "outside": [
+    "Kochi"
+   ]
+  },
+  "IRL": {
+   "regions": 34,
+   "bytes": 42714
+  },
+  "IRN": {
+   "regions": 31,
+   "bytes": 31251
+  },
+  "IRQ": {
+   "regions": 18,
+   "bytes": 18325
+  },
+  "ISL": {
+   "regions": 9,
+   "bytes": 28726
+  },
+  "ISR": {
+   "regions": 6,
+   "bytes": 8291
+  },
+  "ITA": {
+   "regions": 20,
+   "bytes": 30245,
+   "outside": [
+    "Cagliari"
+   ]
+  },
+  "JAM": {
+   "regions": 14,
+   "bytes": 8247
+  },
+  "JOR": {
+   "regions": 12,
+   "bytes": 8803
+  },
+  "JPN": {
+   "regions": 47,
+   "bytes": 36910,
+   "outside": [
+    "Hakodate",
+    "Kushiro"
+   ]
+  },
+  "KAZ": {
+   "regions": 16,
+   "bytes": 25442,
+   "outside": [
+    "Baikonur"
+   ]
+  },
+  "KEN": {
+   "regions": 8,
+   "bytes": 14894
+  },
+  "KGZ": {
+   "regions": 8,
+   "bytes": 19817
+  },
+  "KHM": {
+   "regions": 24,
+   "bytes": 25306
+  },
+  "KOR": {
+   "regions": 17,
+   "bytes": 33129
+  },
+  "KWT": {
+   "regions": 6,
+   "bytes": 4226
+  },
+  "LAO": {
+   "regions": 17,
+   "bytes": 22594
+  },
+  "LBN": {
+   "regions": 6,
+   "bytes": 7150
+  },
+  "LBR": {
+   "regions": 15,
+   "bytes": 15758
+  },
+  "LBY": {
+   "regions": 22,
+   "bytes": 13988
+  },
+  "LKA": {
+   "regions": 25,
+   "bytes": 21799
+  },
+  "LSO": {
+   "regions": 10,
+   "bytes": 12258
+  },
+  "LTU": {
+   "regions": 10,
+   "bytes": 18241
+  },
+  "LVA": {
+   "regions": 5,
+   "bytes": 11721
+  },
+  "MAR": {
+   "regions": 16,
+   "bytes": 15304
+  },
+  "MDA": {
+   "regions": 39,
+   "bytes": 23707
+  },
+  "MDG": {
+   "regions": 22,
+   "bytes": 22596
+  },
+  "MEX": {
+   "regions": 33,
+   "bytes": 32088,
+   "outside": [
+    "Acapulco de Juárez"
+   ]
+  },
+  "MLI": {
+   "regions": 9,
+   "bytes": 12996
+  },
+  "MMR": {
+   "regions": 14,
+   "bytes": 34766
+  },
+  "MNG": {
+   "regions": 22,
+   "bytes": 23688
+  },
+  "MOZ": {
+   "regions": 10,
+   "bytes": 17913
+  },
+  "MRT": {
+   "regions": 13,
+   "bytes": 10140
+  },
+  "MWI": {
+   "regions": 27,
+   "bytes": 17683
+  },
+  "MYS": {
+   "regions": 16,
+   "bytes": 17599
+  },
+  "NAM": {
+   "regions": 13,
+   "bytes": 14618
+  },
+  "NER": {
+   "regions": 8,
+   "bytes": 8171
+  },
+  "NGA": {
+   "regions": 37,
+   "bytes": 36309,
+   "outside": [
+    "Lagos"
+   ]
+  },
+  "NIC": {
+   "regions": 17,
+   "bytes": 18141
+  },
+  "NLD": {
+   "regions": 12,
+   "bytes": 16131
+  },
+  "NOR": {
+   "regions": 20,
+   "bytes": 54801,
+   "outside": [
+    "Finnsnes"
+   ]
+  },
+  "NPL": {
+   "regions": 14,
+   "bytes": 18590
+  },
+  "NZL": {
+   "regions": 22,
+   "bytes": 26014
+  },
+  "OMN": {
+   "regions": 11,
+   "bytes": 9952,
+   "outside": [
+    "Sur"
+   ]
+  },
+  "PAK": {
+   "regions": 8,
+   "bytes": 19355
+  },
+  "PAN": {
+   "regions": 12,
+   "bytes": 24870,
+   "outside": [
+    "Jaqué",
+    "El Porvenir"
+   ]
+  },
+  "PER": {
+   "regions": 26,
+   "bytes": 26530,
+   "outside": [
+    "Salaverry"
+   ]
+  },
+  "PHL": {
+   "regions": 17,
+   "bytes": 44576
+  },
+  "PNG": {
+   "regions": 20,
+   "bytes": 26997,
+   "outside": [
+    "Wewak",
+    "Daru"
+   ]
+  },
+  "POL": {
+   "regions": 16,
+   "bytes": 22332
+  },
+  "PRK": {
+   "regions": 11,
+   "bytes": 22731
+  },
+  "PRT": {
+   "regions": 18,
+   "bytes": 21660,
+   "outside": [
+    "Viana do Castelo"
+   ]
+  },
+  "PRY": {
+   "regions": 18,
+   "bytes": 18646
+  },
+  "PSE": {
+   "regions": 2,
+   "bytes": 2923
+  },
+  "ROU": {
+   "regions": 42,
+   "bytes": 38169
+  },
+  "RUS": {
+   "regions": 84,
+   "bytes": 94176,
+   "outside": [
+    "Anadyr",
+    "Dikson"
+   ]
+  },
+  "RWA": {
+   "regions": 5,
+   "bytes": 7118
+  },
+  "SAU": {
+   "regions": 13,
+   "bytes": 17843
+  },
+  "SDN": {
+   "regions": 17,
+   "bytes": 14546
+  },
+  "SEN": {
+   "regions": 14,
+   "bytes": 19162
+  },
+  "SLE": {
+   "regions": 4,
+   "bytes": 10813
+  },
+  "SLV": {
+   "regions": 14,
+   "bytes": 13641
+  },
+  "SOM": {
+   "regions": 14,
+   "bytes": 8975
+  },
+  "SRB": {
+   "regions": 25,
+   "bytes": 35380
+  },
+  "SSD": {
+   "regions": 10,
+   "bytes": 13691
+  },
+  "SUR": {
+   "regions": 10,
+   "bytes": 12505
+  },
+  "SVK": {
+   "regions": 8,
+   "bytes": 15205
+  },
+  "SWE": {
+   "regions": 21,
+   "bytes": 28668
+  },
+  "SWZ": {
+   "regions": 4,
+   "bytes": 4458
+  },
+  "SYR": {
+   "regions": 15,
+   "bytes": 13653
+  },
+  "TCD": {
+   "regions": 22,
+   "bytes": 17472
+  },
+  "TGO": {
+   "regions": 5,
+   "bytes": 7570
+  },
+  "THA": {
+   "regions": 77,
+   "bytes": 53886
+  },
+  "TJK": {
+   "regions": 5,
+   "bytes": 17218
+  },
+  "TKM": {
+   "regions": 5,
+   "bytes": 13502
+  },
+  "TUN": {
+   "regions": 23,
+   "bytes": 18961
+  },
+  "TUR": {
+   "regions": 81,
+   "bytes": 53046
+  },
+  "TWN": {
+   "regions": 21,
+   "bytes": 15810
+  },
+  "TZA": {
+   "regions": 30,
+   "bytes": 28121
+  },
+  "UGA": {
+   "regions": 4,
+   "bytes": 9474
+  },
+  "UKR": {
+   "regions": 25,
+   "bytes": 39860
+  },
+  "URY": {
+   "regions": 19,
+   "bytes": 20075,
+   "outside": [
+    "Colonia del Sacramento"
+   ]
+  },
+  "USA": {
+   "regions": 49,
+   "bytes": 34310,
+   "outside": [
+    "New York City"
+   ]
+  },
+  "UZB": {
+   "regions": 13,
+   "bytes": 16255
+  },
+  "VEN": {
+   "regions": 26,
+   "bytes": 34170,
+   "outside": [
+    "Porlamar"
+   ]
+  },
+  "VNM": {
+   "regions": 63,
+   "bytes": 41801
+  },
+  "YEM": {
+   "regions": 21,
+   "bytes": 17864
+  },
+  "ZAF": {
+   "regions": 9,
+   "bytes": 20529
+  },
+  "ZMB": {
+   "regions": 10,
+   "bytes": 18614
+  },
+  "ZWE": {
+   "regions": 10,
+   "bytes": 18113
+  }
+ }
+}

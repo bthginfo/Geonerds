@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
+import { geoPath } from "d3-geo";
 import { select } from "d3-selection";
 import { zoom, zoomIdentity, type ZoomBehavior } from "d3-zoom";
 import { Maximize, Minus, Plus } from "lucide-react";
@@ -10,6 +11,7 @@ import { clamp } from "@/lib/utils";
 import type { Accuracy, LngLat } from "./logic";
 import { fitAroundControls, frameWidthKm, type ControlsSide, type CountryFrame } from "./projection";
 import { buildMapPaths, type MapFeature } from "./map-paths";
+import type { Region, RegionSet } from "./regions";
 
 export interface CountryMapHandle {
   /** Moves the pin by screen pixels (placing it at the view centre first), panning when it nears the edge. */
@@ -46,6 +48,9 @@ const PALETTE = [
   "[--cf-line:color-mix(in_oklab,var(--foreground)_62%,transparent)]",
   "[--cf-near:color-mix(in_oklab,var(--muted-foreground)_15%,var(--background))] dark:[--cf-near:color-mix(in_oklab,var(--muted-foreground)_11%,var(--background))]",
   "[--cf-near-line:color-mix(in_oklab,var(--muted-foreground)_45%,transparent)]",
+  "[--cf-region-line:color-mix(in_oklab,var(--muted-foreground)_70%,transparent)]",
+  "[--cf-pin:color-mix(in_oklab,var(--primary)_20%,transparent)] dark:[--cf-pin:color-mix(in_oklab,var(--primary)_28%,transparent)]",
+  "[--cf-truth:color-mix(in_oklab,var(--success)_24%,transparent)] dark:[--cf-truth:color-mix(in_oklab,var(--success)_30%,transparent)]",
 ].join(" ");
 const TONE_FILL: Record<Accuracy, string> = {
   perfect: "var(--success)",
@@ -67,6 +72,8 @@ export function CountryMap({
   focus,
   viewKey,
   label,
+  regions,
+  highlights = [],
 }: {
   ref?: Ref<CountryMapHandle>;
   features: readonly MapFeature[];
@@ -85,6 +92,10 @@ export function CountryMap({
   /** Changing it returns to the whole-country view. */
   viewKey: string;
   label: string;
+  /** Regions mode: state/province borders drawn over the country. */
+  regions?: RegionSet | null;
+  /** Regions to tint: the pin's region and, after the reveal, the city's. */
+  highlights?: { region: Region; tone: "pin" | "truth" }[];
 }) {
   const { t } = useT();
   const reducedMotion = useReducedMotion();
@@ -123,6 +134,13 @@ export function CountryMap({
     () => (frame && size ? buildMapPaths(features, ccn3, frame, size.w, size.h) : null),
     [features, ccn3, frame, size],
   );
+  const regionPaths = useMemo(() => {
+    if (!regions || !frame) return null;
+    const path = geoPath(frame.projection).digits(1);
+    const byId = new Map<string, string>();
+    for (const region of regions.regions) byId.set(region.id, path(region.geometry) ?? "");
+    return { borders: path(regions.borders) ?? "", byId };
+  }, [regions, frame]);
   const maxZoom = useMemo(() => (frame && size ? clamp(frameWidthKm(frame, size.w, size.h) / 15, 4, 64) : 8), [frame, size]);
 
   // d3-zoom: wheel, drag and pinch. Taps are handled separately below.
@@ -310,7 +328,19 @@ export function CountryMap({
           onBlur={() => setFocused(false)}
         >
           <rect width={size.w} height={size.h} fill="transparent" />
-          <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>{land}</g>
+          <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
+            {land}
+            {regionPaths && (
+              <g aria-hidden className="pointer-events-none">
+                {highlights.map(({ region, tone }) => (
+                  <path key={`${tone}-${region.id}`} d={regionPaths.byId.get(region.id) ?? ""}
+                    style={{ fill: tone === "truth" ? "var(--cf-truth)" : "var(--cf-pin)", stroke: tone === "truth" ? "var(--success)" : "var(--primary)" }}
+                    strokeWidth={1.6} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+                ))}
+                <path d={regionPaths.borders} fill="none" style={{ stroke: "var(--cf-region-line)" }} strokeWidth={0.9} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+              </g>
+            )}
+          </g>
           <g aria-hidden>
             {links.map((link) => {
               const a = toScreen(link.from, view);
