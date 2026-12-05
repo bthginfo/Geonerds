@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, Check, Loader2, MapPin, Minus, RotateCcw, Star, X } from "lucide-react";
+import { ArrowRight, Check, Loader2, MapPin, Minus, RotateCcw, Star, Waypoints, X } from "lucide-react";
 import type { PlayHandlers } from "@/components/game/game-shell";
 import { GameTopBar, ProgressBar, RoundPill, ScorePill, StreakPill } from "@/components/game/hud";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import {
   type Accuracy, type City, type CityData, type GuessScore, type LngLat,
 } from "./logic";
 import { playRegionPoints } from "./projection";
+import { loadRegions, regionAt, regionBonus, regionName, regionOfCity, type Region, type RegionSet } from "./regions";
 
 const STORAGE_KEY = "geonerds-city-finder-country";
 
@@ -40,6 +41,10 @@ interface RoundResult {
   distance: number;
   score: GuessScore;
   accuracy: Accuracy;
+  /** Regions mode: the pin's region, the city's true region and the bonus earned. */
+  pinRegion?: Region | null;
+  cityRegion?: Region | null;
+  bonus: number;
 }
 
 function readStoredCountry(): string | null {
@@ -62,6 +67,8 @@ function countryGeometry(features: readonly CountryFeature[], ccn3: string): Geo
 
 export function CityFinderGame(handlers: PlayHandlers) {
   const { difficulty, roundCount, practice, onExit, onFinish } = handlers;
+  const withRegions = handlers.variant === "regions";
+  const variant = withRegions ? "regions" : "classic";
   const { t, locale } = useT();
   const reducedMotion = useReducedMotion();
   const [data, setData] = useState<CityData | null>(null);
@@ -70,6 +77,8 @@ export function CityFinderGame(handlers: PlayHandlers) {
   const [features, setFeatures] = useState<CountryFeature[] | null>(null);
   const [mapFailed, setMapFailed] = useState(false);
   const [mapAttempt, setMapAttempt] = useState(0);
+  const [regionSet, setRegionSet] = useState<{ cca3: string; set: RegionSet } | null>(null);
+  const [regionsFailed, setRegionsFailed] = useState(false);
   const [seed] = useState(() => handlers.seed ?? newRunSeed());
   const [run, setRun] = useState<Run | null>(null);
   const [phase, setPhase] = useState<"pick" | "play" | "summary">("pick");
@@ -102,6 +111,17 @@ export function CityFinderGame(handlers: PlayHandlers) {
     return () => { active = false; };
   }, [mapAttempt]);
 
+  const runCountry = run?.cca3;
+  useEffect(() => {
+    if (!withRegions || !runCountry) return;
+    let active = true;
+    loadRegions(runCountry)
+      .then((set) => { if (active) setRegionSet({ cca3: runCountry, set }); })
+      .catch(() => { if (active) setRegionsFailed(true); });
+    return () => { active = false; };
+  }, [withRegions, runCountry, mapAttempt]);
+  const regions = withRegions && regionSet && regionSet.cca3 === runCountry ? regionSet.set : null;
+
   const country = run ? getCountryByCca3(run.cca3) : undefined;
   const countryLabel = country ? countryName(country, locale) : "";
   const framePoints = useMemo(
@@ -113,7 +133,9 @@ export function CityFinderGame(handlers: PlayHandlers) {
   const city = run?.rounds[index];
   const result = results[index];
   const revealed = Boolean(result);
-  const score = results.reduce((sum, entry) => sum + entry.score.points, 0);
+  const score = results.reduce((sum, entry) => sum + entry.score.points + entry.bonus, 0);
+  const regionHits = results.filter((entry) => entry.cityRegion && entry.pinRegion?.id === entry.cityRegion.id).length;
+  const pinRegion = withRegions && pin ? regionAt(pin, regions) : null;
   const correct = results.filter((entry) => entry.score.correct).length;
   let streak = 0;
   let bestStreak = 0;
@@ -145,11 +167,14 @@ export function CityFinderGame(handlers: PlayHandlers) {
   }
 
   function confirm() {
-    if (!run || !city || !pin || revealed || phase !== "play" || answeredRef.current === index) return;
+    if (!run || !city || !pin || revealed || phase !== "play" || answeredRef.current === index || (withRegions && !regions)) return;
     answeredRef.current = index;
     const distance = haversineKm(pin, cityLngLat(city));
     const graded = scoreGuess(distance, run.scale, difficulty, practice);
-    const entry: RoundResult = { city, guess: pin, distance, score: graded, accuracy: accuracyOf(graded) };
+    const guessRegion = withRegions ? regionAt(pin, regions) : null;
+    const trueRegion = withRegions ? regionOfCity(city, regions) : null;
+    const bonus = regionBonus(graded.points, Boolean(trueRegion && guessRegion?.id === trueRegion.id));
+    const entry: RoundResult = { city, guess: pin, distance, score: graded, accuracy: accuracyOf(graded), pinRegion: guessRegion, cityRegion: trueRegion, bonus };
     setResults((list) => (list.length === index ? [...list, entry] : list));
     if (index + 1 >= total) setEndedAt(Date.now());
     if (graded.correct) { sound.correct(); haptic.success(); } else { sound.wrong(); haptic.error(); }
@@ -185,7 +210,7 @@ export function CityFinderGame(handlers: PlayHandlers) {
       bestStreak,
       durationMs: Math.max(500, Math.round((endedAt || Date.now()) - run.startedAt)),
       countryHits: correct * 2 >= rounds ? [run.cca3] : [],
-      mode: run.cca3,
+      mode: `${variant}:${run.cca3}`,
     });
   }
 
@@ -234,13 +259,15 @@ export function CityFinderGame(handlers: PlayHandlers) {
   const label = (entry: City) => (entry.a && entry.r ? t("cityfinder.cityInRegion", { city: cityName(entry, locale), region: entry.r }) : cityName(entry, locale));
   const km = (value: number) => (value < 1 ? "<1" : formatNumber(value, locale));
   const flag = country?.cca2.toLowerCase() ?? "";
+  const rName = (region: Region | null | undefined) => (region ? regionName(region, locale) : null);
 
-  const mapArea = (content: React.ReactNode) => features ? content : (
+  const mapReady = Boolean(features && (!withRegions || regions));
+  const mapArea = (content: React.ReactNode) => mapReady ? content : (
     <div className="flex h-full items-center justify-center p-5 text-center">
-      {mapFailed ? (
+      {mapFailed || (withRegions && regionsFailed) ? (
         <div role="alert" className="max-w-xs">
           <p className="text-sm leading-relaxed">{t("cityfinder.map.failed")}</p>
-          <Button className="mt-3" onClick={() => { setMapFailed(false); setMapAttempt((attempt) => attempt + 1); }}>
+          <Button className="mt-3" onClick={() => { setMapFailed(false); setRegionsFailed(false); setMapAttempt((attempt) => attempt + 1); }}>
             <RotateCcw className="h-4 w-4" aria-hidden />{t("cityfinder.retry")}
           </Button>
         </div>
@@ -273,11 +300,12 @@ export function CityFinderGame(handlers: PlayHandlers) {
             <span className="rounded-full bg-primary/10 px-3 py-1 text-primary tabular-nums">
               {practice ? t("cityfinder.summary.practice") : t("cityfinder.summary.points", { score: formatNumber(score, locale) })}
             </span>
+            {withRegions && <span className="rounded-full bg-muted px-3 py-1 text-foreground">{t("cityfinder.summary.regions", { n: regionHits, total: results.length })}</span>}
             {collected && <span className="rounded-full bg-success/10 px-3 py-1 text-success">{t("cityfinder.summary.collection", { country: countryLabel })}</span>}
           </div>
           <div className="relative mt-3 h-[clamp(240px,46svh,520px)] overflow-hidden rounded-2xl border border-border">
             {mapArea(features && (
-              <CountryMap features={features} ccn3={run.ccn3} framePoints={framePoints} pin={null} markers={markers} links={links} rings={rings}
+              <CountryMap features={features} ccn3={run.ccn3} framePoints={framePoints} pin={null} markers={markers} links={links} rings={rings} regions={regions}
                 viewKey="summary" label={t("cityfinder.map.label", { country: countryLabel })} />
             ))}
           </div>
@@ -296,20 +324,27 @@ export function CityFinderGame(handlers: PlayHandlers) {
                     <span className="truncate">{label(entry.city)}</span>
                     {entry.city.c && <Star className="h-3.5 w-3.5 shrink-0 fill-current text-muted-foreground" aria-label={t("cityfinder.capital")} />}
                   </span>
-                  {entry.city.r && <span className="block truncate text-xs text-muted-foreground">{entry.city.r}</span>}
+                  {withRegions ? (
+                    entry.cityRegion && (
+                      <span className="flex items-center gap-1 truncate text-xs text-muted-foreground">
+                        {entry.pinRegion?.id === entry.cityRegion.id && <Check className="h-3 w-3 shrink-0 text-success" aria-label={t("cityfinder.regionMatched")} />}
+                        <span className="truncate">{rName(entry.cityRegion)}</span>
+                      </span>
+                    )
+                  ) : entry.city.r && <span className="block truncate text-xs text-muted-foreground">{entry.city.r}</span>}
                 </span>
                 <span className="shrink-0 text-right">
                   <span className="flex items-center justify-end gap-1 text-sm font-semibold">
                     <AccuracyIcon accuracy={entry.accuracy} />{t(`cityfinder.verdict.${entry.accuracy}`)}
                   </span>
                   <span className="block text-xs tabular-nums text-muted-foreground">
-                    {t("cityfinder.off", { km: km(entry.distance) })}{!practice && <> · {t("cityfinder.points", { points: entry.score.points })}</>}
+                    {t("cityfinder.off", { km: km(entry.distance) })}{!practice && <> · {t("cityfinder.points", { points: entry.score.points + entry.bonus })}</>}
                   </span>
                 </span>
               </li>
             ))}
           </ol>
-          <p className="mt-4 text-center text-xs text-muted-foreground">{t("cityfinder.attribution")}</p>
+          <p className="mt-4 text-center text-xs text-muted-foreground">{t(withRegions ? "cityfinder.attributionRegions" : "cityfinder.attribution")}</p>
         </section>
       </div>
     );
@@ -322,15 +357,20 @@ export function CityFinderGame(handlers: PlayHandlers) {
   if (result) markers.push({ key: "truth", kind: "truth", at: cityLngLat(city), label: cityName(city, locale) });
   const links: MapLink[] = result ? [{ key: "line", from: result.guess, to: cityLngLat(city) }] : [];
   const prompt = label(city);
+  function regionVerdict(entry: RoundResult): string {
+    if (!entry.cityRegion) return "";
+    if (entry.pinRegion?.id === entry.cityRegion.id) return t("cityfinder.regionRight", { region: rName(entry.cityRegion)! });
+    return t("cityfinder.regionWrong", { city: cityName(entry.city, locale), region: rName(entry.cityRegion)! });
+  }
   const [before, after] = t("cityfinder.prompt", { city: "\u0000" }).split("\u0000");
   const announcement = result
     ? t("cityfinder.announce", {
       verdict: t(`cityfinder.verdict.${result.accuracy}`),
       city: cityName(city, locale),
       distance: t("cityfinder.announceDistance", { km: km(result.distance) }),
-      points: practice ? "" : t("cityfinder.announcePoints", { points: result.score.points }),
-    }).trim()
-    : "";
+      points: practice ? "" : t("cityfinder.announcePoints", { points: result.score.points + result.bonus }),
+    }).trim() + (withRegions && result.cityRegion ? ` ${regionVerdict(result)}` : "")
+    : withRegions && pinRegion ? t("cityfinder.pinRegion", { region: rName(pinRegion)! }) : "";
 
   return (
     <div className="geo-workbench flex flex-1 flex-col">
@@ -354,11 +394,15 @@ export function CityFinderGame(handlers: PlayHandlers) {
             </span>
           </div>
           <p className="mt-0.5 min-h-5 text-sm text-muted-foreground">
-            {result ? t("cityfinder.off", { km: km(result.distance) }) : pin ? t("cityfinder.hintPlaced") : t("cityfinder.hint")}
+            {result
+              ? t("cityfinder.off", { km: km(result.distance) })
+              : withRegions && pin
+                ? <span className="inline-flex max-w-full items-center gap-1.5"><Waypoints className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />{pinRegion ? <span className="truncate">{t("cityfinder.pinRegion", { region: rName(pinRegion)! })}</span> : t("cityfinder.pinNoRegion")}</span>
+                : pin ? t("cityfinder.hintPlaced") : withRegions ? t("cityfinder.hintRegions") : t("cityfinder.hint")}
           </p>
         </div>
 
-        <div className="relative h-[clamp(220px,min(60svh,calc(100svh-21.5rem)),620px)] overflow-hidden rounded-2xl border border-border">
+        <div className={cn("relative overflow-hidden rounded-2xl border border-border", withRegions ? "h-[clamp(220px,min(58svh,calc(100svh-23rem)),620px)]" : "h-[clamp(220px,min(60svh,calc(100svh-21.5rem)),620px)]")}>
           {mapArea(features && (
             <CountryMap
               ref={mapRef}
@@ -370,6 +414,12 @@ export function CityFinderGame(handlers: PlayHandlers) {
               markers={markers}
               links={links}
               focus={result ? [result.guess, cityLngLat(city)] : null}
+              regions={regions}
+              highlights={withRegions ? [
+                ...(result?.cityRegion ? [{ region: result.cityRegion, tone: "truth" as const }] : []),
+                ...((result ? result.pinRegion : pinRegion) && (result ? result.pinRegion : pinRegion)!.id !== result?.cityRegion?.id
+                  ? [{ region: (result ? result.pinRegion : pinRegion)!, tone: "pin" as const }] : []),
+              ] : undefined}
               viewKey={`${run.cca3}:${index}`}
               label={t("cityfinder.map.label", { country: countryLabel })}
             />
@@ -401,7 +451,7 @@ export function CityFinderGame(handlers: PlayHandlers) {
                   transition={{ type: "spring", stiffness: 420, damping: 18 }}
                   className={cn("shrink-0 rounded-full px-2.5 py-1 text-sm font-bold tabular-nums", result.score.points > 0 ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")}
                 >
-                  {t("cityfinder.points", { points: result.score.points })}
+                  {t("cityfinder.points", { points: result.score.points + result.bonus })}
                 </motion.span>
               )}
             </div>
@@ -412,16 +462,28 @@ export function CityFinderGame(handlers: PlayHandlers) {
                 </span>
               )}
               <span className="font-semibold text-foreground">{cityName(city, locale)}</span>
-              {city.r && <> · {city.r}</>}
+              {withRegions ? result.cityRegion && <> · {rName(result.cityRegion)}</> : city.r && <> · {city.r}</>}
               {city.p > 0 && <> · {t("cityfinder.population", { pop: formatNumber(city.p, locale) })}</>}
             </p>
+            {withRegions && result.cityRegion && (
+              <p className={cn("mt-1.5 flex items-start gap-1.5 text-xs font-semibold leading-snug", result.pinRegion?.id === result.cityRegion.id ? "text-success" : "text-foreground")}>
+                {result.pinRegion?.id === result.cityRegion.id
+                  ? <Check className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
+                  : <Waypoints className="mt-px h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />}
+                <span>
+                  {regionVerdict(result)}
+                  {result.bonus > 0 && <> {t("cityfinder.regionBonus", { points: result.bonus })}</>}
+                  {result.pinRegion && result.pinRegion.id !== result.cityRegion.id && <span className="font-normal text-muted-foreground"> · {t("cityfinder.yourRegion", { region: rName(result.pinRegion)! })}</span>}
+                </span>
+              </p>
+            )}
             <Button ref={nextRef} size="lg" className="mt-2.5 w-full" onClick={next}>
               {index + 1 >= total ? t("cityfinder.finish") : t("cityfinder.next")}<ArrowRight className="h-4 w-4" aria-hidden />
             </Button>
           </motion.div>
         ) : (
           <div className="flex flex-col gap-1.5">
-            <Button size="lg" className="w-full" disabled={!pin || !features} onClick={confirm}>
+            <Button size="lg" className="w-full" disabled={!pin || !mapReady} onClick={confirm}>
               <MapPin className="h-4 w-4" aria-hidden />{t("cityfinder.confirm")}
             </Button>
             <p className="hidden text-center text-xs text-muted-foreground sm:block">{t("cityfinder.keys")}</p>

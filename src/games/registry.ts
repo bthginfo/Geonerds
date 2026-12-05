@@ -344,6 +344,7 @@ export const GAMES: GameConfig[] = [
     supportsDifficulty: true,
     countOptions: [5, 10, 20, 0],
     supportsTimed: false,
+    variants: { labelKey: "cityfinder.modeLabel", default: "classic", options: ["classic", "regions"] },
     setupNoteKey: "cityfinder.setupNote",
   },
   {
