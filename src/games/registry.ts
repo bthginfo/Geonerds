@@ -30,6 +30,7 @@ import {
   Brackets,
   Blocks,
   Gem,
+  Eraser,
   Building2,
   type LucideIcon,
 } from "lucide-react";
@@ -346,6 +347,17 @@ export const GAMES: GameConfig[] = [
     supportsTimed: false,
     variants: { labelKey: "cityfinder.modeLabel", default: "classic", options: ["classic", "regions", "draw"] },
     setupNoteKey: "cityfinder.setupNote",
+  },
+  {
+    id: "flag-scratch",
+    featuredSince: "2026-12-13T18:00:00Z",
+    icon: Eraser,
+    gradient: "from-amber-400 via-orange-500 to-rose-500",
+    supportsDifficulty: true,
+    modes: ["choice", "type"],
+    supportsTimed: false,
+    variants: { labelKey: "puzzle.variantLabel", default: "daily", options: ["daily", "endless"] },
+    setupNoteKey: "flagscratch.setupNote",
   },
   {
     id: "atlas-blast",

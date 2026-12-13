@@ -9,6 +9,7 @@ import { GEO_BRACKETS_MESSAGES } from "@/games/geo-brackets/messages";
 import { ATLAS_BLAST_MESSAGES } from "@/games/atlas-blast/messages";
 import { RARE_FINDS_MESSAGES } from "@/games/rare-finds/messages";
 import { CITY_FINDER_MESSAGES } from "@/games/city-finder/messages";
+import { FLAG_SCRATCH_MESSAGES } from "@/games/flag-scratch/messages";
 
 type Dict = Record<string, string>;
 
@@ -24,6 +25,7 @@ export const messages: Record<Locale, Dict> = {
     ...ATLAS_BLAST_MESSAGES.en,
     ...RARE_FINDS_MESSAGES.en,
     ...CITY_FINDER_MESSAGES.en,
+    ...FLAG_SCRATCH_MESSAGES.en,
     "neighbors.reveal": "Reveal another clue",
     "neighbors.clues": "{n} of {max} clues revealed",
     "neighbors.worth": "Worth {pts} pts",
@@ -795,6 +797,7 @@ export const messages: Record<Locale, Dict> = {
     ...ATLAS_BLAST_MESSAGES.de,
     ...RARE_FINDS_MESSAGES.de,
     ...CITY_FINDER_MESSAGES.de,
+    ...FLAG_SCRATCH_MESSAGES.de,
     "neighbors.reveal": "Weiteren Hinweis aufdecken",
     "neighbors.clues": "{n} von {max} Hinweisen aufgedeckt",
     "neighbors.worth": "Wert: {pts} Pkt",

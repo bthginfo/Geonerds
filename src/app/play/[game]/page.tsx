@@ -67,6 +67,8 @@ const RareFindsGame = dynamic(() => import("@/games/rare-finds/rare-finds-game")
 
 const CityFinderGame = dynamic(() => import("@/games/city-finder/city-finder-game").then((m) => m.CityFinderGame), { loading: ColorFlagLoading });
 
+const FlagScratchGame = dynamic(() => import("@/games/flag-scratch/flag-scratch-game").then((m) => m.FlagScratchGame), { loading: ColorFlagLoading });
+
 const COMPONENTS: Partial<Record<GameId, (h: PlayHandlers) => React.ReactNode>> = {
   jigsaw: (h) => <JigsawGame {...h} />,
   connections: (h) => <ConnectionsGame {...h} />,
@@ -100,6 +102,7 @@ const COMPONENTS: Partial<Record<GameId, (h: PlayHandlers) => React.ReactNode>> 
   "atlas-blast": (h) => <AtlasBlastGame {...h} />,
   "rare-finds": (h) => <RareFindsGame {...h} />,
   "city-finder": (h) => <CityFinderGame {...h} />,
+  "flag-scratch": (h) => <FlagScratchGame {...h} />,
 };
 
 export default function PlayPage() {

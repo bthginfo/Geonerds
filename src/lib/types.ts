@@ -69,7 +69,8 @@ export type GameId =
   | "geo-brackets"
   | "atlas-blast"
   | "rare-finds"
-  | "city-finder";
+  | "city-finder"
+  | "flag-scratch";
 
 export type Difficulty = "easy" | "medium" | "hard";
 
