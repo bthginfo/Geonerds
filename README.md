@@ -108,7 +108,7 @@ cancelled, expired or guest challenges never count. Public standings expose
 aggregates, not private invitations or opponents' unfinished results.
 
 These features use the existing database/auth configuration below; additive
-tables and indexes are created automatically. Wine/Poke routes are unaffected.
+tables and indexes are created automatically.
 
 Public player profiles at `/u/<name>` show earned badges from that account's
 complete saved game history and community awards, including **Contributor** and

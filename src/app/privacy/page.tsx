@@ -149,11 +149,9 @@ export default function PrivacyPage() {
               <h2>4. Optional account &amp; leaderboard</h2>
               <p>
                 When you voluntarily sign in, we store your chosen name, a hashed passcode and the
-                game results you submit on our server. In Poke-Nerds this also includes your optional
-                trainer passport, league rating, seasonal record, challenges and server-verified
-                badges. Public trainer passports and rankings show your chosen name; you can make the
-                passport private. Challenge and seasonal records are retained for ranking integrity
-                until the account is deleted. Please don&apos;t use your real name if you wish to stay
+                game results you submit on our server. Results saved in the discontinued Poke-Nerds and
+                Wine-Nerds areas are no longer shown and are removed at the latest when the account is
+                deleted. Please don&apos;t use your real name if you wish to stay
                 anonymous. You may request deletion of your account at any time by email.
               </p>
               <p>

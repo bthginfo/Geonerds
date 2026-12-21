@@ -22,7 +22,7 @@ export function Header() {
   const { t, locale } = useT();
   const pathname = basePath(usePathname());
   // Hide global chrome inside an active game for a focused experience.
-  if (pathname.startsWith("/play/") || pathname.startsWith("/wine-nerds") || pathname.startsWith("/poke-nerds")) return null;
+  if (pathname.startsWith("/play/")) return null;
 
   return (
     <header className="sticky top-0 z-40 pt-[env(safe-area-inset-top,0px)]">

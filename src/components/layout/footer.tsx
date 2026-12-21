@@ -13,7 +13,7 @@ export function Footer() {
   const { t, locale } = useT();
   const pathname = basePath(usePathname());
   // Keep games chrome-free.
-  if (pathname.startsWith("/play/") || pathname.startsWith("/wine-nerds") || pathname.startsWith("/poke-nerds")) return null;
+  if (pathname.startsWith("/play/")) return null;
 
   return (
     <footer className="geo-nav-spacer mt-auto border-t border-border/60">
