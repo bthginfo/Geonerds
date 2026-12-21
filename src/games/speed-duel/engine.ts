@@ -29,12 +29,23 @@ export type BotStrength = "easy" | "medium" | "hard";
 /** [chosen option 0–3 or -1 for no answer, time in ms]. */
 export type DuelAnswer = [choice: number, ms: number];
 
+/** Ready-to-draw content of a live question, without naming the country. */
+export interface DuelPrompt {
+  flag?: string;
+  capital?: { en: string; de: string };
+  outline?: string;
+  map?: { grid: string; target: string; rest: string };
+}
+
 export interface DuelQuestion {
   kind: DuelKind;
+  /** Empty while a live question is still open for this player. */
   answer: string;
   /** Four country codes; the order is the same for both players. */
   options: string[];
+  /** -1 while unknown. */
   correct: number;
+  prompt?: DuelPrompt;
 }
 
 // ── Questions ─────────────────────────────────────────────────────────
