@@ -18,7 +18,7 @@ const ITEMS = [
 export function BottomNav() {
   const { t, locale } = useT();
   const pathname = basePath(usePathname());
-  if (pathname.startsWith("/play/") || pathname.startsWith("/wine-nerds") || pathname.startsWith("/poke-nerds")) return null;
+  if (pathname.startsWith("/play/")) return null;
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(12px,env(safe-area-inset-bottom))] lg:hidden">

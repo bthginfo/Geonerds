@@ -10,6 +10,7 @@ export const GAMEPLAY_STORAGE_KEYS = [
   "geonerds-score-outbox",
   "geonerds-world-empire-v1",
   "geonerds-duel-recordings",
+  // Leftovers of the removed Poke-Nerds and Wine-Nerds areas on returning devices.
   "poke-nerds-progression",
   "poke-nerds-dex",
   "poke-nerds-scores",
@@ -17,6 +18,10 @@ export const GAMEPLAY_STORAGE_KEYS = [
   "poke-nerds-cards",
   "poke-nerds-session",
   "poke-nerds-competition",
+  "wine-nerds-progression",
+  "wine-nerds-dex",
+  "wine-nerds-scores",
+  "wine-nerds-daily",
 ] as const;
 
 export function clearGameplayStorage(storage: Pick<Storage, "removeItem">) {

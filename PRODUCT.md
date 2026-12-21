@@ -22,7 +22,6 @@ A bilingual DE/EN geography arcade with varied games, meaningful learning feedba
 - Accounts, public badges, device/global/duel leaderboards, seeded asynchronous challenges, shareable guest invitations, random/open challenges, immediate unranked bot training in supported games.
 - Community submissions, private administrator review and targeted release notifications.
 - Preserve accounts, scores, saved progress, rules, geography source credits and compatibility of existing challenge seeds.
-- Wine/Poke companion routes are retained but not promoted from the Geo home.
 - Flag Quiz stays first in the ordinary game list. Featured games stay in New games for one calendar month and then belong to their permanent category.
 - No total Adastra catalogue/image count in player-facing promotion; the collection will grow.
 

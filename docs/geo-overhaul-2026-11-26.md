@@ -88,4 +88,4 @@ The four puzzles offer a **daily board** (identical for everyone per UTC date an
 - **Popular this week** merges anonymous counters with saved account runs from the last 7 days (maximum per game, never the sum), so the shelf shows live data from day one.
 - **Vercel Web Analytics** loads only after "Accept all" (cookieless; query strings stripped). Settings has a privacy toggle to withdraw consent. Collection starts once Web Analytics is enabled for the project in the Vercel dashboard (Analytics tab).
 - **Atlas Blast pieces** are picked per country by the best overlap with the real shape (mean IoU 0.67 → 0.70) at unchanged piece size; bot run length stayed equal or longer.
-- **Lint:** `npx eslint src` is clean, including the Poke-/Wine-Nerds areas.
+- **Lint:** `npx eslint src` is clean.

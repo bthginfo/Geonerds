@@ -4,7 +4,7 @@ Development-only surface brief. The Impeccable surface-brief CLI returned exit 1
 
 ## Scope and mode
 
-Operate. Primary target: `src/app/page.tsx`. Related surfaces: shared header/bottom navigation, game cards, `src/components/game/game-shell.tsx`, `hud.tsx`, `game-help.tsx`, and the shared UI primitives. This brief records the November 2026 iOS-inspired replacement, not the companion Wine/Poke products.
+Operate. Primary target: `src/app/page.tsx`. Related surfaces: shared header/bottom navigation, game cards, `src/components/game/game-shell.tsx`, `hud.tsx`, `game-help.tsx`, and the shared UI primitives. This brief records the November 2026 iOS-inspired replacement.
 
 ## Audience, job and next action
 
