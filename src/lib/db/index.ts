@@ -1,6 +1,7 @@
 import postgres from "postgres";
 import { ensureCommunityRewards } from "@/lib/community-rewards-schema";
 import { ensureGeoChallengeCommunity } from "@/lib/geo-challenge-schema";
+import { prepareOnce, schemaKey } from "./schema-marker";
 import { ensureSpeedDuel } from "@/lib/speed-duel-schema";
 
 const CONNECTION =
@@ -278,7 +279,7 @@ async function ensureSchema(sql: ReturnType<typeof postgres>) {
 /** Returns the SQL client, lazily creating the schema once. */
 export async function getDb() {
   const sql = client();
-  if (!schemaReady) schemaReady = ensureSchema(sql).catch((error) => {
+  if (!schemaReady) schemaReady = prepareOnce(sql, schemaKey(), ensureSchema).catch((error) => {
     // A transient database failure must not poison every later request.
     schemaReady = null;
     throw error;
