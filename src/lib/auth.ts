@@ -88,3 +88,28 @@ export async function getSession(): Promise<SessionPayload | null> {
   const store = await cookies();
   return verifySessionToken(store.get(SESSION_COOKIE)?.value);
 }
+
+// ---- run tickets: proof of when a leaderboard run began ----
+
+/** Longer than unsent results wait in the browser (see score-outbox.ts), plus a day of play. */
+const TICKET_TTL_MS = 1000 * 60 * 60 * 24 * 16;
+
+export interface RunTicket { uid: string; game: string; at: number; id: string }
+
+export function createRunTicket(uid: string, game: string, now = Date.now()): string {
+  const body = Buffer.from(JSON.stringify({ uid, game, at: now, id: randomUUID() } satisfies RunTicket)).toString("base64url");
+  return `${body}.${sign(`run-ticket:${body}`)}`;
+}
+
+/** Null unless this server issued the ticket to this account for this game. */
+export function verifyRunTicket(value: unknown, uid: string, game: string, now = Date.now()): RunTicket | null {
+  if (typeof value !== "string" || value.length > 1000) return null;
+  const [body, signature] = value.split(".");
+  if (!body || !signature) return null;
+  const given = Buffer.from(signature), expected = Buffer.from(sign(`run-ticket:${body}`));
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+  try {
+    const ticket = JSON.parse(Buffer.from(body, "base64url").toString()) as RunTicket;
+    return ticket.uid === uid && ticket.game === game && ticket.at <= now && now - ticket.at < TICKET_TTL_MS ? ticket : null;
+  } catch { return null; }
+}

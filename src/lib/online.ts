@@ -54,7 +54,7 @@ export async function apiLogout() {
 }
 
 /** "retry" means a temporary problem (offline, timeout, busy); "rejected" will never succeed. */
-export async function apiSubmitScore(run: RunResult & { clientId?: string }): Promise<"saved" | "retry" | "rejected"> {
+export async function apiSubmitScore(run: RunResult & { clientId?: string; ticket?: string }): Promise<"saved" | "retry" | "rejected"> {
   try {
     const { ok, status } = await postJson("/api/scores", run);
     if (ok) return "saved";
@@ -62,6 +62,19 @@ export async function apiSubmitScore(run: RunResult & { clientId?: string }): Pr
   } catch {
     return "retry";
   }
+}
+
+/** Proof that a run begins now; without it a result is not shown on the leaderboard. Retries briefly. */
+export async function apiStartRun(gameId: string): Promise<string | undefined> {
+  for (const wait of [0, 1500, 4000]) {
+    if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+    try {
+      const { ok, status, data } = await postJson("/api/scores/start", { gameId });
+      if (ok) return (data as { ticket?: string }).ticket;
+      if (status < 500) return undefined;
+    } catch { /* Offline for a moment: try again. */ }
+  }
+  return undefined;
 }
 
 export interface PublicProfile {

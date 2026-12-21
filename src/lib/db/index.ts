@@ -56,6 +56,9 @@ async function ensureSchema(sql: ReturnType<typeof postgres>) {
       created_at timestamptz NOT NULL DEFAULT now()
     )
   `;
+  // NULL = shown; see score-server.ts for the other values.
+  await sql`ALTER TABLE gn_scores ADD COLUMN IF NOT EXISTS review text`;
+  await sql`CREATE INDEX IF NOT EXISTS gn_scores_review_idx ON gn_scores (created_at DESC) WHERE review IS NOT NULL`;
   await sql`CREATE INDEX IF NOT EXISTS gn_scores_game_score_idx ON gn_scores (game_id, score DESC)`;
   await sql`CREATE INDEX IF NOT EXISTS gn_scores_score_idx ON gn_scores (score DESC)`;
   await sql`

@@ -10,6 +10,7 @@ import { apiAdminFeedback, apiSendBotFeedbackReply, apiSetFeedbackStatus, type A
 import { cn, formatNumber } from "@/lib/utils";
 import { useAuth } from "@/store/auth";
 import { AdminPlayStats } from "@/components/community/admin-play-stats";
+import { AdminScores } from "@/components/community/admin-scores";
 
 export default function FeedbackAdminPage() {
   const { locale } = useT();
@@ -38,7 +39,7 @@ export default function FeedbackAdminPage() {
           <StatePanel title={de ? "Dieser Bereich ist privat" : "This area is private"}>
             <p>{de ? "Nur das TheCreator-Konto kann Einsendungen ansehen. Deine eigenen Ideen kannst du auf der Startseite teilen." : "Only the TheCreator account can view submissions. You can share your own ideas from Home."}</p>
           </StatePanel>
-        ) : <><AdminPlayStats /><FeedbackInbox key={user.id} userId={user.id} /></>}
+        ) : <><AdminScores /><AdminPlayStats /><FeedbackInbox key={user.id} userId={user.id} /></>}
       </div>
     </div>
   );
