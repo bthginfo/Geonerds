@@ -548,5 +548,5 @@ function GameShellContent({
 
 function ShellLoading() {
   const { t } = useT();
-  return <div className="geo-aurora flex flex-1 items-center justify-center px-4 py-16"><p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />{t("common.loading")}</p></div>;
+  return <div className="geo-aurora flex min-h-dvh flex-1 items-center justify-center px-4 py-16"><p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />{t("common.loading")}</p></div>;
 }
