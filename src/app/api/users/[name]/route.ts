@@ -37,7 +37,7 @@ export async function GET(req: Request) {
           COUNT(*) FILTER (WHERE difficulty='hard' AND total>0 AND correct=total) AS hard_perfect,
           COUNT(*) FILTER (WHERE mode='type') AS type_runs,
           COUNT(DISTINCT (created_at AT TIME ZONE 'UTC')::date) AS days
-          FROM gn_scores WHERE user_id=${uid}`,
+          FROM gn_scores WHERE user_id=${uid} AND review IS NULL`,
         tx`SELECT game_id, MAX(score) AS best, COUNT(*) AS runs,
           COALESCE(SUM(correct),0) AS correct, COALESCE(MAX(best_streak),0) AS streak,
           COALESCE(MAX(total),0) AS max_total,
@@ -45,7 +45,7 @@ export async function GET(req: Request) {
           COUNT(*) FILTER (WHERE difficulty='hard') AS hard_runs,
           COUNT(*) FILTER (WHERE difficulty='hard' AND total>0 AND correct=total) AS hard_perfect,
           COUNT(*) FILTER (WHERE strpos(mode,'flawless')>0) AS flawless
-          FROM gn_scores WHERE user_id=${uid} GROUP BY game_id ORDER BY best DESC,game_id ASC`,
+          FROM gn_scores WHERE user_id=${uid} AND review IS NULL GROUP BY game_id ORDER BY best DESC,game_id ASC`,
         tx`SELECT badge_id FROM gn_badge_awards WHERE user_id=${uid}`,
       ]);
       return publicProfileFromAggregates(String(user.name), totals[0] ?? {}, games, awards);

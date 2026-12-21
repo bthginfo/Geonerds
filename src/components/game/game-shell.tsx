@@ -11,6 +11,7 @@ import { localizedHref } from "@/i18n/locale-path";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { scoreStore } from "@/lib/leaderboard/local";
+import { apiStartRun } from "@/lib/online";
 import { submitScore } from "@/lib/score-outbox";
 import { useAuth } from "@/store/auth";
 import { useDex } from "@/store/dex";
@@ -123,6 +124,7 @@ function GameShellContent({
   const [submitError, setSubmitError] = useState<string>();
   const finishGuard = useRef(false);
   const progressGuard = useRef(false);
+  const runTicket = useRef<{ userId: string; ticket: Promise<string | undefined> } | null>(null);
   const startLock = useRef(false);
   const activeRunKey = useRef(0);
   const submitLock = useRef(false);
@@ -285,7 +287,10 @@ function GameShellContent({
     const lvlAfter = levelFromXp(totalBefore + run.score).level;
     // Submit to the global leaderboard when signed in (fire-and-forget).
     const player = useAuth.getState().user;
-    if (!isChallenge && player && run.score > 0) void submitScore(player.id, run).catch(() => undefined);
+    if (!isChallenge && player && run.score > 0) {
+      const held = runTicket.current?.userId === player.id ? runTicket.current.ticket : undefined;
+      void Promise.resolve(held).then((ticket) => submitScore(player.id, run, ticket)).catch(() => undefined);
+    }
     setResult(run);
     setIsRecord(run.score > 0 && run.score > prevBest);
     setNewBadges(unlocked);
@@ -305,6 +310,7 @@ function GameShellContent({
     progressGuard.current = false;
     setSeed(newRunSeed());
     if (!practice) trackPlay(gameId, "start");
+    runTicket.current = !practice && user ? { userId: user.id, ticket: apiStartRun(gameId) } : null;
     setIsRecord(false);
     setNewBadges([]);
     setLevelUp(null);

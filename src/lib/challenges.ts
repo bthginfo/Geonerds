@@ -1,6 +1,7 @@
 import { getGame } from "@/games/registry";
 import type { AnswerMode, Difficulty, RunResult } from "@/lib/types";
 import { validateName } from "@/lib/validate";
+import { scoreIssue } from "@/lib/score-rules";
 import { validGeoScore } from "@/lib/score-validation";
 import { supportsBotGame } from "@/lib/challenge-bots";
 
@@ -137,9 +138,9 @@ export function validGeoChallengeResult(body: Record<string, unknown>, config: G
   if (body.gameId !== config.gameId || body.difficulty !== config.difficulty || body.mode !== config.mode) return false;
   const values = [body.score, body.correct, body.total, body.bestStreak, body.durationMs];
   if (!values.every((value) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0)) return false;
-  const { score, correct, total, bestStreak, durationMs } = body as unknown as RunResult;
+  const { correct, total, bestStreak, durationMs } = body as unknown as RunResult;
   // All is a selection sentinel, never the actual result total. Keep the shared
   // leaderboard bounds for full-pool runs and the selected cap for fixed runs.
-  return total > 0 && (config.rounds === 0 ? validGeoScore(body) : total <= config.rounds) && correct <= total && bestStreak <= correct
-    && score <= correct * 1000 && durationMs >= 500 && durationMs <= 86_400_000;
+  return total > 0 && (config.rounds === 0 ? validGeoScore(body) : total <= config.rounds) && correct <= total
+    && bestStreak <= correct && scoreIssue(body as unknown as RunResult) === null && durationMs >= 500 && durationMs <= 86_400_000;
 }

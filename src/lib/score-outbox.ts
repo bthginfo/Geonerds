@@ -10,7 +10,7 @@ const KEY = "geonerds-score-outbox";
 const MAX_PENDING = 25;
 const MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 
-export interface PendingScore { userId: string; clientId: string; run: RunResult }
+export interface PendingScore { userId: string; clientId: string; run: RunResult; ticket?: string }
 
 export function readOutbox(now = Date.now()): PendingScore[] {
   try {
@@ -32,7 +32,7 @@ let flushing: Promise<void> | null = null;
 async function flush(userId: string) {
   for (const entry of readOutbox()) {
     if (entry.userId !== userId) continue;
-    const outcome = await apiSubmitScore({ ...entry.run, clientId: entry.clientId });
+    const outcome = await apiSubmitScore({ ...entry.run, clientId: entry.clientId, ticket: entry.ticket });
     if (outcome === "retry") return;
     writeOutbox(readOutbox().filter((other) => other.clientId !== entry.clientId));
   }
@@ -44,9 +44,9 @@ export function flushScores(userId: string): Promise<void> {
 }
 
 /** Stores first, then sends, so closing the tab mid-request loses nothing. */
-export async function submitScore(userId: string, run: RunResult): Promise<void> {
+export async function submitScore(userId: string, run: RunResult, ticket?: string): Promise<void> {
   const clientId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  writeOutbox([...readOutbox(), { userId, clientId, run }]);
+  writeOutbox([...readOutbox(), { userId, clientId, run, ticket }]);
   await flushing;
   await flushScores(userId);
 }
