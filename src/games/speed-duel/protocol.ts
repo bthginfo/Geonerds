@@ -1,4 +1,10 @@
-import type { DuelAnswer, Winner } from "./engine";
+import type { DuelAnswer, DuelKind, DuelPrompt, Winner } from "./engine";
+
+/** Bump when old pages can no longer follow a live match; the server turns them away and they play GeoBot. */
+export const PROTOCOL = 2;
+
+/** One question of a live match. `answer` follows only once this player has answered or time is up. */
+export interface AskedQuestion { kind: DuelKind; options: string[]; answer?: string }
 
 /** Wire format of /api/speed-duel, shared by the route and the browser. */
 export interface DuelPlayer { name: string; guest: boolean }
@@ -11,7 +17,10 @@ export interface DuelView {
   code?: string;
   me: DuelPlayer;
   rival: DuelPlayer | null;
-  seed?: string;
+  /** Questions 0 to q. The seed stays on the server: it would give all answers away. */
+  asked?: AskedQuestion[];
+  /** Picture or text of question q, left out if the browser says it already has it. */
+  prompt?: DuelPrompt;
   q?: number;
   /** Server time at which question q opens. */
   qAt?: number;
@@ -35,12 +44,15 @@ export type DuelReply =
   | { ok: false; configured: boolean; error?: string };
 
 export type DuelAction =
-  | { action: "find" | "create"; name: string }
-  | { action: "join"; name: string; code: string }
-  | { action: "poll" | "again" | "leave"; id: string; token: string }
+  | { action: "find" | "create"; v: number; name: string }
+  | { action: "join"; v: number; name: string; code: string }
+  /** `have` names the question whose prompt has arrived, see promptKey(). */
+  | { action: "poll" | "again" | "leave"; id: string; token: string; have?: number }
   | { action: "solo"; id: string; token: string; skip: string[] }
-  | { action: "answer"; id: string; token: string; game: number; q: number; choice: number; ms: number }
+  | { action: "answer"; id: string; token: string; game: number; q: number; choice: number; ms: number; have?: number }
   | { action: "finish"; id: string; token: string; answers: DuelAnswer[] };
+
+export const promptKey = (game: number, q: number) => game * 100 + q;
 
 /** Winner as seen by one side. */
 export function outcomeFor(winner: Winner, side: "a" | "b"): "win" | "loss" | "draw" {

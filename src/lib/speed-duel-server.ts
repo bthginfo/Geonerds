@@ -9,7 +9,8 @@ import {
   ENGINE_VERSION, ROOM_ALPHABET, ROOM_LENGTH, buildDuel, evaluate, newMatch, normalizeRoom, plausibleRun, settle, submit, worthRecording,
   type DuelAnswer, type MatchCore, type Side, type Winner,
 } from "@/games/speed-duel/engine";
-import { outcomeFor, type DuelGhost, type DuelReply, type DuelView } from "@/games/speed-duel/protocol";
+import { promptFor } from "@/lib/speed-duel-prompt";
+import { PROTOCOL, outcomeFor, promptKey, type AskedQuestion, type DuelGhost, type DuelReply, type DuelView } from "@/games/speed-duel/protocol";
 
 /**
  * Live matches over short polling. Every request is one small POST. All moves
@@ -64,19 +65,22 @@ function coreOf(row: MatchRow, questions: ReturnType<typeof buildDuel>): MatchCo
 
 const sideOf = (row: MatchRow, token: string): Side | null => row.a_token === token ? "a" : row.b_token === token ? "b" : null;
 
-/** What one player may see. The rival's answer to an open question is reduced to "has answered". */
-export function viewFor(row: MatchRow, side: Side, now: number): DuelView {
+/** What one player may see. Open questions come without their answer, the rival's answer is reduced to "has answered". */
+export function viewFor(row: MatchRow, side: Side, now: number, have?: unknown): DuelView {
   const player = (s: Side) => ({ name: (s === "a" ? row.a_name : row.b_name) ?? "", guest: s === "a" ? row.a_guest : row.b_guest });
   const rival: Side = side === "a" ? "b" : "a";
   if (row.status === "waiting" || row.status === "solo") return { id: row.id, status: "waiting", game: row.game, me: player(side), rival: null, ...(row.code ? { code: row.code } : {}) };
   const mine = parseAnswers(side === "a" ? row.a_answers : row.b_answers), theirs = parseAnswers(rival === "a" ? row.a_answers : row.b_answers);
   const done = row.status === "done";
+  const q = Number(row.q), questions = buildDuel(row.seed);
+  const known = done ? Math.max(mine.length, theirs.length) : mine.length;
+  const asked = questions.slice(0, done ? Math.max(known, 1) : q + 1).map((question, i): AskedQuestion => ({ kind: question.kind, options: question.options, ...(i < known ? { answer: question.answer } : {}) }));
   const seen = Number(rival === "a" ? row.a_seen : row.b_seen);
   return {
     id: row.id, status: done ? "done" : "active", game: row.game, me: player(side), rival: player(rival),
-    seed: row.seed, q: Number(row.q), qAt: Number(row.q_at), mine,
+    asked, ...(!done && have !== promptKey(row.game, q) ? { prompt: promptFor(questions[q]) } : {}), q, qAt: Number(row.q_at), mine,
     theirs: done || mine.length >= theirs.length ? theirs : theirs.slice(0, mine.length),
-    rivalAnswered: theirs.length > Number(row.q),
+    rivalAnswered: theirs.length > q,
     ...(done && row.winner ? { outcome: outcomeFor(row.winner, side) } : {}),
     ...(row.left_side === rival || (done && now - seen > LEFT_MS) ? { rivalLeft: true } : {}),
     ...(done ? { again: { me: side === "a" ? row.a_again : row.b_again, rival: rival === "a" ? row.a_again : row.b_again } } : {}),
@@ -192,13 +196,16 @@ export async function speedDuel(req: Request) {
       if (!budget.ok) return reply({ ok: false, configured: true, error: "rate_limited" }, 429, { "Retry-After": String(budget.retryAfter) });
     }
     const sql = await getDb() as Query;
-    if (action === "find" || action === "create" || action === "join") return await enter(sql, action, body);
+    if (action === "find" || action === "create" || action === "join") {
+      if (body.v !== PROTOCOL) return fail("outdated", 426);
+      return await enter(sql, action, body);
+    }
     const { id, token } = body;
     if (typeof id !== "string" || typeof token !== "string" || !ID.test(id) || !ID.test(token)) return fail("bad_request", 400);
-    if (action === "poll") return await poll(sql, id, token);
+    if (action === "poll") return await poll(sql, id, token, body.have);
     if (action === "solo") return await goSolo(sql, id, token, body.skip);
     if (action === "answer") return await answer(sql, id, token, body);
-    if (action === "again" || action === "leave") return await again(sql, id, token, action === "leave");
+    if (action === "again" || action === "leave") return await again(sql, id, token, action === "leave", body.have);
     if (action === "finish") return await finishSolo(sql, id, token, body.answers);
     return fail("bad_request", 400);
   } catch (error) {
@@ -246,7 +253,7 @@ async function lock(sql: Query, id: string): Promise<MatchRow | null> {
   return rows[0] ?? null;
 }
 
-async function poll(sql: Query, id: string, token: string) {
+async function poll(sql: Query, id: string, token: string, have?: unknown) {
   const now = Date.now();
   const row = await touch(sql, id, token, now);
   const side = row && sideOf(row, token);
@@ -270,7 +277,7 @@ async function poll(sql: Query, id: string, token: string) {
     if (!joined) return reply({ ok: true, now, gone: true });
     return reply({ ok: true, now, match: viewFor(joined, sideOf(joined, token) ?? "a", now) });
   }
-  if (!changed(row, advance(row, now))) return reply({ ok: true, now, match: viewFor(row, side, now) });
+  if (!changed(row, advance(row, now))) return reply({ ok: true, now, match: viewFor(row, side, now, have) });
   const fresh = await sql.begin(async (tx) => {
     const query = tx as unknown as Query;
     const locked = await lock(query, id);
@@ -279,7 +286,7 @@ async function poll(sql: Query, id: string, token: string) {
     if (changed(locked, next)) await store(query, locked, next, now);
     return next;
   }) as MatchRow | null;
-  return fresh ? reply({ ok: true, now, match: viewFor(fresh, side, now) }) : reply({ ok: true, now, gone: true });
+  return fresh ? reply({ ok: true, now, match: viewFor(fresh, side, now, have) }) : reply({ ok: true, now, gone: true });
 }
 
 async function answer(sql: Query, id: string, token: string, body: Record<string, unknown>) {
@@ -307,7 +314,7 @@ async function answer(sql: Query, id: string, token: string, body: Record<string
   if ("gone" in result) return reply({ ok: true, now, gone: true });
   if (result.error === "invalid_answer" || result.error === "too_early") return fail(result.error, 422);
   // A repeated or late answer changes nothing; the current state puts the client straight.
-  return reply({ ok: true, now, match: viewFor(result.row, result.side, now) });
+  return reply({ ok: true, now, match: viewFor(result.row, result.side, now, body.have) });
 }
 
 /** Nobody came: turn the waiting seat into a solo run. If somebody took it just now, the live match wins. */
@@ -341,7 +348,7 @@ async function finishSolo(sql: Query, id: string, token: string, answers: unknow
 }
 
 /** Asks for (or, with `leave`, turns down) another game. The second request starts it in the same row. */
-async function again(sql: Query, id: string, token: string, leave: boolean) {
+async function again(sql: Query, id: string, token: string, leave: boolean, have: unknown) {
   const now = Date.now();
   const row = await sql.begin(async (tx) => {
     const query = tx as unknown as Query;
@@ -370,5 +377,5 @@ async function again(sql: Query, id: string, token: string, leave: boolean) {
     return current;
   }) as MatchRow | null;
   const side = row && sideOf(row, token);
-  return row && side ? reply({ ok: true, now, match: viewFor(row, side, now) }) : reply({ ok: true, now, gone: true });
+  return row && side ? reply({ ok: true, now, match: viewFor(row, side, now, have) }) : reply({ ok: true, now, gone: true });
 }

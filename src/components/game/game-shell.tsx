@@ -39,6 +39,8 @@ export interface PlayResult {
   bestStreak: number;
   durationMs: number;
   mode?: string;
+  /** Set when the run used another difficulty than the one selected now, e.g. a resumed campaign. */
+  difficulty?: Difficulty;
   /** Optional per-question correctness (used by the Daily Challenge share grid). */
   marks?: boolean[];
   /** cca3 codes of countries answered correctly this run (feeds the collection). */
@@ -220,7 +222,7 @@ function GameShellContent({
     }
     const run: RunResult = {
       gameId,
-      difficulty: challenge?.difficulty ?? difficulty,
+      difficulty: challenge?.difficulty ?? r.difficulty ?? difficulty,
       mode: isChallenge ? challenge?.mode ?? mode : r.mode ?? mode,
       score: r.score,
       correct: r.correct,

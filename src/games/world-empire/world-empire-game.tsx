@@ -196,7 +196,7 @@ export function WorldEmpireGame(handlers: PlayHandlers) {
       score: practice ? 0 : Math.max(0, campaign.stats.score - scoreBefore),
       correct: s.correct, total: Math.max(1, s.total), bestStreak: s.best,
       durationMs: Math.min(86_000_000, Math.max(500, Date.now() - s.startedAt)),
-      countryHits: s.hits, mode: campaign.map,
+      countryHits: s.hits, mode: campaign.map, difficulty: campaign.difficulty,
     });
   }
   function leave() {
@@ -260,10 +260,10 @@ export function WorldEmpireGame(handlers: PlayHandlers) {
           phase === "orders" && !busy && "h-[max(43%,320px)] lg:h-[min(620px,calc(100%-2rem))]", phase === "setup" && "max-h-[72%]",
         )}>
           {phase === "setup" && (
-            <SetupPanel mapId={mapId} home={home} save={save} practice={practice} difficulty={difficulty}
+            <SetupPanel mapId={mapId} home={home} save={save} practice={practice}
               onMap={(id) => { setMapId(id); setHome(randomHome(id)); }} onHome={setHome} onRandom={() => setHome(randomHome(mapId))}
               onStart={() => begin(newCampaign({ map: mapId, home, difficulty, seed: handlers.seed ?? newRunSeed() }))}
-              onResume={() => { const slot = save.slots[mapId]; if (slot) begin({ ...slot, difficulty }); }} />
+              onResume={() => { const slot = save.slots[mapId]; if (slot) begin(slot); }} />
           )}
 
           {campaign && moving && (

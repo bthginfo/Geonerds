@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { FrameGovernor } from "./governor";
 import type { Vec3 } from "./math";
 
 export class WebGLUnavailableError extends Error {}
@@ -33,9 +34,7 @@ export class Stage {
   private running = false;
   private lost = false;
   private disposed = false;
-  private ratio: number;
-  private slow = 0;
-  private frames = 0;
+  private readonly governor: FrameGovernor;
   private observer: ResizeObserver;
   private readonly tmp = new THREE.Vector3();
 
@@ -47,8 +46,8 @@ export class Stage {
     } catch (error) {
       throw new WebGLUnavailableError(error instanceof Error ? error.message : "WebGL unavailable");
     }
-    this.ratio = Math.min(2, deviceRatio);
-    this.renderer.setPixelRatio(this.ratio);
+    this.governor = new FrameGovernor(Math.min(2, deviceRatio));
+    this.renderer.setPixelRatio(this.governor.ratio);
     this.renderer.setClearColor(0x04060e, 1);
     this.camera = new THREE.PerspectiveCamera(options.fov ?? 40, 1, options.near ?? 0.01, options.far ?? 60);
     const canvas = this.renderer.domElement;
@@ -134,6 +133,7 @@ export class Stage {
   private schedule() {
     if (this.raf || !this.running || this.lost || this.disposed || document.hidden) return;
     this.last = 0;
+    this.governor.reset();
     this.raf = requestAnimationFrame(this.frame);
   }
 
@@ -143,24 +143,10 @@ export class Stage {
     this.last = now;
     const dt = Math.min(0.05, raw);
     this.time += dt;
-    this.govern(raw);
+    if (this.governor.push(raw)) this.renderer.setPixelRatio(this.governor.ratio);
     this.options.onFrame(dt, this.time);
     this.renderer.render(this.scene, this.camera);
   };
-
-  /** Drops the resolution one step when more than half of 90 frames miss 36 fps. */
-  private govern(raw: number) {
-    this.frames++;
-    if (raw > 1 / 36) this.slow++;
-    if (this.frames < 90) return;
-    if (this.slow > 45 && this.ratio > 1) {
-      this.ratio = Math.max(1, this.ratio - 0.35);
-      this.renderer.setPixelRatio(this.ratio);
-      this.renderer.setSize(this.width, this.height, false);
-    }
-    this.frames = 0;
-    this.slow = 0;
-  }
 
   private handleVisibility = () => {
     if (document.hidden) { cancelAnimationFrame(this.raf); this.raf = 0; } else this.schedule();

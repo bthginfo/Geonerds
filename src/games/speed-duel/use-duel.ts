@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { newRunSeed } from "@/lib/random";
-import { ANSWER_MS, botAnswers, buildDuel, newMatch, settle, submit, type BotStrength, type DuelAnswer, type DuelQuestion, type MatchCore, type RivalKind } from "./engine";
+import { ANSWER_MS, DUEL_LENGTH, botAnswers, buildDuel, newMatch, settle, submit, type BotStrength, type DuelAnswer, type DuelQuestion, type MatchCore, type RivalKind } from "./engine";
 import { duelCall } from "./api";
-import { outcomeFor, type DuelPlayer, type DuelReply, type DuelView } from "./protocol";
+import { PROTOCOL, outcomeFor, promptKey, type DuelAction, type DuelPlayer, type DuelReply, type DuelView } from "./protocol";
 
 /** A running duel as the screen sees it, whoever is on the other end. The player is always "me". */
 export interface Duel {
@@ -40,6 +40,10 @@ const GHOST_KEY = "geonerds-duel-recordings";
 
 function seenGhosts(): string[] {
   try { const list: unknown = JSON.parse(localStorage.getItem(GHOST_KEY) ?? "[]"); return Array.isArray(list) ? list.filter((id): id is string => typeof id === "string").slice(0, 12) : []; } catch { return []; }
+}
+/** The prompt this page already holds, so the server need not send the picture again. */
+function promptHeld(duel: Duel | null): { have?: number } {
+  return duel?.questions[duel.q]?.prompt ? { have: promptKey(Number(duel.key.split(":").pop()), duel.q) } : {};
 }
 /** Own runs and recordings already met are skipped next time. Kept on this device only. */
 function rememberGhost(id: string) {
@@ -133,9 +137,13 @@ export function useDuel() {
     const key = `${view.id}:${view.game}`, old = current.current;
     const same = old?.key === key ? old : null;
     // An answer already given here counts even if this reply left the server before it arrived.
+    const questions = view.asked!.map((asked, i): DuelQuestion => {
+      const answer = asked.answer ?? same?.questions[i]?.answer ?? "";
+      return { kind: asked.kind, options: asked.options, answer, correct: asked.options.indexOf(answer), prompt: (i === view.q ? view.prompt : undefined) ?? same?.questions[i]?.prompt };
+    });
     const sent = same && same.q === view.q && same.mine.length > view.mine!.length ? same.mine : view.mine!;
     return {
-      key, rivalKind: "live", me: view.me, rival: view.rival!, questions: same?.questions ?? buildDuel(view.seed!), length: 15,
+      key, rivalKind: "live", me: view.me, rival: view.rival!, questions, length: DUEL_LENGTH,
       q: view.q!, qAt: view.qAt! - clock.current.offset, mine: sent, theirs: view.theirs!, rivalAnswered: Boolean(view.rivalAnswered),
       outcome: view.outcome ?? null, rivalLeft: Boolean(view.rivalLeft), again: view.again ?? { me: false, rival: false },
     };
@@ -148,7 +156,7 @@ export function useDuel() {
       const held = seat.current;
       const waiting = !current.current;
       const giveUp = since > 0 && waiting && Date.now() - since > SEARCH_MS;
-      const reply = await send(giveUp ? { action: "solo", ...held, skip: seenGhosts() } : { action: "poll", ...held });
+      const reply = await send(giveUp ? { action: "solo", ...held, skip: seenGhosts() } : { action: "poll", ...held, ...promptHeld(current.current) });
       if (run.current !== id) return;
       if (!reply.ok) {
         failures++;
@@ -190,7 +198,7 @@ export function useDuel() {
     later(loop, since > 0 ? POLL_MS : ROOM_POLL_MS);
   }, [later, liveDuel, playBot, release, send, show, startLocal]);
 
-  const enter = useCallback(async (action: { action: "find" | "create"; name: string } | { action: "join"; name: string; code: string }, me: DuelPlayer) => {
+  const enter = useCallback(async (action: Extract<DuelAction, { v: number }>, me: DuelPlayer) => {
     release();
     current.current = null;
     clock.current = { offset: 0, trip: Infinity };
@@ -233,7 +241,7 @@ export function useDuel() {
     if (!held) return;
     const game = Number(duel.key.split(":").pop());
     const attempt = async (left: number) => {
-      const reply = await send({ action: "answer", ...held, game, q: duel.q, choice, ms });
+      const reply = await send({ action: "answer", ...held, game, q: duel.q, choice, ms, ...promptHeld(current.current) });
       if (run.current !== id) return;
       if (reply.ok && "match" in reply) { if (`${reply.match.id}:${reply.match.game}` === current.current?.key) show(liveDuel(reply.match)); }
       else if (left > 0) later(() => void attempt(left - 1), 400);
@@ -251,5 +259,5 @@ export function useDuel() {
 
   const toMenu = useCallback(() => { release(); current.current = null; setPhase({ name: "menu" }); }, [release]);
 
-  return { phase, find: (me: DuelPlayer) => enter({ action: "find", name: me.name }, me), host: (me: DuelPlayer) => enter({ action: "create", name: me.name }, me), join: (me: DuelPlayer, code: string) => enter({ action: "join", name: me.name, code }, me), playBot, answer, askAgain, toMenu };
+  return { phase, find: (me: DuelPlayer) => enter({ action: "find", v: PROTOCOL, name: me.name }, me), host: (me: DuelPlayer) => enter({ action: "create", v: PROTOCOL, name: me.name }, me), join: (me: DuelPlayer, code: string) => enter({ action: "join", v: PROTOCOL, name: me.name, code }, me), playBot, answer, askAgain, toMenu };
 }

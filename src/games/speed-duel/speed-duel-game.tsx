@@ -186,7 +186,7 @@ function DuelView({ duel, notice, onAnswer, finale }: { duel: Duel; notice?: "no
 
   // The rope also shows an answer the other side has not matched yet.
   const settled = evaluate(questions, mine, theirs, duel.length).position;
-  const position = settled + (mine.length > played ? pullOf(questions[played], mine[played]) : 0);
+  const position = settled + (mine.length > played && questions[played].correct >= 0 ? pullOf(questions[played], mine[played]) : 0);
 
   // Heaves and slips follow newly arrived answers.
   const seen = useRef({ me: mine.length, rival: theirs.length });
@@ -194,12 +194,14 @@ function DuelView({ duel, notice, onAnswer, finale }: { duel: Duel; notice?: "no
     for (const [side, list] of [["me", mine], ["rival", theirs]] as const) {
       for (let i = seen.current[side]; i < list.length; i++) {
         const [choice, ms] = list[i];
+        // Live matches: whether it was right arrives with the server's reply a moment later.
+        if (questions[i].correct < 0) break;
+        seen.current[side] = i + 1;
         if (choice < 0) continue;
         const right = choice === questions[i].correct;
         if (right) arena.current?.tug(side, 1 - ms / ANSWER_MS); else arena.current?.slip(side);
         if (side === "me") { if (right) { sound.correct(); haptic.success(); } else { sound.wrong(); haptic.error(); } }
       }
-      seen.current[side] = list.length;
     }
   }, [mine, theirs, questions]);
 
@@ -253,7 +255,7 @@ function DuelView({ duel, notice, onAnswer, finale }: { duel: Duel; notice?: "no
           <motion.div key={index} initial={reducedMotion ? false : { opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.18 }} className="flex h-32 items-center justify-center sm:h-36"><QuestionVisual question={question} /></motion.div>
           <div className="grid grid-cols-2 gap-2">
             {question.options.map((code, i) => {
-              const right = i === question.correct, chosen = myAnswer?.[0] === i, rivalChose = reveal && rivalAnswer?.[0] === i;
+              const known = question.correct >= 0, right = i === question.correct, chosen = myAnswer?.[0] === i, rivalChose = reveal && rivalAnswer?.[0] === i;
               const shown = Boolean(myAnswer) || reveal || now >= qAt + ANSWER_MS;
               return (
                 <button
@@ -261,13 +263,14 @@ function DuelView({ duel, notice, onAnswer, finale }: { duel: Duel; notice?: "no
                   className={cn("relative flex min-h-15 items-center justify-center rounded-2xl border-2 px-2 py-2 text-center text-sm font-bold leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-safe:active:scale-[0.97]",
                     !shown && "border-border bg-card hover:border-primary",
                     shown && right && "border-success bg-success/15",
-                    shown && !right && chosen && "border-danger bg-danger/10",
+                    shown && known && !right && chosen && "border-danger bg-danger/10",
+                    shown && !known && chosen && "border-primary bg-primary/10",
                     shown && !right && !chosen && "border-border bg-card text-muted-foreground")}
                 >
                   <span lang={locale} className="min-w-0 hyphens-auto break-words px-3">{countryName(questionCountry(code), locale)}</span>
                   <span aria-hidden className="absolute left-2 top-1 text-[10px] font-semibold text-muted-foreground max-sm:hidden">{i + 1}</span>
                   {shown && right && <Check className="absolute right-1.5 top-1.5 h-4 w-4 text-success" aria-hidden />}
-                  {shown && !right && chosen && <X className="absolute right-1.5 top-1.5 h-4 w-4 text-danger" aria-hidden />}
+                  {shown && known && !right && chosen && <X className="absolute right-1.5 top-1.5 h-4 w-4 text-danger" aria-hidden />}
                   {rivalChose && <span className="absolute -bottom-2 right-2 rounded-full bg-orange-800 px-1.5 text-[10px] font-bold text-white">{t("speedduel.rivalShort")}</span>}
                 </button>
               );
@@ -275,7 +278,7 @@ function DuelView({ duel, notice, onAnswer, finale }: { duel: Duel; notice?: "no
           </div>
           <p role="status" className="flex min-h-6 items-center justify-center gap-1.5 text-center text-sm font-semibold text-muted-foreground">
             {reveal ? t("speedduel.revealBoth", { me: describe(question, myAnswer, t, locale), rival: describe(question, rivalAnswer, t, locale) })
-              : myAnswer ? <>{describe(question, myAnswer, t, locale)} · {t(duel.rivalAnswered ? "speedduel.rivalAnswered" : "speedduel.waiting")}</>
+              : myAnswer ? <>{question.correct >= 0 && `${describe(question, myAnswer, t, locale)} · `}{t(duel.rivalAnswered ? "speedduel.rivalAnswered" : "speedduel.waiting")}</>
               : now >= qAt + ANSWER_MS ? t("speedduel.timeUp")
               : duel.rivalAnswered ? <><Zap className="h-4 w-4 text-warning" aria-hidden />{t("speedduel.rivalAnswered")}</> : null}
           </p>

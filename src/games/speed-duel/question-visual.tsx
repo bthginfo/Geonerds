@@ -1,33 +1,25 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { geoCentroid, geoGraticule10, geoOrthographic, geoPath } from "d3-geo";
 import outlines from "@/data/country-outlines.json";
 import { FlagImage } from "@/components/flag-image";
 import { capitalLabel } from "@/games/aliases";
 import { useT } from "@/i18n/I18nProvider";
 import { loadCountries, type CountryFeature } from "@/lib/geo";
 import { questionCountry, type DuelQuestion } from "./engine";
+import { GLOBE_SIZE as SIZE, globePaths, type GlobePaths } from "./globe-paths";
 
 const OUTLINES = outlines.countries as Record<string, { d: string }>;
-const SIZE = 150;
-const GRATICULE = geoGraticule10();
 
-function Globe({ code, label }: { code: string; label: string }) {
-  const country = questionCountry(code);
+/** GeoBot and recordings: the browser draws the globe from its own map file. */
+function LocalGlobe({ code, label }: { code: string; label: string }) {
   const [features, setFeatures] = useState<CountryFeature[] | null>(null);
   useEffect(() => { let on = true; void loadCountries("110m").then((list) => { if (on) setFeatures(list); }).catch(() => undefined); return () => { on = false; }; }, []);
-  const paths = useMemo(() => {
-    const target = features?.find((f) => String(f.id) === country.ccn3);
-    if (!features || !target) return null;
-    const [lon, lat] = geoCentroid(target as GeoJSON.Feature);
-    const zoom = Math.min(2.7, Math.max(1.05, 1900 / Math.sqrt(country.area)));
-    const path = geoPath(geoOrthographic().rotate([-lon, -lat * 0.9]).scale((SIZE / 2 - 2) * zoom).translate([SIZE / 2, SIZE / 2]).clipAngle(90));
-    return {
-      grid: path(GRATICULE) ?? "", target: path(target as GeoJSON.Feature) ?? "",
-      rest: path({ type: "FeatureCollection", features: features.filter((f) => f !== target) } as GeoJSON.FeatureCollection) ?? "",
-    };
-  }, [features, country]);
+  const paths = useMemo(() => { const { ccn3, area } = questionCountry(code); return features && globePaths(features, ccn3, area); }, [features, code]);
+  return <Globe paths={paths} label={label} />;
+}
+
+function Globe({ paths, label }: { paths: GlobePaths | null; label: string }) {
   return (
     <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="h-full" role="img" aria-label={label}>
       <defs>
@@ -46,16 +38,31 @@ function Globe({ code, label }: { code: string; label: string }) {
   );
 }
 
-export function QuestionVisual({ question }: { question: DuelQuestion }) {
-  const { t, locale } = useT();
-  const country = questionCountry(question.answer);
-  if (question.kind === "flag") return <div className="flex h-full items-center justify-center"><FlagImage code={country.flag} alt={t("speedduel.altFlag")} className="h-[86%] max-w-[90%] rounded-md shadow-md" /></div>;
-  if (question.kind === "map") return <Globe code={question.answer} label={t("speedduel.altMap")} />;
-  if (question.kind === "outline") return (
-    <svg viewBox="0 0 280 280" className="h-full" role="img" aria-label={t("speedduel.altOutline")}>
-      <path d={OUTLINES[question.answer]?.d} transform="translate(0 7)" className="fill-emerald-900 dark:fill-emerald-950" />
-      <path d={OUTLINES[question.answer]?.d} className="fill-emerald-500 stroke-white dark:fill-emerald-400 dark:stroke-emerald-100" strokeWidth="2.5" strokeLinejoin="round" />
+function Outline({ d, label }: { d: string; label: string }) {
+  return (
+    <svg viewBox="0 0 280 280" className="h-full" role="img" aria-label={label}>
+      <path d={d} transform="translate(0 7)" className="fill-emerald-900 dark:fill-emerald-950" />
+      <path d={d} className="fill-emerald-500 stroke-white dark:fill-emerald-400 dark:stroke-emerald-100" strokeWidth="2.5" strokeLinejoin="round" />
     </svg>
   );
-  return <p className="break-words px-2 text-center text-3xl font-black leading-tight tracking-tight sm:text-4xl">{capitalLabel(country, locale)}</p>;
+}
+function Capital({ name }: { name: string }) {
+  return <p className="break-words px-2 text-center text-3xl font-black leading-tight tracking-tight sm:text-4xl">{name}</p>;
+}
+
+export function QuestionVisual({ question }: { question: DuelQuestion }) {
+  const { t, locale } = useT();
+  const { prompt, kind, answer } = question;
+  // Live questions arrive as finished pictures; see speed-duel-prompt.ts.
+  // eslint-disable-next-line @next/next/no-img-element
+  if (prompt?.flag) return <div className="flex h-full items-center justify-center"><img src={prompt.flag} alt={t("speedduel.altFlag")} draggable={false} className="max-h-[86%] max-w-[90%] rounded-md shadow-md ring-1 ring-black/10" /></div>;
+  if (prompt?.map) return <Globe paths={prompt.map} label={t("speedduel.altMap")} />;
+  if (prompt?.outline) return <Outline d={prompt.outline} label={t("speedduel.altOutline")} />;
+  if (prompt?.capital) return <Capital name={prompt.capital[locale]} />;
+  if (!answer) return null;
+  const country = questionCountry(answer);
+  if (kind === "flag") return <div className="flex h-full items-center justify-center"><FlagImage code={country.flag} alt={t("speedduel.altFlag")} className="h-[86%] max-w-[90%] rounded-md shadow-md" /></div>;
+  if (kind === "map") return <LocalGlobe code={answer} label={t("speedduel.altMap")} />;
+  if (kind === "outline") return <Outline d={OUTLINES[answer]?.d} label={t("speedduel.altOutline")} />;
+  return <Capital name={capitalLabel(country, locale)} />;
 }

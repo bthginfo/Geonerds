@@ -82,6 +82,7 @@ vi.mock("@/lib/ratelimit", () => ({ clientIp: () => "127.0.0.1", rateLimit: asyn
 
 import { ANSWER_MS, INTRO_MS, REVEAL_MS, buildDuel, type DuelAnswer } from "@/games/speed-duel/engine";
 import type { DuelView } from "@/games/speed-duel/protocol";
+import { promptFor } from "./speed-duel-prompt";
 import { speedDuel } from "./speed-duel-server";
 
 const T0 = 1_800_000_000_000;
@@ -93,8 +94,8 @@ async function call(body: Record<string, unknown>, origin = "https://geo-nerds.c
 const row = (id: string) => state.matches.get(id) as unknown as MatchRow;
 
 async function pair() {
-  const a = (await call({ action: "find", name: "Anna" })).data;
-  const b = (await call({ action: "find", name: "Ben" })).data;
+  const a = (await call({ action: "find", v: 2, name: "Anna" })).data;
+  const b = (await call({ action: "find", v: 2, name: "Ben" })).data;
   return { id: a.match.id, a: a.token, b: b.token };
 }
 /** Plays one question for both; `aRight`/`bRight` choose right or wrong answers. */
@@ -116,23 +117,23 @@ beforeEach(() => {
 describe("speed duel access", () => {
   it("reports a missing database so the browser can fall back to GeoBot", async () => {
     state.configured = false;
-    expect((await call({ action: "find", name: "" })).data).toEqual({ ok: false, configured: false });
+    expect((await call({ action: "find", v: 2, name: "" })).data).toEqual({ ok: false, configured: false });
     expect(state.calls).toHaveLength(0);
   });
   it("rejects foreign origins, bad input, bad names and too many searches", async () => {
-    expect((await call({ action: "find", name: "" }, "https://evil.example")).status).toBe(403);
+    expect((await call({ action: "find", v: 2, name: "" }, "https://evil.example")).status).toBe(403);
     expect((await call({ action: "nonsense", id: "x", token: "y" })).status).toBe(400);
-    expect((await call({ action: "find", name: "<b>x</b>" })).status).toBe(422);
-    expect((await call({ action: "find", name: "x".repeat(2000) })).status).toBe(400);
+    expect((await call({ action: "find", v: 2, name: "<b>x</b>" })).status).toBe(422);
+    expect((await call({ action: "find", v: 2, name: "x".repeat(2000) })).status).toBe(400);
     state.rateOk = false;
-    expect((await call({ action: "find", name: "" })).status).toBe(429);
+    expect((await call({ action: "find", v: 2, name: "" })).status).toBe(429);
     state.rateOk = true; state.failDb = true;
-    expect((await call({ action: "find", name: "" })).status).toBe(503);
+    expect((await call({ action: "find", v: 2, name: "" })).status).toBe(503);
   });
   it("shows signed-in names as accounts and typed names as guests", async () => {
-    expect((await call({ action: "find", name: "Kim" })).data.match.me).toEqual({ name: "Kim", guest: true });
+    expect((await call({ action: "find", v: 2, name: "Kim" })).data.match.me).toEqual({ name: "Kim", guest: true });
     state.session = { uid: "u1", name: "Mara" };
-    expect((await call({ action: "create", name: "Fake" })).data.match.me).toEqual({ name: "Mara", guest: false });
+    expect((await call({ action: "create", v: 2, name: "Fake" })).data.match.me).toEqual({ name: "Mara", guest: false });
   });
 });
 
@@ -141,13 +142,14 @@ describe("matchmaking", () => {
     const m = await pair();
     const a = (await call({ action: "poll", id: m.id, token: m.a })).data.match, b = (await call({ action: "poll", id: m.id, token: m.b })).data.match;
     expect(a.status).toBe("active");
-    expect(a.seed).toBe(b.seed);
+    expect(a.asked).toEqual(b.asked);
+    expect(a.prompt).toEqual(b.prompt);
     expect(a.qAt).toBe(T0 + INTRO_MS);
     expect([a.rival?.name, b.rival?.name]).toEqual(["Ben", "Anna"]);
   });
   it("lets only one of two simultaneous seekers take a seat", async () => {
-    const host = (await call({ action: "find", name: "Host" })).data;
-    const [x, y] = await Promise.all([call({ action: "find", name: "Xi" }), call({ action: "find", name: "Yo" })]);
+    const host = (await call({ action: "find", v: 2, name: "Host" })).data;
+    const [x, y] = await Promise.all([call({ action: "find", v: 2, name: "Xi" }), call({ action: "find", v: 2, name: "Yo" })]);
     const inHost = [x, y].filter((r) => r.data.match.id === host.match.id);
     expect(inHost).toHaveLength(1);
     expect([x, y].filter((r) => r.data.match.status === "waiting")).toHaveLength(1);
@@ -156,7 +158,7 @@ describe("matchmaking", () => {
   });
   it("merges two seekers who opened a seat at the same instant", async () => {
     const seat = async (name: string, at: number) => {
-      const found = (await call({ action: "find", name })).data;
+      const found = (await call({ action: "find", v: 2, name })).data;
       const r = row(found.match.id);
       // Hide it from the other's first search, as if both had searched at once.
       Object.assign(r, { status: "hidden", created_at: at });
@@ -171,25 +173,62 @@ describe("matchmaking", () => {
     expect((await call({ action: "poll", ...one })).data.match.rival?.name).toBe("Two");
   });
   it("ignores stale seats and removes expired ones", async () => {
-    const old = (await call({ action: "find", name: "Gone" })).data;
+    const old = (await call({ action: "find", v: 2, name: "Gone" })).data;
     vi.setSystemTime(T0 + 6_000);
-    expect((await call({ action: "find", name: "New" })).data.match.status).toBe("waiting");
+    expect((await call({ action: "find", v: 2, name: "New" })).data.match.status).toBe("waiting");
     vi.setSystemTime(T0 + 120_000);
-    await call({ action: "find", name: "Later" });
+    await call({ action: "find", v: 2, name: "Later" });
     expect(state.matches.has(old.match.id)).toBe(false);
   });
   it("opens friend rooms by code, once, and never offers them to strangers", async () => {
-    const host = (await call({ action: "create", name: "Host" })).data;
+    const host = (await call({ action: "create", v: 2, name: "Host" })).data;
     expect(host.match.code).toMatch(/^[A-Z2-9]{5}$/);
-    expect((await call({ action: "find", name: "Someone" })).data.match.id).not.toBe(host.match.id);
-    expect((await call({ action: "join", name: "Pal", code: host.match.code!.toLowerCase() })).data.match).toMatchObject({ id: host.match.id, status: "active" });
-    expect((await call({ action: "join", name: "Third", code: host.match.code })).status).toBe(404);
+    expect((await call({ action: "find", v: 2, name: "Someone" })).data.match.id).not.toBe(host.match.id);
+    expect((await call({ action: "join", v: 2, name: "Pal", code: host.match.code!.toLowerCase() })).data.match).toMatchObject({ id: host.match.id, status: "active" });
+    expect((await call({ action: "join", v: 2, name: "Third", code: host.match.code })).status).toBe(404);
   });
   it("prefers a live player who arrives while the search gives up", async () => {
-    const a = (await call({ action: "find", name: "A1" })).data;
-    await call({ action: "find", name: "B1" });
+    const a = (await call({ action: "find", v: 2, name: "A1" })).data;
+    await call({ action: "find", v: 2, name: "B1" });
     const late = (await call({ action: "solo", id: a.match.id, token: a.token, skip: [] })).data;
     expect(late.match).toMatchObject({ status: "active", rival: { name: "B1" } });
+  });
+});
+
+describe("what a live player may see", () => {
+  it("never sends the seed, coming questions or the answer to an open one", async () => {
+    const m = await pair(), r = row(m.id), questions = buildDuel(r.seed);
+    const text = JSON.stringify((await call({ action: "poll", id: m.id, token: m.a })).data);
+    expect(text).not.toContain(r.seed);
+    const view = JSON.parse(text).match as DuelView;
+    expect(view.asked).toEqual([{ kind: questions[0].kind, options: questions[0].options }]);
+    expect(view.prompt).toBeTruthy();
+    vi.setSystemTime(Number(r.q_at) + 1500);
+    const mine = (await call({ action: "answer", id: m.id, token: m.a, game: 1, q: 0, choice: 0, ms: 1500 })).data.match;
+    expect(mine.asked![0].answer).toBe(questions[0].answer);
+    // The rival has not answered yet and learns nothing.
+    expect((await call({ action: "poll", id: m.id, token: m.b })).data.match.asked![0].answer).toBeUndefined();
+    const next = (await call({ action: "answer", id: m.id, token: m.b, game: 1, q: 0, choice: 0, ms: 1500 })).data.match;
+    expect(next.asked!.map((q) => q.answer)).toEqual([questions[0].answer, undefined]);
+  });
+  it("leaves the picture out once the browser has it", async () => {
+    const m = await pair();
+    expect((await call({ action: "poll", id: m.id, token: m.a, have: 100 })).data.match.prompt).toBeUndefined();
+    expect((await call({ action: "poll", id: m.id, token: m.a, have: 200 })).data.match.prompt).toBeTruthy();
+  });
+  it("draws every question of 60 duels without naming the country", () => {
+    for (let i = 0; i < 60; i++) for (const question of buildDuel(`p${i}`)) {
+      const prompt = promptFor(question);
+      const [value] = Object.values(prompt);
+      expect(Object.keys(prompt)).toEqual([question.kind]);
+      if (question.kind === "flag") expect((value as string).length).toBeGreaterThan(150);
+      if (question.kind === "map") expect((value as { target: string }).target.length).toBeGreaterThan(20);
+      expect(value).toBeTruthy();
+      if (question.kind !== "capital") expect(JSON.stringify(prompt)).not.toContain(`"${question.answer}"`);
+    }
+  });
+  it("turns away pages from before this protocol", async () => {
+    expect((await call({ action: "find", name: "" })).data.error).toBe("outdated");
   });
 });
 
@@ -267,7 +306,7 @@ describe("play", () => {
 
 describe("solo runs", () => {
   async function solo(skip: string[] = []) {
-    const a = (await call({ action: "find", name: "Solo" })).data;
+    const a = (await call({ action: "find", v: 2, name: "Solo" })).data;
     const reply = (await call({ action: "solo", id: a.match.id, token: a.token, skip })).data;
     return { token: a.token, ...reply.solo };
   }

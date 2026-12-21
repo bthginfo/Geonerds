@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { Dices, Play, Search } from "lucide-react";
-import type { Difficulty } from "@/lib/types";
 import { countryName } from "@/data/countries";
 import { useT } from "@/i18n/I18nProvider";
 import { normalize } from "@/lib/fuzzy";
@@ -13,8 +12,8 @@ import { PLAYER, countriesOf, goalCount } from "./engine";
 import { MAP_IDS, countryOf, empireMap, type MapId } from "./maps";
 import type { EmpireSave } from "./storage";
 
-export function SetupPanel({ mapId, home, save, practice, difficulty, onMap, onHome, onRandom, onStart, onResume }: {
-  mapId: MapId; home: string; save: EmpireSave; practice: boolean; difficulty: Difficulty;
+export function SetupPanel({ mapId, home, save, practice, onMap, onHome, onRandom, onStart, onResume }: {
+  mapId: MapId; home: string; save: EmpireSave; practice: boolean;
   onMap: (id: MapId) => void; onHome: (code: string) => void; onRandom: () => void; onStart: () => void; onResume: () => void;
 }) {
   const { t, locale } = useT();
@@ -53,7 +52,7 @@ export function SetupPanel({ mapId, home, save, practice, difficulty, onMap, onH
 
       {slot && fresh !== mapId ? (
         <div className="mt-3">
-          <p className="text-sm leading-snug">{t("worldempire.setup.resumeInfo", { home: name(slot.home), turn: slot.turn, held, goal: goalCount(mapId), difficulty: t(`difficulty.${difficulty}`) })}</p>
+          <p className="text-sm leading-snug">{t("worldempire.setup.resumeInfo", { home: name(slot.home), turn: slot.turn, held, goal: goalCount(mapId), difficulty: t(`difficulty.${slot.difficulty}`) })}</p>
           <Button size="lg" className="mt-3 w-full" onClick={onResume}><Play className="h-5 w-5 fill-current" aria-hidden />{t("worldempire.setup.resume")}</Button>
           <Button variant="ghost" className="mt-1 w-full" onClick={() => setConfirming(true)}>{t("worldempire.setup.new")}</Button>
         </div>
