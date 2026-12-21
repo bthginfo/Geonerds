@@ -70,7 +70,12 @@ export type GameId =
   | "atlas-blast"
   | "rare-finds"
   | "city-finder"
-  | "flag-scratch";
+  | "flag-scratch"
+  | "five-pins"
+  | "sky-courier"
+  | "size-up"
+  | "world-empire"
+  | "speed-duel";
 
 export type Difficulty = "easy" | "medium" | "hard";
 

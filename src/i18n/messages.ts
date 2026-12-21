@@ -10,6 +10,11 @@ import { ATLAS_BLAST_MESSAGES } from "@/games/atlas-blast/messages";
 import { RARE_FINDS_MESSAGES } from "@/games/rare-finds/messages";
 import { CITY_FINDER_MESSAGES } from "@/games/city-finder/messages";
 import { FLAG_SCRATCH_MESSAGES } from "@/games/flag-scratch/messages";
+import { FIVE_PINS_MESSAGES } from "@/games/five-pins/messages";
+import { SKY_COURIER_MESSAGES } from "@/games/sky-courier/messages";
+import { SIZE_UP_MESSAGES } from "@/games/size-up/messages";
+import { WORLD_EMPIRE_MESSAGES } from "@/games/world-empire/messages";
+import { SPEED_DUEL_MESSAGES } from "@/games/speed-duel/messages";
 
 type Dict = Record<string, string>;
 
@@ -26,6 +31,11 @@ export const messages: Record<Locale, Dict> = {
     ...RARE_FINDS_MESSAGES.en,
     ...CITY_FINDER_MESSAGES.en,
     ...FLAG_SCRATCH_MESSAGES.en,
+    ...FIVE_PINS_MESSAGES.en,
+    ...SKY_COURIER_MESSAGES.en,
+    ...SIZE_UP_MESSAGES.en,
+    ...WORLD_EMPIRE_MESSAGES.en,
+    ...SPEED_DUEL_MESSAGES.en,
     "neighbors.reveal": "Reveal another clue",
     "neighbors.clues": "{n} of {max} clues revealed",
     "neighbors.worth": "Worth {pts} pts",
@@ -798,6 +808,11 @@ export const messages: Record<Locale, Dict> = {
     ...RARE_FINDS_MESSAGES.de,
     ...CITY_FINDER_MESSAGES.de,
     ...FLAG_SCRATCH_MESSAGES.de,
+    ...FIVE_PINS_MESSAGES.de,
+    ...SKY_COURIER_MESSAGES.de,
+    ...SIZE_UP_MESSAGES.de,
+    ...WORLD_EMPIRE_MESSAGES.de,
+    ...SPEED_DUEL_MESSAGES.de,
     "neighbors.reveal": "Weiteren Hinweis aufdecken",
     "neighbors.clues": "{n} von {max} Hinweisen aufgedeckt",
     "neighbors.worth": "Wert: {pts} Pkt",
