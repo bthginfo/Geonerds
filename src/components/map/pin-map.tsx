@@ -2,14 +2,13 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { geoNaturalEarth1, geoPath, type GeoProjection } from "d3-geo";
-import { select } from "d3-selection";
-import { zoom, zoomIdentity, type ZoomBehavior } from "d3-zoom";
 import { Plus, Minus, Crosshair, Loader2, RotateCcw } from "lucide-react";
 import { loadCountries, type CountryFeature } from "@/lib/geo";
 import { useT } from "@/i18n/I18nProvider";
+import { boundsVisible, fitView, MAP_H as H, MAP_W as W, useMapZoom, type Bounds } from "./viewport";
 
-const W = 980;
-const H = 500;
+// Antarctica hangs below the fitted world; allow panning down to it.
+const EXTENT: Bounds = [[-16, -16], [W + 16, H + 130]];
 
 type LngLat = [number, number];
 
@@ -23,6 +22,7 @@ export function PinMap({
   focusZoom = 5,
   initialScale = 1.35,
   controls = true,
+  fitPoints = null,
 }: {
   onPin: (lng: number, lat: number) => void;
   userPin?: LngLat | null;
@@ -35,16 +35,17 @@ export function PinMap({
   /** Initial/reset zoom. Use 1 for a neutral whole-world view. */
   initialScale?: number;
   controls?: boolean;
+  /** Keeps all of these points in view, e.g. the pin and the answer after a guess. */
+  fitPoints?: LngLat[] | null;
 }) {
   const { locale } = useT();
   const instructionsId = useId();
   const [features, setFeatures] = useState<CountryFeature[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const [t, setT] = useState({ k: 1, x: 0, y: 0 });
   const svgRef = useRef<SVGSVGElement>(null);
   const gRef = useRef<SVGGElement>(null);
-  const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
+  const { view: t, viewRef, frame, frameRef, moveTo, zoomBy, panBy, goHome } = useMapZoom(svgRef, { initialScale, translateExtent: EXTENT });
   const tapRef = useRef<{ x: number; y: number; time: number; pointerId: number } | null>(null);
   const pointersRef = useRef(new Set<number>());
 
@@ -77,54 +78,39 @@ export function PinMap({
       { type: "FeatureCollection", features: visible as unknown as GeoJSON.Feature[] }
     );
     const path = geoPath(proj);
-    return { paths: visible.map((f) => path(f as unknown as GeoJSON.Feature) ?? ""), projection: proj };
+    // Everything is drawn, Antarctica included: the South Pole is one of the places.
+    return { paths: features.map((f) => path(f as unknown as GeoJSON.Feature) ?? ""), projection: proj };
   }, [features]);
 
   useEffect(() => {
-    if (!svgRef.current) return;
-    const sel = select(svgRef.current);
-    const z = zoom<SVGSVGElement, unknown>()
-      .scaleExtent([1, 220])
-      .translateExtent([
-        [0, 0],
-        [W, H],
-      ])
-      .on("zoom", (e) => setT({ k: e.transform.k, x: e.transform.x, y: e.transform.y }));
-    zoomRef.current = z;
-    sel.call(z);
-    sel.on("dblclick.zoom", null);
-    const s = initialScale;
-    sel.call(z.transform, zoomIdentity.translate(((1 - s) * W) / 2, ((1 - s) * H) / 2).scale(s));
-    return () => {
-      sel.on(".zoom", null);
-    };
-  }, [initialScale]);
-
-  useEffect(() => {
-    if (resetSignal === 0 || !svgRef.current || !zoomRef.current) return;
-    const s = initialScale;
-    select(svgRef.current).call(
-      zoomRef.current.transform,
-      zoomIdentity.translate(((1 - s) * W) / 2, ((1 - s) * H) / 2).scale(s)
-    );
-  }, [resetSignal, initialScale]);
+    if (resetSignal !== 0) goHome();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resetSignal]);
 
   // Centre/zoom on a focus point (e.g. a peak's region) when its coordinates change.
+  const ready = frame !== null;
   useEffect(() => {
-    if (!focus || !projection || !svgRef.current || !zoomRef.current) return;
-    const p = projection(focus);
+    const p = focus && ready && projection?.(focus);
     if (!p) return;
-    const k = focusZoom;
-    const tx = W / 2 - k * p[0];
-    const ty = H / 2 - k * p[1];
-    select(svgRef.current).call(zoomRef.current.transform, zoomIdentity.translate(tx, ty).scale(k));
+    moveTo({ k: focusZoom, x: W / 2 - focusZoom * p[0], y: H / 2 - focusZoom * p[1] }, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focus?.[0], focus?.[1], focusZoom, projection]);
+  }, [focus?.[0], focus?.[1], focusZoom, projection, ready]);
 
-  function zoomBy(factor: number) {
-    if (!svgRef.current || !zoomRef.current) return;
-    select(svgRef.current).call(zoomRef.current.scaleBy, factor);
-  }
+  const fitKey = fitPoints?.map((point) => point.join(",")).join(";") ?? "";
+  useEffect(() => {
+    const current = frameRef.current;
+    if (!fitPoints?.length || !projection || !current) return;
+    const points = fitPoints.map((point) => projection(point)).filter((p): p is [number, number] => p !== null);
+    if (!points.length) return;
+    const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
+    const bounds: Bounds = [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]];
+    // Leave a view alone that already shows both points clearly apart.
+    const apart = Math.hypot(bounds[1][0] - bounds[0][0], bounds[1][1] - bounds[0][1]) * viewRef.current.k * current.unit;
+    if (boundsVisible(bounds, viewRef.current, current, 48) && apart > 40) return;
+    // Close guesses still need enough coastline around them to be recognisable.
+    moveTo(fitView(bounds, current, { padding: 0.6, maxK: Math.max(viewRef.current.k, 5 / current.unit) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fitKey, projection]);
 
   function onPointerDown(e: React.PointerEvent) {
     if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -158,11 +144,11 @@ export function PinMap({
   }
 
   function handleKey(event: React.KeyboardEvent<SVGSVGElement>) {
-    if (!svgRef.current || !zoomRef.current || !features || loadFailed) return;
+    if (!features || loadFailed) return;
     const directions: Record<string, [number, number]> = { ArrowLeft: [40 / t.k, 0], ArrowRight: [-40 / t.k, 0], ArrowUp: [0, 40 / t.k], ArrowDown: [0, -40 / t.k] };
     if (directions[event.key]) {
       event.preventDefault();
-      select(svgRef.current).call(zoomRef.current.translateBy, ...directions[event.key]);
+      panBy(...directions[event.key]);
     } else if (event.key === "+" || event.key === "=" || event.key === "-") {
       event.preventDefault(); zoomBy(event.key === "-" ? 0.5 : 2);
     } else if (event.key === "Enter" && !locked) {
@@ -170,16 +156,26 @@ export function PinMap({
     }
   }
 
+  const land = useMemo(() => paths.map((d, i) => (
+    <path
+      key={i}
+      d={d}
+      className="fill-muted-foreground/15 stroke-slate-400/70 dark:stroke-slate-500/60"
+      strokeWidth={0.7}
+      vectorEffect="non-scaling-stroke"
+    />
+  )), [paths]);
   const userXY = projection && userPin ? projection(userPin) : null;
   const targetXY = projection && target ? projection(target) : null;
-  const r = 6 / t.k;
+  // Marker radius in screen pixels; one map unit is under half a pixel on a phone.
+  const r = 7.5 / ((frame?.unit ?? 1) * t.k);
 
   return (
     <>
       <svg
         ref={svgRef}
         viewBox={`0 0 ${W} ${H}`}
-        className="absolute inset-0 h-full w-full touch-none select-none"
+        className="absolute inset-0 h-full w-full touch-none select-none outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary/60"
         style={{ touchAction: "none" }}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
@@ -192,14 +188,7 @@ export function PinMap({
       >
         <rect x={0} y={0} width={W} height={H} className="fill-transparent" />
         <g ref={gRef} transform={`translate(${t.x},${t.y}) scale(${t.k})`}>
-          {paths.map((d, i) => (
-            <path
-              key={i}
-              d={d}
-              className="fill-muted-foreground/15 stroke-slate-400/70 dark:stroke-slate-500/60"
-              style={{ strokeWidth: 0.8 / t.k }}
-            />
-          ))}
+          {land}
 
           {targetXY && userXY && (
             <line
@@ -208,20 +197,21 @@ export function PinMap({
               x2={targetXY[0]}
               y2={targetXY[1]}
               className="stroke-foreground/50"
-              style={{ strokeWidth: 1.5 / t.k, strokeDasharray: `${4 / t.k} ${3 / t.k}` }}
+              strokeWidth={2} strokeDasharray="5 4" vectorEffect="non-scaling-stroke"
             />
           )}
           {targetXY && (
             <g>
-              <circle cx={targetXY[0]} cy={targetXY[1]} r={r} className="fill-success stroke-white" style={{ strokeWidth: 1.5 / t.k }} />
+              <circle cx={targetXY[0]} cy={targetXY[1]} r={r} className="fill-success stroke-white" strokeWidth={2} vectorEffect="non-scaling-stroke" />
             </g>
           )}
           {userXY && (
-            <circle cx={userXY[0]} cy={userXY[1]} r={r} className="fill-primary stroke-white" style={{ strokeWidth: 1.5 / t.k }} />
+            <circle cx={userXY[0]} cy={userXY[1]} r={r} className="fill-primary stroke-white" strokeWidth={2} vectorEffect="non-scaling-stroke" />
           )}
         </g>
       </svg>
-      {!locked && features && <Crosshair className="pointer-events-none absolute left-1/2 top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 text-primary/70" aria-hidden />}
+      {/* Marks where "pin at centre" lands; gone once a pin is set, so the two are never confused. */}
+      {!locked && features && !userPin && <Plus className="pointer-events-none absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 text-foreground/35" aria-hidden />}
 
       <p id={instructionsId} className="sr-only">{locale === "de" ? "Verschiebe die Karte mit den Pfeiltasten, zoome mit Plus und Minus. Mit Enter setzt du den Pin in die Kartenmitte." : "Pan with arrow keys, zoom with plus and minus. Press Enter to place your pin at the center of the map."}</p>
       {(!features || loadFailed) && <div className="absolute inset-0 z-20 flex items-center justify-center bg-background/95 p-5"><div className="max-w-xs text-center" role={loadFailed ? "alert" : "status"}>{loadFailed ? <><p className="text-sm leading-relaxed">{locale === "de" ? "Die Karte konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut." : "The map could not load. Check your connection and try again."}</p><button type="button" onClick={() => setLoadAttempt((attempt) => attempt + 1)} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"><RotateCcw className="h-4 w-4" aria-hidden />{locale === "de" ? "Erneut versuchen" : "Try again"}</button></> : <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden />{locale === "de" ? "Karte wird geladen…" : "Loading map…"}</p>}</div></div>}

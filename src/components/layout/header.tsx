@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { basePath } from "@/i18n/locale-path";
 import { Settings } from "lucide-react";
 import { useT } from "@/i18n/I18nProvider";
 import { ThemeToggle } from "./theme-toggle";
@@ -19,7 +20,7 @@ const NAV = [
 
 export function Header() {
   const { t, locale } = useT();
-  const pathname = usePathname();
+  const pathname = basePath(usePathname());
   // Hide global chrome inside an active game for a focused experience.
   if (pathname.startsWith("/play/") || pathname.startsWith("/wine-nerds") || pathname.startsWith("/poke-nerds")) return null;
 

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getDb, isDbConfigured } from "@/lib/db";
 import { getSession, newId } from "@/lib/auth";
@@ -97,13 +98,23 @@ export async function POST(req: Request) {
   const bestStreak = int(body.bestStreak, 0, 100_000);
   const durationMs = int(body.durationMs, 0, 86_400_000);
 
+  // A client id identifies one finished run, so a repeated send never counts twice.
+  const clientId = typeof body.clientId === "string" && /^[\w-]{8,64}$/.test(body.clientId) ? body.clientId : null;
+  const id = clientId ? createHash("sha256").update(`${session.uid}:${clientId}`).digest("hex").slice(0, 32) : newId();
+
+  try {
   const sql = await getDb();
   await sql`
     INSERT INTO gn_scores
       (id, user_id, name, game_id, difficulty, mode, score, correct, total, best_streak, duration_ms)
     VALUES
-      (${newId()}, ${session.uid}, ${session.name}, ${gameId}, ${difficulty}, ${mode},
+      (${id}, ${session.uid}, ${session.name}, ${gameId}, ${difficulty}, ${mode},
        ${score}, ${correct}, ${total}, ${bestStreak}, ${durationMs})
+    ON CONFLICT (id) DO NOTHING
   `;
   return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("Score save error", error instanceof Error ? error.name : "unknown");
+    return NextResponse.json({ error: "service_unavailable" }, { status: 503 });
+  }
 }

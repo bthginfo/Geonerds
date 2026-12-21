@@ -191,7 +191,7 @@ function GlobalBoard({
 }) {
   if (loading && !data) {
     return (
-      <div className="flex items-center justify-center py-10 text-muted-foreground">
+      <div className="flex min-h-[80vh] items-start justify-center pt-10 text-muted-foreground">
         <Loader2 className="mr-2 h-5 w-5 animate-spin" />
         {t("common.loading")}
       </div>

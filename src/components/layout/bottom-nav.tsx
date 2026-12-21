@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { basePath } from "@/i18n/locale-path";
 import { House, CalendarDays, Trophy, Swords, UserRound } from "lucide-react";
 import { useT } from "@/i18n/I18nProvider";
 import { cn } from "@/lib/utils";
@@ -16,7 +17,7 @@ const ITEMS = [
 
 export function BottomNav() {
   const { t, locale } = useT();
-  const pathname = usePathname();
+  const pathname = basePath(usePathname());
   if (pathname.startsWith("/play/") || pathname.startsWith("/wine-nerds") || pathname.startsWith("/poke-nerds")) return null;
 
   return (

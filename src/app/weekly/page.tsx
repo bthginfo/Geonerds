@@ -23,12 +23,12 @@ function grid(marks: boolean[], total: number): string {
   return rows.join("\n");
 }
 
-function countdown(ms: number): string {
+function countdown(ms: number, locale: string): string {
   const s = Math.max(0, Math.floor(ms / 1000));
   const d = Math.floor(s / 86400);
   const h = Math.floor((s % 86400) / 3600);
   const m = Math.floor((s % 3600) / 60);
-  return `${d}d ${h}h ${m}m`;
+  return locale === "de" ? `${d} T ${h} Std ${m} Min` : `${d}d ${h}h ${m}m`;
 }
 
 export default function WeeklyPage() {
@@ -61,7 +61,9 @@ export default function WeeklyPage() {
         onFinish={(r) => {
           trackPlay("weekly", "finish");
           const marks = r.marks ?? [];
-          record({ week, score: r.score, correct: r.correct, total: r.total, marks });
+          // Out of the full set, also after losing all lives: unplayed questions show as empty squares,
+          // so two shared results stay comparable.
+          record({ week, score: r.score, correct: r.correct, total: rounds.length, marks });
           useDex.getState().record("weekly", r.countryHits ?? []);
           scoreStore.saveRun({
             gameId: "weekly",
@@ -108,12 +110,12 @@ export default function WeeklyPage() {
   );
 }
 
-function Countdown({ label }: { label: string }) {
-  const [left, setLeft] = useState(() => countdown(msUntilNextWeek()));
+function Countdown({ label, locale }: { label: string; locale: string }) {
+  const [left, setLeft] = useState(() => countdown(msUntilNextWeek(), locale));
   useEffect(() => {
-    const id = setInterval(() => setLeft(countdown(msUntilNextWeek())), 30000);
+    const id = setInterval(() => setLeft(countdown(msUntilNextWeek(), locale)), 30000);
     return () => clearInterval(id);
-  }, []);
+  }, [locale]);
   return (
     <div className="mt-5 rounded-xl bg-muted/60 p-3 text-sm">
       <div className="text-muted-foreground">{label}</div>
@@ -176,7 +178,7 @@ function ResultView({
         {t("result.summary", { correct: result.correct, total: result.total })}
       </p>
 
-      <Countdown label={t("weekly.comeBack")} />
+      <Countdown label={t("weekly.comeBack")} locale={locale} />
 
       <div className="mt-5 flex flex-col gap-2">
         <Button onClick={share} className="gap-2">

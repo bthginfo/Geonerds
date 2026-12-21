@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { COUNTRIES } from "@/data/countries";
-import { buildRadarTargets, countrySuggestions, distanceAndBearing, evaluateRadarGuess, RADAR_GUESS_LIMIT, radarDirection, radarScore, radarWarmth } from "./generator";
+import { buildRadarTargets, countrySuggestions, distanceAndBearing, evaluateRadarGuess, RADAR_GUESS_LIMIT, radarDirection, radarLabel, radarScore, radarWarmth } from "./generator";
 
 describe("Country Radar geodesic deduction", () => {
+  it("labels directions in the player's language", () => {
+    expect(radarLabel("SE", "en")).toBe("SE");
+    expect(radarLabel("SE", "de")).toBe("SO");
+    expect(radarLabel("E", "de")).toBe("O");
+    expect(radarLabel("NW", "de")).toBe("NW");
+  });
   it("computes distance and initial bearing FROM the guess TOWARD the target", () => {
     const north = distanceAndBearing([0, 0], [10, 0]);
     expect(north.distanceKm).toBeCloseTo(1111.95, 1);

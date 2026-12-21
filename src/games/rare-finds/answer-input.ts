@@ -25,6 +25,12 @@ function rank(country: Country, term: string, locale: Locale): number {
   return 9;
 }
 
+/** The typed text really is (part of) this country's name, not just a similar word. */
+export function isDirectMatch(country: Country, query: string, locale: Locale): boolean {
+  const term = normalize(query);
+  return Boolean(term) && rank(country, term, locale) < 9;
+}
+
 /**
  * Up to `limit` countries for the typed text: exact, prefix and word matches
  * first, then close misspellings (via `matchAnswer`, from four letters on).

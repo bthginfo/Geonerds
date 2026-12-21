@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { SITE_URL } from "@/lib/site";
 import { Providers } from "@/components/providers";
 import { Header } from "@/components/layout/header";
 import { BottomNav } from "@/components/layout/bottom-nav";
@@ -10,9 +11,9 @@ import { ConsentAnalytics } from "@/components/consent-analytics";
 import { ServiceWorkerRegister } from "@/components/sw-register";
 
 const geistSans = Geist({ variable: "--font-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-mono", subsets: ["latin"] });
+const geistMono = Geist_Mono({ variable: "--font-mono", subsets: ["latin"], preload: false });
 
-const SITE_URL = "https://geo-nerds.com";
+
 const TITLE = "GeoNerds — Geography Games & Quizzes";
 const DESCRIPTION =
   "Free geography quizzes and games: guess flags, capitals, country shapes, rivers and more. Play fast, beautiful geography trivia in English & German on desktop and mobile.";
@@ -45,7 +46,7 @@ export const metadata: Metadata = {
   creator: "Julius v. Ingelheim",
   alternates: {
     canonical: "/",
-    languages: { en: "/", de: "/" },
+    languages: { en: "/", de: "/de", "x-default": "/" },
   },
   openGraph: {
     type: "website",
@@ -71,15 +72,15 @@ export const metadata: Metadata = {
 
 const JSON_LD = {
   "@context": "https://schema.org",
-  "@type": "WebApplication",
-  name: "GeoNerds",
-  url: SITE_URL,
-  description: DESCRIPTION,
-  applicationCategory: "GameApplication",
-  operatingSystem: "Any",
-  inLanguage: ["en", "de"],
-  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-  author: { "@type": "Person", name: "Julius v. Ingelheim" },
+  "@graph": [
+    { "@type": "WebSite", "@id": `${SITE_URL}/#website`, name: "GeoNerds", url: SITE_URL, description: DESCRIPTION, inLanguage: ["en", "de"], publisher: { "@id": `${SITE_URL}/#author` } },
+    {
+      "@type": "WebApplication", "@id": `${SITE_URL}/#app`, name: "GeoNerds", url: SITE_URL, description: DESCRIPTION,
+      applicationCategory: "GameApplication", operatingSystem: "Any", browserRequirements: "Requires JavaScript", isAccessibleForFree: true,
+      inLanguage: ["en", "de"], offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" }, author: { "@id": `${SITE_URL}/#author` },
+    },
+    { "@type": "Person", "@id": `${SITE_URL}/#author`, name: "Julius v. Ingelheim" },
+  ],
 };
 
 export const viewport: Viewport = {

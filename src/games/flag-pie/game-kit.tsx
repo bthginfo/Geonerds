@@ -118,7 +118,8 @@ interface AnswerPanelProps {
   correctId: string;
   accepted: string[];
   answered: boolean;
-  onAnswer: (correct: boolean) => void;
+  /** `pickedId` is the chosen option (multiple choice only). */
+  onAnswer: (correct: boolean, pickedId?: string) => void;
   placeholderKey?: string;
 }
 
@@ -135,10 +136,10 @@ function AnswerPanelRound({ mode, options, correctId, accepted, answered, onAnsw
   const answerLockRef = useRef(false);
   const inputId = `visual-answer-${correctId}`;
 
-  function answer(correct: boolean) {
+  function answer(correct: boolean, pickedId?: string) {
     if (answered || answerLockRef.current) return;
     answerLockRef.current = true;
-    onAnswer(correct);
+    onAnswer(correct, pickedId);
   }
 
   function submit() {
@@ -163,7 +164,7 @@ function AnswerPanelRound({ mode, options, correctId, accepted, answered, onAnsw
       if (!option) return;
       event.preventDefault();
       setSelected(option.id);
-      answer(option.id === correctId);
+      answer(option.id === correctId, option.id);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -175,7 +176,7 @@ function AnswerPanelRound({ mode, options, correctId, accepted, answered, onAnsw
         <button
           key={option.id}
           disabled={answered}
-          onClick={() => { if (answered || answerLockRef.current) return; setSelected(option.id); answer(option.id === correctId); }}
+          onClick={() => { if (answered || answerLockRef.current) return; setSelected(option.id); answer(option.id === correctId, option.id); }}
           className={cn(
             "flex min-h-14 items-center gap-3 rounded-xl border-2 px-4 py-3 text-left text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
             !answered && "border-border bg-card hover:border-primary/60 hover:bg-primary/5 active:scale-[0.98]",

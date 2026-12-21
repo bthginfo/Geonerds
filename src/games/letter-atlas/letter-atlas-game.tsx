@@ -10,11 +10,12 @@ import { Button } from "@/components/ui/button";
 import { countryName, getCountryByCca3 } from "@/data/countries";
 import { capitalLabel } from "@/games/aliases";
 import { dailyPuzzleNumber, dailyStreak, isDailyVariant, puzzleSeed, readDailyRecord, writeDailyRecord } from "@/games/puzzle-kit";
+import { DailyGate } from "@/games/daily-gate";
 import { PuzzleWrapUp } from "@/games/puzzle-wrapup";
 import { useGameTimeouts } from "@/games/use-game-timeouts";
 import { useT } from "@/i18n/I18nProvider";
 import { haptic } from "@/lib/haptics";
-import { regionLabel, subregionLabel } from "@/lib/regions";
+import { inSubregion, regionLabel, subregionLabel } from "@/lib/regions";
 import { DIFFICULTY_MULTIPLIER } from "@/lib/scoring";
 import { sound } from "@/lib/sound";
 import type { Country, Locale } from "@/lib/types";
@@ -58,7 +59,7 @@ function placeLabel(row: GuessRow, locale: Locale, t: Translate): string {
   return row.entry.kind === "capital" ? t("letteratlas.capitalPlace", { capital: capitalLabel(country, locale), country: name }) : name;
 }
 
-function Tile({ letter, state, index, fontSize, reduced, ghost, active, celebrate }: {
+function Tile({ letter, state, index, fontSize, reduced, ghost, active, celebrate, dense }: {
   letter?: string;
   state?: LetterState;
   index: number;
@@ -67,6 +68,8 @@ function Tile({ letter, state, index, fontSize, reduced, ghost, active, celebrat
   ghost?: string;
   active?: boolean;
   celebrate?: boolean;
+  /** Long word: on very narrow screens the state icon would cover the letter. */
+  dense?: boolean;
 }) {
   const flipped = Boolean(state);
   return (
@@ -102,7 +105,7 @@ function Tile({ letter, state, index, fontSize, reduced, ghost, active, celebrat
           )}
         >
           {letter}
-          {state && <StateIcon state={state} className="absolute right-0.5 top-0.5 h-2.5 w-2.5 opacity-90 sm:h-3 sm:w-3" />}
+          {state && <StateIcon state={state} className={cn("absolute right-0.5 top-0.5 h-2.5 w-2.5 opacity-90 sm:h-3 sm:w-3", dense && "max-[359px]:hidden")} />}
         </div>
       </motion.div>
     </motion.div>
@@ -212,12 +215,18 @@ function AnswerCard({ target, locale, t, solved }: { target: Country; locale: Lo
 }
 
 export function LetterAtlasGame(handlers: PlayHandlers) {
+  return <DailyGate gameId={GAME_ID} handlers={handlers}>{(active) => <LetterAtlasBoard {...active} />}</DailyGate>;
+}
+
+function LetterAtlasBoard(handlers: PlayHandlers) {
   const { difficulty, variant, practice, seed, challenge, onFinish, onExit } = handlers;
   const { t, locale } = useT();
   const reduced = Boolean(useReducedMotion());
   // The answer's spelling is fixed for the run, even if the language is switched mid-game.
   const [wordLocale] = useState<Locale>(locale);
   const daily = isDailyVariant(variant) && !(challenge && seed);
+  // The day the board was dealt: finishing after UTC midnight still counts for that day.
+  const [dealtAt] = useState(() => new Date());
   const [runSeed] = useState(() => puzzleSeed(GAME_ID, { variant, difficulty, seed, challenge }));
   const target = useMemo(() => targetForSeed(runSeed, difficulty), [runSeed, difficulty]);
   const answer = useMemo(() => targetWord(target, wordLocale), [target, wordLocale]);
@@ -247,12 +256,11 @@ export function LetterAtlasGame(handlers: PlayHandlers) {
   const displayScore = final ? final.score : phase === "playing" ? potential : solved ? solvedScore(rows.length, tries, hints, difficulty) : 0;
   const revealMs = reduced ? 0 : 450 + length * 110;
   const firstLetter = answer[0];
-  const subregion = subregionLabel(target.subregion || target.region, locale);
 
   function buildShare(finalRows: GuessRow[], won: boolean) {
     const game = t(`games.${GAME_ID}.name`);
     const level = t(`difficulty.${difficulty}`);
-    const header = daily ? `GeoNerds ${game} #${dailyPuzzleNumber()} (${level})` : `GeoNerds ${game} · ${t("letteratlas.endless")} (${level})`;
+    const header = daily ? `GeoNerds ${game} #${dailyPuzzleNumber(dealtAt)} (${level})` : `GeoNerds ${game} · ${t("letteratlas.endless")} (${level})`;
     const tally = `${won ? finalRows.length : "X"}/${tries}${hints ? ` · 💡${hints}` : ""}`;
     return [header, tally, ...finalRows.map((row) => shareRow(row, (km) => formatNumber(km, locale))), "geo-nerds.com"].join("\n");
   }
@@ -310,8 +318,8 @@ export function LetterAtlasGame(handlers: PlayHandlers) {
       const share = buildShare(next, won);
       endedAt.current = Date.now();
       if (won) { sound.finish(); haptic.success(); } else { sound.wrong(); haptic.error(); }
-      if (daily && !practice) writeDailyRecord(GAME_ID, difficulty, { solved: won, score, share, at: Date.now() });
-      setFinal({ solved: won, score, share, streak: daily && !practice ? dailyStreak(GAME_ID) : 0 });
+      if (daily && !practice) writeDailyRecord(GAME_ID, difficulty, { solved: won, score, share, at: Date.now() }, dealtAt);
+      setFinal({ solved: won, score, share, streak: daily && !practice ? dailyStreak(GAME_ID, dealtAt) : 0 });
       const name = countryName(target, locale);
       setSrMessage(`${won ? t("letteratlas.solvedTitle", { n: next.length, total: tries }) : t("letteratlas.failedTitle")}. ${t("letteratlas.answer")}: ${name}.`);
       setPhase("done");
@@ -322,7 +330,7 @@ export function LetterAtlasGame(handlers: PlayHandlers) {
     if (phase !== "playing" || hints >= MAX_HINTS) return;
     const next = hints + 1;
     setHints(next);
-    const text = next === 1 ? t("letteratlas.hintRegionText", { region: subregion }) : t("letteratlas.hintFirstText", { letter: firstLetter });
+    const text = next === 1 ? t("letteratlas.hintRegionText", { region: inSubregion(target.subregion || target.region, locale) }) : t("letteratlas.hintFirstText", { letter: firstLetter });
     setNotice({ text, tone: "info" });
     setSrMessage(text);
     haptic.tap();
@@ -398,7 +406,7 @@ export function LetterAtlasGame(handlers: PlayHandlers) {
 
   return (
     <div className="geo-workbench flex flex-1 flex-col">
-      <GameTopBar title={gameName} onExit={onExit} compactMobileTitle>
+      <GameTopBar title={gameName} onExit={final ? finish : onExit} compactMobileTitle>
         {!practice && <ScorePill value={displayScore} />}
         <RoundPill current={Math.min(rows.length + (playing ? 1 : 0), tries) || 1} total={tries} />
       </GameTopBar>
@@ -460,6 +468,7 @@ export function LetterAtlasGame(handlers: PlayHandlers) {
                     fontSize={tileFont}
                     reduced={reduced}
                     active={isCurrent}
+                    dense={length > 8}
                     ghost={isCurrent && index === 0 && hints > 1 && !current ? firstLetter : undefined}
                     celebrate={Boolean(row && isLastSubmitted && row.word === answer)}
                   />

@@ -6,7 +6,7 @@ import { QuizGame, type QuizRound } from "@/games/quiz-core";
 import { FlagImage } from "@/components/flag-image";
 import { COUNTRIES, poolForDifficulty, countryName, getCountryByCca3 } from "@/data/countries";
 import { countryAccepted } from "@/games/aliases";
-import { makeChoices, pickQuestions } from "@/games/round-utils";
+import { flagTwin, makeChoices, pickQuestions, withoutFlagTwin } from "@/games/round-utils";
 import { confusableFlags } from "./confusable";
 import { sample, shuffle } from "@/lib/utils";
 import { useT } from "@/i18n/I18nProvider";
@@ -43,6 +43,8 @@ export function FlagGame({ difficulty, mode, roundCount, timed, variant, scope, 
       } else {
         choices = makeChoices(answer, pool, difficulty, 4, random);
       }
+      choices = withoutFlagTwin(answer, choices, pool);
+      const twin = getCountryByCca3(flagTwin(answer.cca3) ?? "");
       return {
         key: answer.cca3,
         prompt: (
@@ -51,8 +53,9 @@ export function FlagGame({ difficulty, mode, roundCount, timed, variant, scope, 
         revealPrompt: <FlagImage code={answer.flag} alt="flag" className="aspect-[4/3] w-64 max-w-full shadow-lg" />,
         options: choices.map((c) => ({ id: c.cca3, label: countryName(c, locale) })),
         correctId: answer.cca3,
-        accepted: countryAccepted(answer),
-        answerLabel: countryName(answer, locale),
+        // Typed: the same picture is also the twin's flag, so its name is right too.
+        accepted: twin ? [...countryAccepted(answer), ...countryAccepted(twin)] : countryAccepted(answer),
+        answerLabel: twin ? `${countryName(answer, locale)} (≈ ${countryName(twin, locale)})` : countryName(answer, locale),
         factCountry: answer,
       };
     });

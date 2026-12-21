@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { getCountryByCca3 } from "@/data/countries";
 import { translate } from "@/i18n/messages";
 import { puzzleSeed } from "@/games/puzzle-kit";
-import { rareSuggestions, resolveTyped } from "./answer-input";
+import { isDirectMatch, rareSuggestions, resolveTyped } from "./answer-input";
 import { MIN_CERTAIN, PROMPTS_PER_BOARD, RARE_PROMPTS, commonExamples, generateRareBoard, getRarePrompt, isAcceptedAnswer, rareExamples } from "./generator";
-import { EARLY_THRESHOLD, buildShareText, livePoints, longestValidRun, rarityEmoji, rarityFallback, rarityShare, scoreAnswer } from "./scoring";
+import { PRIOR_ANSWERS, blendedShare, buildShareText, livePoints, liveWeight, longestValidRun, priorShare, rarityEmoji, rarityFallback, rarityShare, scoreAnswer } from "./scoring";
 import { acceptedDays, dailyBoardForDay, dailySeedForDay, isDayKey, summarizeDistribution, validateRareQuery, validateRareSubmission } from "./validate";
 
 const SEEDS = Array.from({ length: 240 }, (_, index) => `seed-${index}`);
@@ -106,21 +106,44 @@ describe("Rare Finds board", () => {
 });
 
 describe("Rare Finds scoring", () => {
-  it("scores 100 × (1 − share) with the player's answer included, at least 10", () => {
+  it("counts the estimate as a fixed number of answers next to the real ones", () => {
     expect(rarityShare({ count: 4, total: 100 })).toBeCloseTo(0.04);
-    expect(livePoints({ count: 4, total: 100 })).toBe(96);
-    expect(livePoints({ count: 50, total: 100 })).toBe(50);
-    expect(livePoints({ count: 1, total: 3 })).toBe(67);
-    expect(livePoints({ count: 95, total: 100 })).toBe(10);
-    expect(livePoints({ count: 100, total: 100 })).toBe(10);
+    expect([1, 2, 3, 4].map((tier) => Math.round(priorShare(tier) * 100))).toEqual([60, 45, 30, 15]);
+    expect(blendedShare({ count: 3, total: 12 }, 2)).toBeCloseTo((3 + PRIOR_ANSWERS * 0.45) / (12 + PRIOR_ANSWERS));
     // A count of 0 still contains the player's own answer.
-    expect(livePoints({ count: 0, total: 40 })).toBe(98);
+    expect(blendedShare({ count: 0, total: 40 }, 3)).toBe(blendedShare({ count: 1, total: 40 }, 3));
+    expect(liveWeight(0)).toBe(0);
+    expect(liveWeight(PRIOR_ANSWERS)).toBe(0.5);
   });
 
-  it("uses the tier estimate early, offline and off the daily board", () => {
+  it("lets real answers matter from the first ones", () => {
+    for (const tier of [1, 2, 3, 4]) {
+      expect(livePoints({ count: 1, total: 2 }, tier), `tier ${tier}`).toBeGreaterThan(livePoints({ count: 2, total: 2 }, tier));
+      // More people on the same country never raises the score.
+      for (let count = 2; count <= 30; count++) expect(livePoints({ count, total: 30 }, tier)).toBeLessThanOrEqual(livePoints({ count: count - 1, total: 30 }, tier));
+    }
+  });
+
+  it("converges to the real share and stays within 10 and 100", () => {
+    for (const tier of [1, 4]) {
+      expect(Math.abs(livePoints({ count: 1000, total: 2000 }, tier) - 50)).toBeLessThanOrEqual(1);
+      expect(livePoints({ count: 1, total: 5000 }, tier)).toBe(100);
+      expect(livePoints({ count: 5000, total: 5000 }, tier)).toBe(10);
+    }
+    for (const tier of [1, 2, 3, 4]) for (const total of [1, 2, 5, 19, 20, 21, 100]) for (const count of [1, Math.ceil(total / 2), total]) {
+      const points = livePoints({ count, total }, tier);
+      expect(points).toBeGreaterThanOrEqual(10);
+      expect(points).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it("has no jump where the old 20-answer threshold was", () => {
+    for (const tier of [1, 2, 3, 4]) expect(Math.abs(livePoints({ count: 5, total: 19 }, tier) - livePoints({ count: 5, total: 20 }, tier))).toBeLessThanOrEqual(2);
+  });
+
+  it("uses only the estimate offline and off the daily board", () => {
     expect([1, 2, 3, 4].map(rarityFallback)).toEqual([40, 55, 70, 85]);
-    expect(scoreAnswer({ valid: true, tier: 4, live: true, distribution: { count: 1, total: EARLY_THRESHOLD - 1 } })).toEqual({ points: 85, source: "early", share: 1 / 19 });
-    expect(scoreAnswer({ valid: true, tier: 2, live: true, distribution: { count: 10, total: 20 } })).toEqual({ points: 50, source: "live", share: 0.5 });
+    expect(scoreAnswer({ valid: true, tier: 4, live: true, distribution: { count: 1, total: 2 } })).toEqual({ points: 78, source: "live", share: 0.5 });
     expect(scoreAnswer({ valid: true, tier: 3, live: true, distribution: null })).toEqual({ points: 70, source: "offline", share: null });
     expect(scoreAnswer({ valid: true, tier: 1, live: false, distribution: { count: 1, total: 500 } })).toEqual({ points: 40, source: "estimated", share: null });
   });
@@ -200,6 +223,14 @@ describe("Rare Finds answer input", () => {
     expect(rareSuggestions("germ", new Set(["DEU"]), "en").map((country) => country.cca3)).not.toContain("DEU");
     expect(rareSuggestions("Gremany", new Set(), "en").map((country) => country.cca3)).toContain("DEU");
     expect(rareSuggestions("", new Set(), "en")).toEqual([]);
+  });
+
+  it("tells a real match from a merely similar name", () => {
+    const estonia = getCountryByCca3("EST")!;
+    expect(rareSuggestions("Xyzland", new Set(), "en")[0]?.cca3).toBe("EST");
+    expect(isDirectMatch(estonia, "Xyzland", "en")).toBe(false);
+    expect(isDirectMatch(estonia, "esto", "en")).toBe(true);
+    expect(resolveTyped("Xyzland").kind).not.toBe("country");
   });
 
   it("resolves typed text to exactly one country", () => {

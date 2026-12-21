@@ -51,20 +51,23 @@ function NightObservation({ round, session, handlers }: { round: AdastraRound; s
 
   return <>
     <header>
-      <p className="mb-2 flex flex-wrap items-center gap-2 text-xs font-bold tracking-wide text-amber-800 dark:text-amber-300"><MoonStar className="h-4 w-4" aria-hidden />{t("adastra.kicker")}<span className="max-w-full rounded-md border border-amber-600/25 bg-amber-500/10 px-2 py-1 leading-relaxed">{t(`adastra.kind.${kind}`)}</span></p>
-      <h1 className="text-xl font-extrabold tracking-tight sm:text-3xl">{t(`adastra.prompt.${kind}`)}</h1>
-      <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{t(kind === "city" ? "adastra.instruction" : "adastra.networkTip")}</p>
-    </header>
-    <NightPhotoViewer photo={round.photo} revealed={answered} onReady={setReady} onExit={handlers.onExit} />
-    <a href={ADASTRA_USAGE_URL} target="_blank" rel="noopener noreferrer" title={ADASTRA_CREDIT} className="-mt-3 inline-flex w-fit max-w-full items-center gap-1.5 text-[11px] leading-relaxed text-muted-foreground underline decoration-border underline-offset-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t("adastra.credit")}<ExternalLink className="h-3 w-3 shrink-0" aria-hidden /></a>
-    {ready && <>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-        <p className="text-sm font-bold tabular-nums text-amber-800 dark:text-amber-300" aria-live="polite">{handlers.practice ? t("adastra.practice") : t("adastra.points", { n: points })}</p>
-        {!answered && <div className="flex flex-wrap gap-2">
-          {!regionalHint && <HintButton icon="region" title={t("adastra.region")} cost={t("adastra.hintCost")} onClick={() => { setRegionalHint(true); haptic.tap(); }} />}
-          {!clue && <HintButton icon="clue" title={t("adastra.clue")} cost={t("adastra.hintCost")} onClick={() => { setClue(true); haptic.tap(); }} />}
-        </div>}
+      <p className="mb-2 hidden flex-wrap items-center gap-2 text-xs font-bold tracking-wide text-amber-800 dark:text-amber-300 sm:flex"><MoonStar className="h-4 w-4" aria-hidden />{t("adastra.kicker")}</p>
+      <div className="flex items-start justify-between gap-3">
+        <h1 className="min-w-0 text-balance text-xl font-extrabold tracking-tight sm:text-3xl">{t(`adastra.prompt.${kind}`)}</h1>
+        <p className="shrink-0 rounded-full bg-amber-500/15 px-2.5 py-1 text-sm font-bold tabular-nums text-amber-800 dark:text-amber-300" aria-live="polite" aria-label={handlers.practice ? undefined : t("adastra.points", { n: points })}>{handlers.practice ? t("adastra.practice") : `+${points}`}</p>
       </div>
+      {/* The how-to line is worth its space once; later rounds need the answers on screen. */}
+      <p className={cn("mt-1 text-sm leading-relaxed text-muted-foreground", session.index > 0 && "max-sm:hidden")}>{t(kind === "city" ? "adastra.instruction" : "adastra.networkTip")}</p>
+    </header>
+    <div>
+      <NightPhotoViewer photo={round.photo} revealed={answered} onReady={setReady} onExit={handlers.onExit} />
+      <a href={ADASTRA_USAGE_URL} target="_blank" rel="noopener noreferrer" title={ADASTRA_CREDIT} className="mt-1.5 inline-flex w-fit max-w-full items-center gap-1.5 text-[11px] leading-relaxed text-muted-foreground underline decoration-border underline-offset-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t("adastra.credit")}<ExternalLink className="h-3 w-3 shrink-0" aria-hidden /></a>
+    </div>
+    {ready && <>
+      {!answered && (!regionalHint || !clue) && <div className="-mt-2 grid grid-cols-2 gap-2">
+        {!regionalHint && <HintButton icon="region" title={t("adastra.region")} cost={t("adastra.hintCost")} onClick={() => { setRegionalHint(true); haptic.tap(); }} />}
+        {!clue && <HintButton icon="clue" title={t("adastra.clue")} cost={t("adastra.hintCost")} onClick={() => { setClue(true); haptic.tap(); }} />}
+      </div>}
       {(regionalHint || clue) && <div className="-mt-2 grid gap-2 sm:grid-cols-2" aria-live="polite">
         {regionalHint && <div className="rounded-xl border border-sky-600/25 bg-sky-500/5 p-3"><p className="flex items-center gap-1.5 text-xs font-semibold text-sky-800 dark:text-sky-300"><MapPin className="h-3.5 w-3.5" aria-hidden />{t("adastra.region")}</p><p className="mt-1 text-sm font-semibold">{round.city.regionHint[locale]}</p>{handlers.difficulty === "easy" && <p className="mt-1 text-[11px] text-muted-foreground">{t("adastra.freeHint")}</p>}</div>}
         {clue && <div className="rounded-xl border border-amber-600/25 bg-amber-500/5 p-3"><p className="flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300"><Lightbulb className="h-3.5 w-3.5" aria-hidden />{t("adastra.clue")}</p><p className="mt-1 text-sm leading-relaxed">{round.city.clue[locale]}</p></div>}

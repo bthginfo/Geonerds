@@ -2,19 +2,22 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Check, ChevronRight, Flame } from "lucide-react";
 import { getGame, type GameConfig } from "@/games/registry";
 import { dailyStreak, readDailyRecord } from "@/games/puzzle-kit";
 import { useT } from "@/i18n/I18nProvider";
+import { localizedHref } from "@/i18n/locale-path";
 import type { Difficulty, GameId } from "@/lib/types";
 import { GameArt } from "./game-art";
 
-export const DAILY_PUZZLE_IDS: GameId[] = ["geo-groups", "letter-atlas", "place-trails", "geo-brackets"];
+export const DAILY_PUZZLE_IDS: GameId[] = ["geo-groups", "letter-atlas", "place-trails", "geo-brackets", "rare-finds", "flag-scratch"];
 const DIFFICULTIES: Difficulty[] = ["easy", "medium", "hard"];
 
 /** Compact list of today's daily puzzles with local solved state and streaks. */
 export function DailyPuzzleList({ title }: { title?: string }) {
   const { t, locale } = useT();
+  const pathname = usePathname();
   const de = locale === "de";
   const [state, setState] = useState<Partial<Record<GameId, { solved: boolean; streak: number }>>>({});
   useEffect(() => {
@@ -26,7 +29,7 @@ export function DailyPuzzleList({ title }: { title?: string }) {
       {title && <h2 className="mb-3 text-lg font-bold tracking-tight">{title}</h2>}
       <div className="overflow-hidden rounded-2xl bg-card">
         {games.map((game) => (
-          <Link key={game.id} href={`/play/${game.id}`} className="geo-game-row flex min-h-18 items-center gap-3 px-3 py-3 focus-visible:outline-offset-[-3px]">
+          <Link key={game.id} href={localizedHref(`/play/${game.id}`, pathname)} className="geo-game-row flex min-h-18 items-center gap-3 px-3 py-3 focus-visible:outline-offset-[-3px]">
             <GameArt game={game} className="h-12 w-16 shrink-0 rounded-xl [&_svg]:hidden [&>div>*]:scale-[0.55]" />
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold">{t(`games.${game.id}.name`)}</span>

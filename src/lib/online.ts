@@ -53,12 +53,14 @@ export async function apiLogout() {
   await postJson("/api/auth/logout", {});
 }
 
-export async function apiSubmitScore(run: RunResult): Promise<boolean> {
+/** "retry" means a temporary problem (offline, timeout, busy); "rejected" will never succeed. */
+export async function apiSubmitScore(run: RunResult & { clientId?: string }): Promise<"saved" | "retry" | "rejected"> {
   try {
-    const { ok } = await postJson("/api/scores", run);
-    return ok;
+    const { ok, status } = await postJson("/api/scores", run);
+    if (ok) return "saved";
+    return status === 429 || status >= 500 ? "retry" : "rejected";
   } catch {
-    return false;
+    return "retry";
   }
 }
 

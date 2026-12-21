@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { AlertCircle, ArrowRight, Check, Clock, Gem, Info, Loader2, Lock, Search, Sparkles, WifiOff, X } from "lucide-react";
+import { AlertCircle, ArrowRight, Check, Gem, Info, Loader2, Lock, Search, Sparkles, WifiOff, X } from "lucide-react";
 import type { PlayHandlers } from "@/components/game/game-shell";
 import { GameTopBar, ScorePill, StreakPill } from "@/components/game/hud";
 import { FlagImage } from "@/components/flag-image";
@@ -14,12 +14,16 @@ import { sound } from "@/lib/sound";
 import type { Country, Locale } from "@/lib/types";
 import { cn, formatNumber } from "@/lib/utils";
 import { dailyPuzzleNumber, dailyStreak, isDailyVariant, puzzleSeed, readDailyRecord, utcDateKey, writeDailyRecord } from "@/games/puzzle-kit";
+import { DailyGate } from "@/games/daily-gate";
 import { PuzzleWrapUp } from "@/games/puzzle-wrapup";
 import { fetchRareDistribution, postRareAnswer } from "./api";
-import { rareSuggestions, resolveTyped } from "./answer-input";
+import { isDirectMatch, rareSuggestions, resolveTyped } from "./answer-input";
 import { PROMPTS_PER_BOARD, commonExamples, generateRareBoard, getRarePrompt, isAcceptedAnswer, rareExamples, type RarePrompt } from "./generator";
-import { MAX_PROMPT_POINTS, buildShareText, longestValidRun, rarityEmoji, scoreAnswer, type RaritySource } from "./scoring";
+import { MAX_PROMPT_POINTS, buildShareText, liveWeight, longestValidRun, rarityEmoji, scoreAnswer, type RaritySource } from "./scoring";
 import { RARE_DIFFICULTY, RARE_GAME_ID, dailySeedForDay, type RareDistribution } from "./validate";
+
+/** From this many real answers on, shares are shown as percentages instead of plain counts. */
+const PERCENT_FROM = 10;
 
 interface PromptResult {
   promptId: string;
@@ -162,7 +166,7 @@ function TopAnswers({ distribution, answer }: { distribution: RareDistribution; 
                   {mine && <span className="shrink-0 rounded-full bg-primary px-1.5 py-px text-[10px] font-bold uppercase text-primary-foreground">{t("rarefinds.you")}</span>}
                 </div>
               </div>
-              <span className="text-right text-xs font-semibold tabular-nums text-muted-foreground">{formatShare(row.count / total, locale)}</span>
+              <span className="text-right text-xs font-semibold tabular-nums text-muted-foreground">{total >= PERCENT_FROM ? formatShare(row.count / total, locale) : `${row.count}×`}</span>
             </li>
           );
         })}
@@ -178,22 +182,24 @@ function RarityLine({ result, country, practice }: { result: PromptResult; count
   const distribution = result.distribution;
   if (result.source === "live" && result.share !== null && distribution) {
     const pct = formatShare(result.share, locale);
+    const counts = { count: formatNumber(distribution.count, locale), total: formatNumber(distribution.total, locale) };
+    const percent = distribution.total >= PERCENT_FROM;
+    const headline = distribution.total <= 1
+      ? t("rarefinds.firstToday")
+      : distribution.count <= 1
+        ? t("rarefinds.soloToday", { name })
+        : !percent
+          ? t("rarefinds.fewToday", { ...counts, name })
+          : result.share <= 0.15 ? t("rarefinds.onlyShare", { pct, name }) : t("rarefinds.shareLine", { pct, name });
+    const weight = liveWeight(distribution.total);
     return (
       <div className="mt-3">
         <p className="flex items-start gap-2 text-base font-bold leading-snug">
           <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-violet-700 dark:text-violet-300" aria-hidden />
-          <span lang={locale}>{result.share <= 0.15 ? t("rarefinds.onlyShare", { pct, name }) : t("rarefinds.shareLine", { pct, name })}</span>
+          <span lang={locale}>{headline}</span>
         </p>
-        <p className="mt-0.5 pl-6 text-xs text-muted-foreground">{t("rarefinds.answersToday", { count: formatNumber(distribution.count, locale), total: formatNumber(distribution.total, locale) })}</p>
-      </div>
-    );
-  }
-  if (result.source === "early" && distribution) {
-    return (
-      <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
-        <p className="flex items-start gap-2 font-semibold text-amber-900 dark:text-amber-100"><Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{t("rarefinds.early")}</p>
-        <p className="mt-1 pl-6 text-xs leading-relaxed text-muted-foreground" lang={locale}>{t("rarefinds.earlyDetail", { count: formatNumber(distribution.count, locale), total: formatNumber(distribution.total, locale), name })}</p>
-        <p className="mt-1 pl-6 text-xs font-semibold text-amber-900 dark:text-amber-100">{t("rarefinds.estimateTier", { tier })}</p>
+        {percent && <p className="mt-0.5 pl-6 text-xs text-muted-foreground">{t("rarefinds.answersToday", counts)}</p>}
+        <p className="mt-0.5 pl-6 text-xs leading-relaxed text-muted-foreground">{t("rarefinds.mix", { live: formatShare(weight, locale), prior: formatShare(1 - weight, locale), tier })}</p>
       </div>
     );
   }
@@ -224,6 +230,10 @@ function FactLine({ prompt, country }: { prompt: RarePrompt; country: Country })
 }
 
 export function RareFindsGame(handlers: PlayHandlers) {
+  return <DailyGate gameId={RARE_GAME_ID} difficulty={RARE_DIFFICULTY} handlers={handlers}>{(active) => <RareFindsBoard {...active} />}</DailyGate>;
+}
+
+function RareFindsBoard(handlers: PlayHandlers) {
   const { t, locale } = useT();
   const reducedMotion = useReducedMotion();
   const { practice } = handlers;
@@ -254,6 +264,8 @@ export function RareFindsGame(handlers: PlayHandlers) {
   const inputRef = useRef<HTMLInputElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
   const busy = useRef(false);
+  /** The highlighted suggestion was chosen with the arrow keys. */
+  const steered = useRef(false);
   const alive = useRef(true);
   const finished = useRef(false);
   const reported = useRef(false);
@@ -288,6 +300,7 @@ export function RareFindsGame(handlers: PlayHandlers) {
   }, [phase, index, reducedMotion]);
 
   function resetInput() {
+    steered.current = false;
     setQuery("");
     setActive(0);
     setNotice(null);
@@ -355,9 +368,10 @@ export function RareFindsGame(handlers: PlayHandlers) {
 
   function submit() {
     if (phase !== "answer" || busy.current) return;
-    if (highlighted) { void commit(highlighted, query.trim()); return; }
     const typed = query.trim();
     if (!typed) return;
+    // A merely similar name ("Xyzland" → Estonia) is only locked in when the player picked it.
+    if (highlighted && (steered.current || isDirectMatch(highlighted, typed, locale))) { void commit(highlighted, typed); return; }
     const resolution = resolveTyped(typed);
     if (resolution.kind === "country") { void commit(resolution.country, typed); return; }
     if (resolution.kind === "ambiguous") { setNotice({ tone: "muted", text: t("rarefinds.ambiguous") }); return; }
@@ -378,8 +392,8 @@ export function RareFindsGame(handlers: PlayHandlers) {
       ? `GeoNerds ${name} #${puzzleNumber}`
       : `GeoNerds ${name} · ${handlers.challenge ? t("rarefinds.kickerChallenge") : t("rarefinds.shareEndless")}`;
     const share = buildShareText(header, all);
-    if (live) writeDailyRecord(RARE_GAME_ID, RARE_DIFFICULTY, { solved: true, score, share, at: Date.now() });
-    setSummary({ score, correct, bestStreak: longestValidRun(all.map((entry) => entry.valid)), share, streak: live ? dailyStreak(RARE_GAME_ID) : 0 });
+    if (live) writeDailyRecord(RARE_GAME_ID, RARE_DIFFICULTY, { solved: true, score, share, at: Date.now() }, new Date(startedAt));
+    setSummary({ score, correct, bestStreak: longestValidRun(all.map((entry) => entry.valid)), share, streak: live ? dailyStreak(RARE_GAME_ID, new Date(startedAt)) : 0 });
     setPhase("done");
     sound.finish();
     if (correct >= 3) haptic.success();
@@ -430,7 +444,7 @@ export function RareFindsGame(handlers: PlayHandlers) {
 
   return (
     <div className="flex flex-1 flex-col">
-      <GameTopBar title={t("games.rare-finds.name")} onExit={handlers.onExit}>
+      <GameTopBar title={t("games.rare-finds.name")} onExit={summary ? handleContinue : handlers.onExit}>
         {!practice && <ScorePill value={liveScore} />}
         <StreakPill value={currentStreak} />
       </GameTopBar>
@@ -482,10 +496,10 @@ export function RareFindsGame(handlers: PlayHandlers) {
                       autoCapitalize="words"
                       spellCheck={false}
                       enterKeyHint="done"
-                      onChange={(event) => { setQuery(event.target.value); setActive(0); setNotice((current) => (current?.suggestion ? current : null)); }}
+                      onChange={(event) => { steered.current = false; setQuery(event.target.value); setActive(0); setNotice((current) => (current?.suggestion ? current : null)); }}
                       onKeyDown={(event) => {
-                        if (event.key === "ArrowDown" && suggestions.length) { event.preventDefault(); setActive((value) => (Math.min(value, suggestions.length - 1) + 1) % suggestions.length); }
-                        if (event.key === "ArrowUp" && suggestions.length) { event.preventDefault(); setActive((value) => (Math.min(value, suggestions.length - 1) - 1 + suggestions.length) % suggestions.length); }
+                        if (event.key === "ArrowDown" && suggestions.length) { event.preventDefault(); steered.current = true; setActive((value) => (Math.min(value, suggestions.length - 1) + 1) % suggestions.length); }
+                        if (event.key === "ArrowUp" && suggestions.length) { event.preventDefault(); steered.current = true; setActive((value) => (Math.min(value, suggestions.length - 1) - 1 + suggestions.length) % suggestions.length); }
                         if (event.key === "Escape") { setQuery(""); setActive(0); }
                       }}
                       className="h-14 w-full rounded-xl border-2 border-border bg-card pl-10 pr-3 text-base outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/30"
@@ -540,12 +554,12 @@ export function RareFindsGame(handlers: PlayHandlers) {
               <motion.section {...cardMotion} className="mt-4 rounded-3xl border border-border bg-card p-5 shadow-sm">
                 <div className="flex items-start gap-3">
                   {shownCountry ? (
-                    <FlagImage code={shownCountry.flag} alt="" className="mt-0.5 h-10 w-auto max-w-[4.5rem] shrink-0" />
+                    <FlagImage code={shownCountry.flag} alt="" className="mt-0.5 h-10 w-auto max-w-[4.5rem] shrink-0 max-[359px]:h-auto max-[359px]:w-11" />
                   ) : (
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted"><X className="h-5 w-5 text-muted-foreground" aria-hidden /></span>
                   )}
                   <div className="min-w-0 flex-1">
-                    <p lang={locale} className="text-lg font-bold leading-snug [overflow-wrap:anywhere]">
+                    <p lang={locale} className="text-lg font-bold leading-snug [hyphens:auto] [overflow-wrap:anywhere] max-[359px]:text-base">
                       {shownCountry ? countryName(shownCountry, locale) : t("rarefinds.notRecognised", { text: shownTyped })}
                     </p>
                     {phase === "checking" ? (
@@ -579,7 +593,7 @@ export function RareFindsGame(handlers: PlayHandlers) {
                       </p>
                     )}
                     {shownCountry && <FactLine prompt={prompt} country={shownCountry} />}
-                    {result.distribution && result.distribution.total > 0 && result.distribution.top.length > 0 && (
+                    {result.distribution && result.distribution.total > (result.valid ? 1 : 0) && result.distribution.top.length > 0 && (
                       <TopAnswers distribution={result.distribution} answer={result.valid ? result.answer : null} />
                     )}
                     <section className="mt-4">

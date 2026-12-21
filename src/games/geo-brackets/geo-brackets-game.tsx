@@ -12,6 +12,7 @@ import { DIFFICULTY_MULTIPLIER } from "@/lib/scoring";
 import { sound } from "@/lib/sound";
 import { cn, formatNumber } from "@/lib/utils";
 import { dailyPuzzleNumber, dailyStreak, isDailyVariant, puzzleSeed, readDailyRecord, writeDailyRecord } from "@/games/puzzle-kit";
+import { DailyGate } from "@/games/daily-gate";
 import { PuzzleWrapUp } from "@/games/puzzle-wrapup";
 import {
   PENALTY,
@@ -44,6 +45,10 @@ type Feedback = { tone: "success" | "danger" | "warning" | "info"; text: string 
 const EMPTY_STATE: ClueState = { revealed: false, mistakes: 0, peeked: false, nearUsed: false };
 
 export function GeoBracketsGame(handlers: PlayHandlers) {
+  return <DailyGate gameId={GAME_ID} handlers={handlers}>{(active) => <GeoBracketsRun {...active} />}</DailyGate>;
+}
+
+function GeoBracketsRun(handlers: PlayHandlers) {
   const { t } = useT();
   const [seed] = useState(() => puzzleSeed(GAME_ID, { variant: handlers.variant, difficulty: handlers.difficulty, seed: handlers.seed, challenge: handlers.challenge }));
   const puzzle = useMemo(() => {
@@ -68,6 +73,8 @@ export function GeoBracketsGame(handlers: PlayHandlers) {
 function BracketsBoard({ handlers, puzzle }: { handlers: PlayHandlers; puzzle: BracketPuzzle }) {
   const { t, locale } = useT();
   const { difficulty, practice, onExit, onFinish } = handlers;
+  // The day the board was dealt: finishing after UTC midnight still counts for that day.
+  const [dealtAt] = useState(() => new Date());
   const daily = isDailyVariant(handlers.variant) && !handlers.challenge;
   const reducedMotion = useReducedMotion();
   const shake = useAnimationControls();
@@ -115,9 +122,9 @@ function BracketsBoard({ handlers, puzzle }: { handlers: PlayHandlers; puzzle: B
   const share = useMemo(() => {
     if (practice) return undefined;
     const name = t("games.geo-brackets.name");
-    const header = daily ? `GeoNerds ${name} #${dailyPuzzleNumber()} (${difficultyLabel})` : `GeoNerds ${name} · ${t("geobrackets.shareEndless")} (${difficultyLabel})`;
+    const header = daily ? `GeoNerds ${name} #${dailyPuzzleNumber(dealtAt)} (${difficultyLabel})` : `GeoNerds ${name} · ${t("geobrackets.shareEndless")} (${difficultyLabel})`;
     return [header, t("geobrackets.sharePoints", { score: formatNumber(score, locale) }), shareGrid(puzzle, outcomes), "geo-nerds.com"].join("\n");
-  }, [practice, t, daily, difficultyLabel, score, locale, puzzle, outcomes]);
+  }, [practice, t, daily, difficultyLabel, score, locale, puzzle, outcomes, dealtAt]);
 
   useEffect(() => {
     if (!done || recordGuard.current) return;
@@ -125,10 +132,10 @@ function BracketsBoard({ handlers, puzzle }: { handlers: PlayHandlers; puzzle: B
     sound.finish();
     haptic.success();
     if (daily && !practice && share) {
-      writeDailyRecord(GAME_ID, difficulty, { solved: !anyRevealed, score, share, at: Date.now() });
-      setDailyDays(dailyStreak(GAME_ID));
+      writeDailyRecord(GAME_ID, difficulty, { solved: !anyRevealed, score, share, at: Date.now() }, dealtAt);
+      setDailyDays(dailyStreak(GAME_ID, dealtAt));
     }
-  }, [done, daily, practice, share, difficulty, anyRevealed, score]);
+  }, [done, daily, practice, share, difficulty, anyRevealed, score, dealtAt]);
 
   const focusInput = useCallback(() => {
     window.requestAnimationFrame(() => inputRef.current?.focus());
@@ -240,7 +247,7 @@ function BracketsBoard({ handlers, puzzle }: { handlers: PlayHandlers; puzzle: B
 
   return (
     <div className="flex flex-1 flex-col">
-      <GameTopBar title={t("games.geo-brackets.name")} onExit={onExit}>
+      <GameTopBar title={t("games.geo-brackets.name")} onExit={done ? finish : onExit}>
         {!practice && <ScorePill value={score} />}
         <StreakPill value={streak} />
         <div aria-label={t("geobrackets.cluesLabel", { solved: solved.size, total: puzzle.clues.length })} className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground min-[420px]:text-sm">

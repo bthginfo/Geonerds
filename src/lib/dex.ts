@@ -1,6 +1,7 @@
 import type { Country, Locale } from "./types";
 import { COUNTRY_FACTS } from "./country-facts";
 import { simplifyCurrency } from "./currency";
+import { languageLabel } from "@/lib/languages";
 import { COUNTRIES, getCountryByCca3, countryName } from "@/data/countries";
 import { formatNumber } from "./utils";
 
@@ -175,7 +176,7 @@ export function dexFacts(c: Country, score: number, locale: Locale): DexFact[] {
   if (c.capital) at(3, { label: L("Capital", "Hauptstadt"), value: c.capital });
   if (c.area > 0) at(4, { label: L("Area", "Fläche"), value: `${formatNumber(c.area, locale)} km²` });
   if (c.population > 0) at(5, { label: L("Population", "Einwohner"), value: formatNumber(c.population, locale) });
-  if (c.languages.length) at(6, { label: L("Languages", "Sprachen"), value: c.languages.slice(0, 3).join(", ") });
+  if (c.languages.length) at(6, { label: L("Languages", "Sprachen"), value: c.languages.slice(0, 3).map((name) => languageLabel(name, locale)).join(", ") });
   if (c.currencies.length) at(7, { label: L("Currency", "Währung"), value: simplifyCurrency(c.currencies[0]) });
   if (c.borders.length)
     at(8, {

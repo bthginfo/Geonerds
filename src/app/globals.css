@@ -156,6 +156,8 @@ input, textarea { caret-color: var(--primary); }
 }
 @supports not (backdrop-filter: blur(1px)) { .geo-glass { background: var(--card); } }
 
+html[data-playing] .game-about, html[lang="de"] .game-about[lang="en"] { display: none; }
+
 /* Home: a vivid entry banner, visual game tiles and swipeable shelves. */
 .geo-hero {
   background:
