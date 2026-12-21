@@ -86,6 +86,11 @@ export default function PrivacyPage() {
                 Antworten mehr Punkte bringen.
               </p>
               <p>
+                Das Tempo-Duell speichert deinen Spitz- oder Kontonamen, deine Antworten und
+                Antwortzeiten für das Duell. Vollständige Durchgänge können etwa 30 Tage lang als
+                gekennzeichnete Aufzeichnung gegen andere antreten.
+              </p>
+              <p>
                 Nur wenn du im Hinweis „Alle akzeptieren“ wählst, zählen wir Seitenaufrufe zusätzlich
                 mit Vercel Web Analytics. Dabei werden keine Cookies gesetzt. Verarbeitet werden die
                 aufgerufene Seite ohne URL-Parameter, die verweisende Seite, Land, Gerätetyp, Browser
@@ -175,6 +180,11 @@ export default function PrivacyPage() {
                 rate limiting. This tells us which games are being played (Art. 6(1)(f) GDPR). In Rare
                 Finds we count, just as anonymously, how often each answer to a daily prompt is chosen,
                 so rarer answers can score more.
+              </p>
+              <p>
+                Speed Duel stores your nickname or account name, your answers and answer times for the
+                match. Complete runs may be shown to other players as a labelled recording for about 30
+                days.
               </p>
               <p>
                 Only if you choose &ldquo;Accept all&rdquo; in the notice do we additionally count page views with

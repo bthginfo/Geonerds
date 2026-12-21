@@ -69,6 +69,12 @@ const CityFinderGame = dynamic(() => import("@/games/city-finder/city-finder-gam
 
 const FlagScratchGame = dynamic(() => import("@/games/flag-scratch/flag-scratch-game").then((m) => m.FlagScratchGame), { loading: ColorFlagLoading });
 
+const FivePinsGame = dynamic(() => import("@/games/five-pins/five-pins-game").then((m) => m.FivePinsGame), { loading: ColorFlagLoading });
+const SkyCourierGame = dynamic(() => import("@/games/sky-courier/sky-courier-game").then((m) => m.SkyCourierGame), { loading: ColorFlagLoading });
+const SizeUpGame = dynamic(() => import("@/games/size-up/size-up-game").then((m) => m.SizeUpGame), { loading: ColorFlagLoading });
+const WorldEmpireGame = dynamic(() => import("@/games/world-empire/world-empire-game").then((m) => m.WorldEmpireGame), { loading: ColorFlagLoading });
+const SpeedDuelGame = dynamic(() => import("@/games/speed-duel/speed-duel-game").then((m) => m.SpeedDuelGame), { loading: ColorFlagLoading });
+
 const COMPONENTS: Partial<Record<GameId, (h: PlayHandlers) => React.ReactNode>> = {
   jigsaw: (h) => <JigsawGame {...h} />,
   connections: (h) => <ConnectionsGame {...h} />,
@@ -103,6 +109,11 @@ const COMPONENTS: Partial<Record<GameId, (h: PlayHandlers) => React.ReactNode>> 
   "rare-finds": (h) => <RareFindsGame {...h} />,
   "city-finder": (h) => <CityFinderGame {...h} />,
   "flag-scratch": (h) => <FlagScratchGame {...h} />,
+  "five-pins": (h) => <FivePinsGame {...h} />,
+  "sky-courier": (h) => <SkyCourierGame {...h} />,
+  "size-up": (h) => <SizeUpGame {...h} />,
+  "world-empire": (h) => <WorldEmpireGame {...h} />,
+  "speed-duel": (h) => <SpeedDuelGame {...h} />,
 };
 
 export default function PlayPage() {

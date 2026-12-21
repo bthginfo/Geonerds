@@ -200,7 +200,7 @@ export default function Home() {
             title={de ? "Heute" : "Today"}
             action={<p className="text-xs font-semibold tabular-nums text-muted-foreground">{de ? `${puzzlesSolved} von ${DAILY_PUZZLES.length} gelöst` : `${puzzlesSolved} of ${DAILY_PUZZLES.length} solved`}</p>}
           >
-            <div className="geo-shelf -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 md:grid-cols-3">
+            <div className="geo-shelf -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 md:grid-cols-4">
               {DAILY_PUZZLES.map((id) => getGame(id)).filter((game): game is GameConfig => Boolean(game)).map((game) => (
                 <GameTile key={game.id} game={game} size="lg" meta={metaFor(game)} className="w-[74%] shrink-0 snap-start sm:w-auto" />
               ))}

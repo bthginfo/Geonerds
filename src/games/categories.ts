@@ -32,21 +32,21 @@ export const GAME_CATEGORIES: GameCategory[] = [
     name: { de: "Karten & Formen", en: "Maps & shapes" },
     description: { de: "Vom Umriss zum Ort: Schärfe deinen Blick für Geografie.", en: "From silhouette to location: sharpen your geographic eye." },
     icon: Shapes,
-    games: ["map-click", "city-finder", "outline", "country-radar", "pin", "jigsaw", "draw", "atlas-blast", "waters", "adastra"],
+    games: ["map-click", "five-pins", "sky-courier", "city-finder", "size-up", "outline", "country-radar", "pin", "jigsaw", "draw", "atlas-blast", "waters", "adastra"],
   },
   {
     id: "logic",
     name: { de: "Logik & Verbindungen", en: "Logic & connections" },
     description: { de: "Kombiniere Hinweise, finde Zusammenhänge und denke um die Ecke.", en: "Connect the clues, uncover relationships and think a step ahead." },
     icon: Network,
-    games: ["grid", "minesweeper", "border-chain", "connections", "neighbors", "route"],
+    games: ["grid", "minesweeper", "border-chain", "connections", "neighbors", "route", "world-empire"],
   },
   {
     id: "knowledge",
     name: { de: "Weltwissen", en: "World knowledge" },
     description: { de: "Städte, Zahlen und Kultur: Wie gut kennst du unseren Planeten?", en: "Cities, numbers and culture: how well do you know our planet?" },
     icon: Globe2,
-    games: ["capitals", "higher-lower", "ranking", "origin", "nameall", "millionaire"],
+    games: ["capitals", "speed-duel", "higher-lower", "ranking", "origin", "nameall", "millionaire"],
   },
 ];
 

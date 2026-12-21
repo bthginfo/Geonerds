@@ -11,7 +11,7 @@ import { localizedHref } from "@/i18n/locale-path";
 import type { Difficulty, GameId } from "@/lib/types";
 import { GameArt } from "./game-art";
 
-export const DAILY_PUZZLE_IDS: GameId[] = ["geo-groups", "letter-atlas", "place-trails", "geo-brackets", "rare-finds", "flag-scratch"];
+export const DAILY_PUZZLE_IDS: GameId[] = ["five-pins", "geo-groups", "letter-atlas", "place-trails", "geo-brackets", "rare-finds", "size-up", "flag-scratch"];
 const DIFFICULTIES: Difficulty[] = ["easy", "medium", "hard"];
 
 /** Compact list of today's daily puzzles with local solved state and streaks. */

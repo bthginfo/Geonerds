@@ -1,6 +1,7 @@
 import postgres from "postgres";
 import { ensureCommunityRewards } from "@/lib/community-rewards-schema";
 import { ensureGeoChallengeCommunity } from "@/lib/geo-challenge-schema";
+import { ensureSpeedDuel } from "@/lib/speed-duel-schema";
 
 const CONNECTION =
   process.env.DATABASE_URL ||
@@ -271,6 +272,7 @@ async function ensureSchema(sql: ReturnType<typeof postgres>) {
       PRIMARY KEY (day, prompt_index, answer)
     )
   `;
+  await ensureSpeedDuel(sql);
 }
 
 /** Returns the SQL client, lazily creating the schema once. */
