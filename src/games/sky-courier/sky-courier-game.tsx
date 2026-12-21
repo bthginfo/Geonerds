@@ -10,6 +10,7 @@ import { GlobeCredit, GlobeHost } from "@/components/globe/globe-host";
 import { distanceKm } from "@/components/globe/math";
 import { Button } from "@/components/ui/button";
 import { countryName, getCountryByCca3 } from "@/data/countries";
+import { useCommitOnLeave } from "@/games/use-commit-on-leave";
 import { useT } from "@/i18n/I18nProvider";
 import { haptic } from "@/lib/haptics";
 import { scoreStore } from "@/lib/leaderboard/local";
@@ -195,6 +196,7 @@ export function SkyCourierGame(handlers: PlayHandlers) {
       countryHits: [...new Set(sim.deliveries.map((d) => d.city.cca3))],
     });
   };
+  useCommitOnLeave(finish, { active: phase === "over", hiddenMs: 20_000 });
 
   const record = !handlers.practice && best !== null && score > best && score > 0;
   const routeKm = sim.deliveries.reduce((sum, d, i) => sum + distanceKm(i ? sim.deliveries[i - 1].city : sim.start, d.city), 0);
@@ -206,7 +208,7 @@ export function SkyCourierGame(handlers: PlayHandlers) {
       {flying && <div aria-hidden className="absolute inset-0 touch-none" data-steer onPointerDown={steerDown} onPointerMove={steerMove} onPointerUp={steerUp} onPointerCancel={steerUp} />}
 
       <div ref={topRef} className="relative z-30 pt-[env(safe-area-inset-top,0px)]">
-        <GameTopBar title={t("games.sky-courier.name")} onExit={handlers.onExit} compactMobileTitle>
+        <GameTopBar title={t("games.sky-courier.name")} onExit={phase === "over" ? finish : handlers.onExit} compactMobileTitle>
           {combo > 1 && flying && <motion.span key={combo} initial={reduced ? false : { scale: 1.5 }} animate={{ scale: 1 }} className="rounded-full bg-amber-300 px-2 py-1 text-xs font-extrabold tabular-nums text-slate-950" aria-label={t("skycourier.combo", { n: combo })}>×{combo}</motion.span>}
           {!handlers.practice && <ScorePill value={score} />}
           {flying && <button type="button" aria-label={t(paused ? "skycourier.resume" : "skycourier.pause")} onClick={() => setPaused((p) => !p)} className="grid h-11 w-11 place-items-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">{paused ? <Play className="h-5 w-5" aria-hidden /> : <Pause className="h-5 w-5" aria-hidden />}</button>}

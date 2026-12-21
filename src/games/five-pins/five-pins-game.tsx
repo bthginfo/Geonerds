@@ -10,6 +10,8 @@ import { GameTopBar, RoundPill, ScorePill } from "@/components/game/hud";
 import { Button } from "@/components/ui/button";
 import { getCountryByCca3, countryName } from "@/data/countries";
 import { dailyPuzzleNumber, isDailyVariant, puzzleSeed, writeDailyRecord } from "@/games/puzzle-kit";
+import { DailyGate } from "@/games/daily-gate";
+import { useCommitOnLeave } from "@/games/use-commit-on-leave";
 import { PuzzleWrapUp } from "@/games/puzzle-wrapup";
 import { useT } from "@/i18n/I18nProvider";
 import { haptic } from "@/lib/haptics";
@@ -53,6 +55,10 @@ function CountUp({ to, reduced, format }: { to: number; reduced: boolean; format
 }
 
 export function FivePinsGame(handlers: PlayHandlers) {
+  return <DailyGate gameId="five-pins" handlers={handlers}>{(active) => <FivePinsRun {...active} />}</DailyGate>;
+}
+
+function FivePinsRun(handlers: PlayHandlers) {
   const { t, locale } = useT();
   const reduced = useReducedMotion() ?? false;
   const daily = isDailyVariant(handlers.variant) && !handlers.challenge;
@@ -224,6 +230,7 @@ export function FivePinsGame(handlers: PlayHandlers) {
       countryHits: [...new Set(places.flatMap((p, i) => (hits[i] ? p.cca3 : [])))],
     });
   };
+  useCommitOnLeave(finish, { active: phase === "done", hiddenMs: 20_000 });
 
   const KindIcon = KIND_ICON[place?.kind ?? "city"];
   const km = (value: number) => formatNumber(Math.round(value < 100 ? value : value / 10) * (value < 100 ? 1 : 10), locale);
@@ -237,7 +244,7 @@ export function FivePinsGame(handlers: PlayHandlers) {
       </div>
 
       <div className="relative z-30 pt-[env(safe-area-inset-top,0px)]">
-        <GameTopBar title={t("games.five-pins.name")} onExit={handlers.onExit}>
+        <GameTopBar title={t("games.five-pins.name")} onExit={phase === "done" ? finish : handlers.onExit}>
           <RoundPill current={Math.min(index + 1, PINS_PER_RUN)} total={PINS_PER_RUN} />
           {!handlers.practice && <ScorePill value={total} />}
         </GameTopBar>

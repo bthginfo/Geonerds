@@ -9,6 +9,7 @@ import { FlagImage } from "@/components/flag-image";
 import { Button } from "@/components/ui/button";
 import { countryName } from "@/data/countries";
 import { capitalLabel } from "@/games/aliases";
+import { useCommitOnLeave } from "@/games/use-commit-on-leave";
 import { useT } from "@/i18n/I18nProvider";
 import { haptic } from "@/lib/haptics";
 import { sound } from "@/lib/sound";
@@ -391,6 +392,7 @@ export function SpeedDuelGame(handlers: PlayHandlers) {
       bestStreak: Math.max(...done.map((d) => d.bestStreak)), durationMs: Math.max(500, Date.now() - startedAt), countryHits: done.flatMap((d) => d.hits),
     });
   }
+  useCommitOnLeave(finish, { active: done.length > 0 });
 
   const running = duel && !duel.outcome ? tally(duel).points : 0;
   return <>

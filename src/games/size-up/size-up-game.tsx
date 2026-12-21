@@ -14,6 +14,8 @@ import { haptic } from "@/lib/haptics";
 import { sound } from "@/lib/sound";
 import { cn, formatNumber } from "@/lib/utils";
 import { dailyPuzzleNumber, dailyStreak, isDailyVariant, puzzleSeed, writeDailyRecord } from "@/games/puzzle-kit";
+import { DailyGate } from "@/games/daily-gate";
+import { useCommitOnLeave } from "@/games/use-commit-on-leave";
 import { PuzzleWrapUp } from "@/games/puzzle-wrapup";
 import {
   GUESS_STEPS, MAX_ROUND_POINTS, OVERSEAS_NOTE, bestStreak, buildSizeRun, deception, formatRatio, isClose, relativeError, roundAccuracy, shareBars, sizeShape, type SizeRound,
@@ -151,6 +153,10 @@ function RoundView({ round, last, practice, multiplier, onOutcome, onNext }: {
 }
 
 export function SizeUpGame(handlers: PlayHandlers) {
+  return <DailyGate gameId={GAME_ID} handlers={handlers}>{(active) => <SizeUpRun {...active} />}</DailyGate>;
+}
+
+function SizeUpRun(handlers: PlayHandlers) {
   const { t, locale } = useT();
   const { difficulty, variant, practice, challenge, onExit, onFinish } = handlers;
   const [startedAt] = useState(() => Date.now());
@@ -186,6 +192,7 @@ export function SizeUpGame(handlers: PlayHandlers) {
     finished.current = true;
     onFinish({ score, correct: close, total: rounds.length, bestStreak: bestStreak(closes), durationMs: wrap.durationMs, marks: closes });
   }
+  useCommitOnLeave(finish, { active: Boolean(wrap), hiddenMs: 20_000 });
 
   const kicker = [
     daily ? t("sizeup.kickerDaily", { n: puzzleNumber }) : t(challenge ? "sizeup.kickerChallenge" : "sizeup.kickerEndless"),
@@ -193,7 +200,7 @@ export function SizeUpGame(handlers: PlayHandlers) {
   ].filter(Boolean).join(" · ");
 
   return <>
-    <GameTopBar title={t("games.size-up.name")} onExit={onExit} compactMobileTitle>
+    <GameTopBar title={t("games.size-up.name")} onExit={wrap ? finish : onExit} compactMobileTitle>
       <StreakPill value={streak} />
       <RoundPill current={Math.min(index + 1, rounds.length)} total={rounds.length} />
       {!practice && <ScorePill value={score} />}
