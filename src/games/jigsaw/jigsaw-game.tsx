@@ -331,16 +331,20 @@ export function JigsawGame({ difficulty, roundCount, practice, onFinish, onExit 
               <circle cx={board.anchor.cx} cy={board.anchor.cy} r={4} className="pointer-events-none fill-white/95" />
               {active && <g className="pointer-events-none" aria-hidden="true"><circle cx={cursor.x} cy={cursor.y} r={10} className="fill-amber-400/20 stroke-amber-500" strokeWidth={2} /><path d={`M ${cursor.x - 15} ${cursor.y} h 30 M ${cursor.x} ${cursor.y - 15} v 30`} className="stroke-amber-500" strokeWidth={1.5} /></g>}
             </svg>
-            <div className="pointer-events-none absolute bottom-3 left-1/2 max-w-[80%] -translate-x-1/2 rounded-xl border border-cyan-100/50 bg-slate-950/88 px-3 py-2 text-center text-sm font-black text-white shadow-lg"><span className="mr-1.5 text-cyan-300">●</span>{countryName(puzzle.anchor, locale)}</div>
           </section>
-          <div className="flex min-h-8 items-center px-1 pt-2" aria-live="polite">
-            {lastPlaced && <p className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-4 w-4 shrink-0" />{t("jigsaw.placedCaption", { country: countryName(lastPlaced, locale) })}</p>}
+          {/* Right under the board: below the tray it was off screen on phones. */}
+          <div className="flex min-h-12 items-center px-1 pt-2 text-sm font-semibold leading-snug" aria-live="polite">
+            {feedback === "wrong" ? <p className="text-danger">{t("jigsaw.wrongDirection")}</p>
+              : feedback === "round" ? <p className="text-emerald-700 dark:text-emerald-300">{t("jigsaw.neighborhoodComplete")}</p>
+              : hintSector ? <p className="text-amber-800 dark:text-amber-300">{t("jigsaw.hintDirection", { direction: t(`jigsaw.sector.${hintSector}`) })}</p>
+              : lastPlaced ? <p className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />{t("jigsaw.placedCaption", { country: countryName(lastPlaced, locale) })}</p>
+              : <p className="font-medium text-muted-foreground">{t(active ? "jigsaw.activePiece" : "jigsaw.choosePiece")}</p>}
           </div>
         </div>
 
-        <aside className="rounded-3xl border border-border bg-card p-4 shadow-lg">
+        <aside className="rounded-3xl border border-border bg-card p-3 sm:p-4 shadow-lg">
           <div className="flex items-center justify-between"><p className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">{t("jigsaw.pieceTray")}</p><span className="text-xs font-semibold tabular-nums text-muted-foreground">{t("jigsaw.progress", { current: placed.length, total: puzzle.neighbors.length })}</span></div>
-          <div className="mt-3 grid grid-cols-2 gap-2 pr-1 sm:grid-cols-3 lg:max-h-[48vh] lg:grid-cols-2 lg:overflow-y-auto lg:pb-3">
+          <div className="mt-3 grid grid-cols-2 gap-2 min-[360px]:grid-cols-3 lg:max-h-[48vh] lg:grid-cols-2 lg:overflow-y-auto lg:pb-3">
             {remaining.map((piece) => {
               const shape = board.neighbors.get(piece.cca3)!;
               const isActive = selectedCode === piece.cca3;
@@ -349,7 +353,7 @@ export function JigsawGame({ difficulty, roundCount, practice, onFinish, onExit 
                 key={piece.cca3}
                 aria-label={presentation.namedPieces ? t("jigsaw.selectPiece", { country: countryName(piece, locale) }) : t("jigsaw.unnamedPiece")}
                 aria-pressed={isActive}
-                className={cn("relative flex min-h-28 touch-none flex-col items-center justify-center rounded-2xl border-2 p-2 outline-none transition-all focus-visible:ring-2 focus-visible:ring-ring", isActive ? "border-amber-500 bg-amber-500/10 shadow-[0_0_0_2px_rgba(245,158,11,.12)]" : "border-border bg-muted/25 hover:border-primary/50")}
+                className={cn("relative flex min-h-24 touch-none flex-col items-center justify-center rounded-2xl border-2 p-1.5 outline-none transition-all focus-visible:ring-2 focus-visible:ring-ring", isActive ? "border-amber-500 bg-amber-500/10 shadow-[0_0_0_2px_rgba(245,158,11,.12)]" : "border-border bg-muted/25 hover:border-primary/50")}
                 onClick={() => { if (suppressTrayClickRef.current) { suppressTrayClickRef.current = false; return; } selectPiece(piece.cca3); }}
                 onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectPiece(piece.cca3); boardRef.current?.focus(); } }}
                 onPointerDown={(event) => {
@@ -381,20 +385,13 @@ export function JigsawGame({ difficulty, roundCount, practice, onFinish, onExit 
                 }}
               >
                 <GripVertical className="absolute right-1.5 top-1.5 h-4 w-4 text-muted-foreground" />
-                <svg viewBox={`0 0 ${TRAY_W} ${TRAY_H}`} className="h-[4.5rem] w-full overflow-visible" aria-hidden="true"><path d={shape.trayD} className={cn("stroke-card transition-colors", isActive ? "fill-amber-500" : "fill-primary")} strokeWidth={2.4} /></svg>
-                {presentation.namedPieces && <span className="mt-1 text-center text-sm font-extrabold leading-tight">{countryName(piece, locale)}</span>}
+                <svg viewBox={`0 0 ${TRAY_W} ${TRAY_H}`} className="h-14 w-full overflow-visible lg:h-[4.5rem]" aria-hidden="true"><path d={shape.trayD} className={cn("stroke-card transition-colors", isActive ? "fill-amber-500" : "fill-primary")} strokeWidth={2.4} /></svg>
+                {presentation.namedPieces && <span className="mt-1 w-full hyphens-auto break-words text-center text-xs font-extrabold leading-tight sm:text-sm">{countryName(piece, locale)}</span>}
               </motion.button>;
             })}
           </div>
           <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{t(`jigsaw.instructions.${difficulty}`)}</p>
-          <div className="mt-3 min-h-11" aria-live="polite">
-            {feedback === "wrong" && <div className="rounded-xl bg-danger/10 px-3 py-3 text-sm font-semibold text-danger">{t("jigsaw.wrongDirection")}</div>}
-            {feedback === "correct" && <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300">{t("jigsaw.correctPlacement")}</div>}
-            {feedback === "round" && <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300">{t("jigsaw.neighborhoodComplete")}</div>}
-            {feedback === "hint" && hintSector && <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-800 dark:text-amber-300">{t("jigsaw.hintDirection", { direction: t(`jigsaw.sector.${hintSector}`) })}</div>}
-          </div>
-          <div className="mt-2 flex items-center gap-2 border-t border-border pt-3">
-            <span className="flex-1 text-xs font-semibold text-muted-foreground">{active ? t("jigsaw.activePiece") : t("jigsaw.choosePiece")}</span>
+          <div className="mt-2 flex items-center justify-end border-t border-border pt-3">
             <Button variant="outline" size="sm" className="min-h-11 gap-1.5" disabled={roundMistakes < 2 || !active} onClick={revealHint}><Lightbulb className="h-4 w-4" />{t("jigsaw.hint")}</Button>
           </div>
         </aside>

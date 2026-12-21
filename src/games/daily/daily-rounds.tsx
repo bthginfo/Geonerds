@@ -2,7 +2,9 @@ import type { Country, Difficulty, Locale } from "@/lib/types";
 import { FlagImage } from "@/components/flag-image";
 import { poolForDifficulty, withCapital, countryName, getCountryByCca3 } from "@/data/countries";
 import { capitalLabel, capitalAccepted, countryAccepted } from "@/games/aliases";
-import { simplifyCurrency } from "@/lib/currency";
+import { currencyLabel, simplifyCurrency } from "@/lib/currency";
+import { canonicalLanguage, defensibleLanguages, languageLabel, officialLanguages } from "@/lib/languages";
+import { crossesEquator, hasDisputedNeighbourCount, landNeighbourCount, secondRegion, withoutFlagTwin } from "@/games/round-utils";
 import { FACT_QUESTIONS } from "@/lib/fact-questions";
 import { DAILY_COUNT, WEEKLY_COUNT, mulberry32, seedFromKey, sampleWith, shuffleWith } from "@/lib/daily";
 import type { QuizRound } from "@/games/quiz-core";
@@ -79,7 +81,7 @@ const builders: Builder[] = [
           <FlagImage code={a.flag} alt="flag" className="aspect-[4/3] w-28 shadow-md" />
         </div>
       ),
-      options: opts([a, ...distract].map((c) => ({ id: c.cca3, label: countryName(c, locale) })), rng),
+      options: opts(withoutFlagTwin(a, [a, ...distract], pool).map((c) => ({ id: c.cca3, label: countryName(c, locale) })), rng),
       correctId: a.cca3,
       accepted: countryAccepted(a),
       answerLabel: countryName(a, locale),
@@ -121,7 +123,7 @@ const builders: Builder[] = [
     );
     if (distract.length < 3) return null;
     const labels = opts(
-      [{ id: "c", label: correct }, ...sampleWith(distract, 3, rng).map((u, i) => ({ id: `d${i}`, label: u }))],
+      [{ id: "c", label: currencyLabel(a.currencies[0], locale) }, ...sampleWith(distract, 3, rng).map((u, i) => ({ id: `d${i}`, label: currencyLabel(u, locale) }))],
       rng
     );
     return {
@@ -135,8 +137,8 @@ const builders: Builder[] = [
       ),
       options: labels,
       correctId: "c",
-      accepted: [correct],
-      answerLabel: correct,
+      accepted: [currencyLabel(a.currencies[0], locale)],
+      answerLabel: currencyLabel(a.currencies[0], locale),
       factCountry: a,
     };
   },
@@ -178,7 +180,9 @@ const builders: Builder[] = [
   // Which continent?
   (a, pool, rng, locale) => {
     if (!REGIONS.includes(a.region)) return null;
-    const distract = sampleWith(REGIONS.filter((r) => r !== a.region), 3, rng);
+    // Four candidates for three slots: the leftover replaces a second valid continent.
+    const others = shuffleWith(REGIONS.filter((r) => r !== a.region), rng);
+    const distract = [...others.filter((r) => r !== secondRegion(a))].slice(0, 3);
     return {
       key: `cont-${a.cca3}`,
       prompt: <FlagQ a={a} locale={locale} en="On which continent is…" de="Auf welchem Kontinent liegt…" />,
@@ -192,18 +196,21 @@ const builders: Builder[] = [
   // Official language
   (a, pool, rng, locale) => {
     if (!a.languages.length) return null;
-    const correct = a.languages[0];
+    const own = defensibleLanguages(a);
+    const correct = languageLabel(officialLanguages(a)[0], locale);
     const distract = Array.from(
       new Set(
         pool.flatMap((country) => country.languages).filter((language) => !a.languages.includes(language))
       )
     );
     if (distract.length < 3) return null;
+    // Shuffle the raw list (stable random stream), then drop other valid answers and spelling variants.
+    const wrong = [...new Set(shuffleWith(distract, rng).map(canonicalLanguage))].filter((language) => !own.has(language)).slice(0, 3);
     return {
       key: `lang-${a.cca3}`,
       prompt: <FlagQ a={a} locale={locale} en="Which is an official language?" de="Welche Sprache ist hier Amtssprache?" />,
       options: opts(
-        [{ id: "c", label: correct }, ...sampleWith(distract, 3, rng).map((l, i) => ({ id: `d${i}`, label: l }))],
+        [{ id: "c", label: correct }, ...wrong.map((l, i) => ({ id: `d${i}`, label: languageLabel(l, locale) }))],
         rng
       ),
       correctId: "c",
@@ -299,7 +306,7 @@ const builders: Builder[] = [
   (_a, pool, rng, locale) => {
     const four = sampleWith(pool.filter((country) => country.borders.length > 0), 4, rng);
     if (four.length < 4) return null;
-    const correct = uniqueExtreme(four, (country) => country.borders.length, "max");
+    const correct = uniqueExtreme(four, landNeighbourCount, "max");
     if (!correct) return null;
     return {
       key: `max-borders-${four.map((country) => country.cca3).sort().join("-")}`,
@@ -313,9 +320,11 @@ const builders: Builder[] = [
   },
   // Exact border count with unique numeric distractors.
   (a, _pool, rng, locale) => {
-    const values = borderCountOptions(a.borders.length, rng);
+    if (hasDisputedNeighbourCount(a)) return null;
+    const count = landNeighbourCount(a);
+    const values = borderCountOptions(count, rng);
     if (!values) return null;
-    const correct = String(a.borders.length);
+    const correct = String(count);
     return {
       key: `border-count-${a.cca3}`,
       prompt: <Q>{qt(locale, `How many countries border ${countryName(a, locale)}?`, `An wie viele Länder grenzt ${countryName(a, locale)}?`)}</Q>,
@@ -349,7 +358,7 @@ const builders: Builder[] = [
     const north = pool.filter((country) => country.latlng && country.latlng[0] > 0);
     if (!south.length || north.length < 3) return null;
     const correct = south.find((country) => country.cca3 === a.cca3) ?? sampleWith(south, 1, rng)[0];
-    const distractors = sampleWith(north, 3, rng);
+    const distractors = shuffleWith(north, rng).filter((country) => !crossesEquator(country)).slice(0, 3);
     return {
       key: `southern-${correct.cca3}`,
       prompt: <Q>{qt(locale, "Which country lies in the Southern Hemisphere?", "Welches Land liegt auf der Südhalbkugel?")}</Q>,

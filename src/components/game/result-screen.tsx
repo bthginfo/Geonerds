@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import { RotateCcw, Home, Share2, Trophy, Check, Sparkles, ArrowUpCircle, Crown, Swords, SlidersHorizontal } from "lucide-react";
 import type { RunResult } from "@/lib/types";
 import { useT } from "@/i18n/I18nProvider";
+import { localizedHref } from "@/i18n/locale-path";
 import { Button } from "@/components/ui/button";
 import { sound } from "@/lib/sound";
 import { accuracy } from "@/lib/scoring";
@@ -39,6 +41,7 @@ export function ResultScreen({
   challenge?: ChallengeResultState;
 }) {
   const { t, locale } = useT();
+  const pathname = usePathname();
   const reducedMotion = useReducedMotion();
   const [copied, setCopied] = useState(false);
   const soundPlayed = useRef(false);
@@ -207,7 +210,7 @@ export function ResultScreen({
                 {t("leaderboard.title")}
             </Link>}
           </div>
-          <Link href="/" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-medium text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          <Link href={localizedHref("/", pathname)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-medium text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
               <Home className="h-4 w-4" />
               {t("nav.home")}
           </Link>
@@ -226,6 +229,7 @@ export function ResultScreen({
 /** Two related suggestions: one from the same theme, one from elsewhere, so players discover more. */
 function UpNext({ gameId, seed }: { gameId: string; seed: number }) {
   const { t, locale } = useT();
+  const pathname = usePathname();
   const own = GAME_CATEGORIES.find((category) => category.games.some((id) => id === gameId));
   const pick = (ids: readonly string[], offset: number) => ids.length ? ids[(Math.abs(Math.floor(seed / 1000)) + offset) % ids.length] : undefined;
   const sameTheme = pick((own?.games ?? []).filter((id) => id !== gameId), 0);
@@ -237,7 +241,7 @@ function UpNext({ gameId, seed }: { gameId: string; seed: number }) {
       <h2 id="up-next-title" className="mb-2.5 text-sm font-bold">{locale === "de" ? "Als Nächstes" : "Up next"}</h2>
       <div className="grid grid-cols-2 gap-3">
         {games.map((game) => (
-          <Link key={game.id} href={`/play/${game.id}`} className="geo-tile overflow-hidden rounded-2xl bg-card ring-1 ring-inset ring-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          <Link key={game.id} href={localizedHref(`/play/${game.id}`, pathname)} className="geo-tile overflow-hidden rounded-2xl bg-card ring-1 ring-inset ring-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
             <GameArt game={game} className="h-16" />
             <span className="block px-3 py-2.5 text-sm font-semibold leading-snug">{t(`games.${game.id}.name`)}</span>
           </Link>

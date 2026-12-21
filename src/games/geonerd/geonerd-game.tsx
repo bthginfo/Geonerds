@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, X, Scissors, SkipForward, ArrowRight, Lightbulb } from "lucide-react";
 import type { PlayHandlers } from "@/components/game/game-shell";
@@ -10,6 +10,7 @@ import { generateQuestion, type GnQuestion } from "./questions";
 import { getCountryByCca3, countryName } from "@/data/countries";
 import { randomFact } from "@/lib/facts";
 import { sound } from "@/lib/sound";
+import { haptic } from "@/lib/haptics";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/I18nProvider";
 import { cn, sample } from "@/lib/utils";
@@ -39,6 +40,9 @@ export function GeoNerdGame({ practice, onFinish, onExit }: PlayHandlers) {
   const finishedRef = useRef(false);
   const seenRef = useRef(new Set([q.text]));
 
+  const nextRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (answered) nextRef.current?.scrollIntoView({ block: "nearest" }); }, [answered]);
+
   function goNext(nr: number) {
     setRound(nr);
     const nextQuestion = generateQuestion(nr, locale, seenRef.current);
@@ -52,7 +56,7 @@ export function GeoNerdGame({ practice, onFinish, onExit }: PlayHandlers) {
   }
 
   function useFifty() {
-    if (usedFifty || answered) return;
+    if (usedFifty || answered || lockRef.current) return;
     const wrong = q.options.map((_, i) => i).filter((i) => i !== q.correctIndex);
     setRemoved(sample(wrong, Math.max(0, wrong.length - 1))); // keep one wrong + the correct
     setUsedFifty(true);
@@ -75,6 +79,7 @@ export function GeoNerdGame({ practice, onFinish, onExit }: PlayHandlers) {
     attemptsRef.current += 1;
     if (isCorrect) {
       sound.correct();
+      haptic.success();
       if (q.factCca3) hitsRef.current.push(q.factCca3);
       setScore((s) => s + q.points);
       setCorrect((c) => c + 1);
@@ -85,6 +90,7 @@ export function GeoNerdGame({ practice, onFinish, onExit }: PlayHandlers) {
       });
     } else {
       sound.wrong();
+      haptic.error();
       setStreak(0);
       if (!practice) setLives((l) => l - 1);
     }
@@ -137,7 +143,7 @@ export function GeoNerdGame({ practice, onFinish, onExit }: PlayHandlers) {
             className="flex flex-1 flex-col"
           >
             <div className="flex flex-1 items-center justify-center py-4">
-              <h2 className="text-balance text-center text-2xl font-bold">{q.text}</h2>
+              <h2 className="text-balance text-center text-xl font-bold min-[360px]:text-2xl">{q.text}</h2>
             </div>
 
             <div className="grid grid-cols-1 gap-2.5">
@@ -178,7 +184,7 @@ export function GeoNerdGame({ practice, onFinish, onExit }: PlayHandlers) {
                   onClick={useFifty}
                   disabled={usedFifty}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold transition-colors",
+                    "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors",
                     usedFifty
                       ? "border-border bg-muted/40 text-muted-foreground opacity-50"
                       : "border-primary/40 bg-primary/5 text-foreground hover:bg-primary/10"
@@ -191,7 +197,7 @@ export function GeoNerdGame({ practice, onFinish, onExit }: PlayHandlers) {
                   onClick={useSkip}
                   disabled={usedSkip}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold transition-colors",
+                    "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors",
                     usedSkip
                       ? "border-border bg-muted/40 text-muted-foreground opacity-50"
                       : "border-primary/40 bg-primary/5 text-foreground hover:bg-primary/10"
@@ -218,8 +224,8 @@ export function GeoNerdGame({ practice, onFinish, onExit }: PlayHandlers) {
                     </div>
                   </div>
                 )}
-                <Button className="w-full gap-1.5" onClick={proceed}>
-                  {gameOver ? t("common.continue") : t("common.next")}
+                <Button ref={nextRef} className="h-auto min-h-12 w-full scroll-mb-4 gap-1.5" onClick={proceed}>
+                  {gameOver ? (locale === "de" ? "Ergebnis" : "Results") : t("common.next")}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </motion.div>

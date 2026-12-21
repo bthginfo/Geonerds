@@ -65,7 +65,9 @@ export default function DailyPage() {
         onFinish={(r) => {
           trackPlay("daily", "finish");
           const marks = r.marks ?? [];
-          record({ date: today, score: r.score, correct: r.correct, total: r.total, marks });
+          // Out of the full set, also after losing all lives: unplayed questions show as empty squares,
+          // so two shared results stay comparable.
+          record({ date: today, score: r.score, correct: r.correct, total: rounds.length, marks });
           useDex.getState().record("daily", r.countryHits ?? []);
           scoreStore.saveRun({
             gameId: "daily",

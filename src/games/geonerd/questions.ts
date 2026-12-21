@@ -2,7 +2,9 @@ import type { Country, Locale } from "@/lib/types";
 import { COUNTRIES, countryName, getCountryByCca3 } from "@/data/countries";
 import { capitalLabel } from "@/games/aliases";
 import { translate } from "@/i18n/messages";
-import { simplifyCurrency } from "@/lib/currency";
+import { currencyLabel, simplifyCurrency } from "@/lib/currency";
+import { defensibleLanguages, languageLabel, officialLanguages } from "@/lib/languages";
+import { crossesEquator, hasDisputedNeighbourCount, landNeighbourCount, secondRegion } from "@/games/round-utils";
 import { FACT_QUESTIONS } from "@/lib/fact-questions";
 import { sample, shuffle, pickOne } from "@/lib/utils";
 
@@ -53,7 +55,7 @@ const builders: Record<string, Builder> = {
   continent(pool, locale) {
     const c = pickOne(pool.filter((x) => CONTINENTS.includes(x.region)));
     if (!c) return null;
-    const others = CONTINENTS.filter((r) => r !== c.region);
+    const others = CONTINENTS.filter((r) => r !== c.region && r !== secondRegion(c));
     const opts = [c.region, ...sample(others, 3)].map((r) => translate(locale, `scope.${r}`));
     const correct = translate(locale, `scope.${c.region}`);
     const { options, correctIndex } = build(opts, correct);
@@ -74,17 +76,18 @@ const builders: Record<string, Builder> = {
       )
     );
     if (distract.length < 3) return null;
-    const { options, correctIndex } = build([correct, ...sample(distract, 3)], correct);
+    const label = currencyLabel(c.currencies[0], locale);
+    const { options, correctIndex } = build([label, ...sample(distract, 3).map((unit) => currencyLabel(unit, locale))], label);
     return { text: translate(locale, "gn.q.currency", { c: countryName(c, locale) }), options, correctIndex, factCca3: c.cca3 };
   },
   language(pool, locale) {
     const withLang = pool.filter((c) => c.languages.length);
     if (withLang.length < 4) return null;
     const c = pickOne(withLang);
-    const correct = c.languages[0];
-    const candidates = [...new Set(withLang.flatMap((country) => country.languages))]
-      .filter((language) => !c.languages.includes(language));
-    const distract = sample(candidates, 3);
+    const correct = languageLabel(officialLanguages(c)[0], locale);
+    const own = defensibleLanguages(c);
+    const candidates = [...new Set(withLang.flatMap(officialLanguages))].filter((language) => !own.has(language));
+    const distract = sample(candidates, 3).map((language) => languageLabel(language, locale));
     if (distract.length < 3) return null;
     const { options, correctIndex } = build([correct, ...distract], correct);
     return { text: translate(locale, "gn.q.language", { c: countryName(c, locale) }), options, correctIndex, factCca3: c.cca3 };
@@ -166,8 +169,8 @@ const builders: Record<string, Builder> = {
   mostNeighbours(pool, locale) {
     const four = sample(pool.filter((c) => c.borders.length > 0), 4);
     if (four.length < 4) return null;
-    const correct = four.reduce((a, b) => (b.borders.length > a.borders.length ? b : a));
-    if (four.filter((c) => c.borders.length === correct.borders.length).length > 1) return null;
+    const correct = four.reduce((a, b) => (landNeighbourCount(b) > landNeighbourCount(a) ? b : a));
+    if (four.filter((c) => landNeighbourCount(c) === landNeighbourCount(correct)).length > 1) return null;
     const { options, correctIndex } = build(four.map((c) => countryName(c, locale)), countryName(correct, locale));
     return { text: translate(locale, "gn.q.mostNeighbours"), options, correctIndex, factCca3: correct.cca3 };
   },
@@ -185,7 +188,7 @@ const builders: Record<string, Builder> = {
   },
   southern(pool, locale) {
     const south = pool.filter((c) => c.latlng && c.latlng[0] < 0);
-    const north = pool.filter((c) => c.latlng && c.latlng[0] > 0);
+    const north = pool.filter((c) => c.latlng && c.latlng[0] > 0 && !crossesEquator(c));
     if (!south.length || north.length < 3) return null;
     const correct = pickOne(south);
     const distract = sample(north, 3);
@@ -196,14 +199,14 @@ const builders: Record<string, Builder> = {
     return { text: translate(locale, "gn.q.southern"), options, correctIndex, factCca3: correct.cca3 };
   },
   borderCount(pool, locale) {
-    const c = pickOne(pool.filter((x) => x.borders.length >= 1));
+    const c = pickOne(pool.filter((x) => x.borders.length >= 1 && !hasDisputedNeighbourCount(x)));
     if (!c) return null;
-    const real = c.borders.length;
+    const real = landNeighbourCount(c);
     const opts = new Set<number>([real]);
     let guard = 0;
     while (opts.size < 4 && guard++ < 40) {
       const d = real + pickOne([-3, -2, -1, 1, 2, 3, 4]);
-      if (d >= 0) opts.add(d);
+      if (d >= 1) opts.add(d);
     }
     if (opts.size < 4) return null;
     const correct = String(real);

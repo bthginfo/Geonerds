@@ -14,6 +14,7 @@ import { haptic } from "@/lib/haptics";
 import { countryAccepted } from "@/games/aliases";
 import { AnswerPanel, VisualGameFrame, useVisualSession, type VisualPlayHandlers, type VisualSessionUI } from "@/games/flag-pie/game-kit";
 import { dailyPuzzleNumber, dailyStreak, isDailyVariant, puzzleSeed, writeDailyRecord } from "@/games/puzzle-kit";
+import { DailyGate } from "@/games/daily-gate";
 import { PuzzleWrapUp } from "@/games/puzzle-wrapup";
 import { ScratchCanvas, type ScratchCanvasHandle } from "./scratch-canvas";
 import { buildScratchRun, displayPercent, scratchScore, scratchShareText, type ScratchOutcome, type ScratchRound } from "./generator";
@@ -152,12 +153,14 @@ function Summary({ rounds, outcomes, practice }: { rounds: ScratchRound[]; outco
             <li key={round.answer.cca3} className="flex items-center gap-3 rounded-xl bg-muted/60 p-2 pr-3">
               <span className="flex h-10 w-14 shrink-0 items-center justify-center"><FlagImage code={round.answer.flag} alt="" className={cn("rounded-md", round.ratio >= 1.4 ? "w-14" : "h-10")} /></span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">{countryName(round.answer, locale)}</p>
-                <p className="text-xs tabular-nums text-muted-foreground">{t("flagscratch.summaryRevealed", { n: displayPercent(outcome?.revealed ?? 0) })}</p>
-              </div>
-              <div className={cn("flex shrink-0 items-center gap-1.5 text-sm font-bold tabular-nums", correct ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300")}>
-                {correct ? <Check className="h-4 w-4" aria-hidden /> : <X className="h-4 w-4" aria-hidden />}
-                {correct ? (practice ? t("flagscratch.correct") : t("flagscratch.points", { n: formatNumber(outcome!.points, locale) })) : t("flagscratch.summaryMissed")}
+                <p className="text-sm font-semibold leading-snug [overflow-wrap:anywhere]">{countryName(round.answer, locale)}</p>
+                <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-3">
+                  <p className="text-xs tabular-nums text-muted-foreground">{t("flagscratch.summaryRevealed", { n: displayPercent(outcome?.revealed ?? 0) })}</p>
+                  <p className={cn("flex shrink-0 items-center gap-1 text-sm font-bold tabular-nums", correct ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300")}>
+                    {correct ? <Check className="h-4 w-4" aria-hidden /> : <X className="h-4 w-4" aria-hidden />}
+                    {correct ? (practice ? t("flagscratch.correct") : t("flagscratch.points", { n: formatNumber(outcome!.points, locale) })) : t("flagscratch.summaryMissed")}
+                  </p>
+                </div>
               </div>
             </li>
           );
@@ -168,6 +171,10 @@ function Summary({ rounds, outcomes, practice }: { rounds: ScratchRound[]; outco
 }
 
 export function FlagScratchGame(handlers: VisualPlayHandlers) {
+  return <DailyGate gameId={GAME_ID} handlers={handlers}>{(active) => <FlagScratchRun {...active} />}</DailyGate>;
+}
+
+function FlagScratchRun(handlers: VisualPlayHandlers) {
   const { t, locale } = useT();
   const [startedAt] = useState(() => Date.now());
   const [seed] = useState(() => puzzleSeed(GAME_ID, { variant: handlers.variant, difficulty: handlers.difficulty, seed: handlers.seed, challenge: handlers.challenge }));
@@ -195,10 +202,10 @@ export function FlagScratchGame(handlers: VisualPlayHandlers) {
       : `GeoNerds ${gameName} · ${t(handlers.challenge ? "flagscratch.kickerChallenge" : "flagscratch.shareEndless")} (${difficultyLabel})`;
     const share = scratchShareText(header, outcomes, t("flagscratch.shareTotal", { correct: correctCount, total: rounds.length, score: formatNumber(score, locale) }));
     const solved = correctCount >= 3;
-    if (daily && !handlers.practice) writeDailyRecord(GAME_ID, handlers.difficulty, { solved, score, share, at: Date.now() });
+    if (daily && !handlers.practice) writeDailyRecord(GAME_ID, handlers.difficulty, { solved, score, share, at: Date.now() }, new Date(startedAt));
     sound.finish();
     if (solved) haptic.success();
-    setWrap({ share, streak: daily && !handlers.practice ? dailyStreak(GAME_ID) : 0 });
+    setWrap({ share, streak: daily && !handlers.practice ? dailyStreak(GAME_ID, new Date(startedAt)) : 0 });
   }
 
   function onNext() {
@@ -212,7 +219,7 @@ export function FlagScratchGame(handlers: VisualPlayHandlers) {
     handlers.practice ? t("flagscratch.kickerPractice") : "",
   ].filter(Boolean).join(" · ");
 
-  return <VisualGameFrame gameId={GAME_ID} session={session} handlers={handlers}>
+  return <VisualGameFrame gameId={GAME_ID} session={session} handlers={wrap ? { ...handlers, onExit: session.next } : handlers}>
     <p className="-mb-2 text-center text-xs font-bold uppercase tracking-[0.16em] text-primary">{kicker}</p>
     {wrap ? <>
       <PuzzleWrapUp

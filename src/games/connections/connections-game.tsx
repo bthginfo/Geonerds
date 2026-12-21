@@ -12,7 +12,7 @@ import { useT } from "@/i18n/I18nProvider";
 import { sound } from "@/lib/sound";
 import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
-import { buildConnectionPuzzle, type ConnectionRelation } from "./generator";
+import { buildConnectionPuzzle, evidenceLabel, type ConnectionRelation } from "./generator";
 
 const RELATION_ICON = {
   border: Map,
@@ -39,12 +39,16 @@ export function ConnectionsGame({ difficulty, practice, onFinish, onExit }: Play
   const [locked, setLocked] = useState(false);
   const startRef = useRef(Date.now());
   const answerLockRef = useRef(false);
+  const nextRef = useRef<HTMLButtonElement>(null);
   const finishRef = useRef(false);
   const wrongRef = useRef(new Set<string>());
 
   useEffect(() => {
     if (puzzle) setChain([puzzle.start]);
   }, [puzzle]);
+
+  // Five options push the button below the fold on small phones.
+  useEffect(() => { if (locked) nextRef.current?.scrollIntoView({ block: "nearest" }); }, [locked]);
 
   function regenerate() {
     answerLockRef.current = false;
@@ -109,6 +113,8 @@ export function ConnectionsGame({ difficulty, practice, onFinish, onExit }: Play
         if (nextEnergy <= 0) {
           answerLockRef.current = true;
           setLocked(true);
+          const solution = countryName(step.answer, locale);
+          setFeedback(locale === "de" ? `Keine Leben mehr. Richtig wäre: ${solution}.` : `No lives left. The answer was ${solution}.`);
         }
       }
       return;
@@ -127,7 +133,7 @@ export function ConnectionsGame({ difficulty, practice, onFinish, onExit }: Play
     setScore(nextScore);
     setStreak(nextStreak);
     setBestStreak(nextBest);
-    setFeedback(t(`connections.correct.${step.relation}`, { value: step.evidence }));
+    setFeedback(t(`connections.correct.${step.relation}`, { value: evidenceLabel(step.relation, step.evidence, locale) }));
 
   }
 
@@ -252,7 +258,7 @@ export function ConnectionsGame({ difficulty, practice, onFinish, onExit }: Play
             )}
           </AnimatePresence>
         </div>
-        {locked && <Button className="mt-3 h-auto min-h-12 w-full gap-2 py-3" onClick={next}>{energy <= 0 || stepIndex + 1 >= puzzle.steps.length ? (locale === "de" ? "Ergebnis ansehen" : "View results") : t("common.next")}<ArrowRight className="h-4 w-4" aria-hidden /></Button>}
+        {locked && <Button ref={nextRef} className="mb-2 mt-3 scroll-mb-4 h-auto min-h-12 w-full gap-2 py-3" onClick={next}>{(!practice && energy <= 0) || stepIndex + 1 >= puzzle.steps.length ? (locale === "de" ? "Ergebnis ansehen" : "View results") : t("common.next")}<ArrowRight className="h-4 w-4" aria-hidden /></Button>}
       </main>
     </div>
   );

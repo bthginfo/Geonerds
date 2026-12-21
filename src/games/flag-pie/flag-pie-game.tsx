@@ -19,6 +19,8 @@ export function FlagPieGame(handlers: VisualPlayHandlers) {
   const hits = useMemo(() => rounds.map((round) => round.answer.cca3), [rounds]);
   const session = useVisualSession({ ...handlers, mode: "choice", total: rounds.length, hits });
   const round = rounds[session.index];
+  const [pickedId, setPickedId] = useState<string>();
+  const picked = round?.options.find((country) => country.cca3 === pickedId && pickedId !== round.answer.cca3);
   const percent = (share: number) => new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(share);
   let cursor = 0;
 
@@ -31,7 +33,7 @@ export function FlagPieGame(handlers: VisualPlayHandlers) {
           <p className="mx-auto mt-2 max-w-sm text-xs leading-relaxed text-muted-foreground">{t("flagpie.measured")}</p>
         </header>
         <div className="rounded-3xl border border-border bg-card/90 p-5 shadow-sm">
-          <div className="relative mx-auto w-full max-w-[255px]">
+          <div className="relative mx-auto w-full max-w-[min(255px,30svh)]">
             <svg viewBox="0 0 240 240" role="img" aria-label={t("flagpie.chartLabel")} className="w-full overflow-visible drop-shadow-sm">
               <circle cx="120" cy="120" r="109" className="fill-slate-100 stroke-slate-300 dark:fill-slate-800 dark:stroke-slate-600" strokeWidth="1" />
               {round.palette.colors.map((color, index) => {
@@ -61,9 +63,15 @@ export function FlagPieGame(handlers: VisualPlayHandlers) {
           </details>}
         </div>
         <AnswerPanel key={round.answer.cca3} mode="choice" options={round.options.map((country) => ({ id: country.cca3, label: countryName(country, locale) }))}
-          correctId={round.answer.cca3} accepted={[]} answered={Boolean(session.answer)} onAnswer={session.commit} />
+          correctId={round.answer.cca3} accepted={[]} answered={Boolean(session.answer)} onAnswer={(correct, id) => { setPickedId(id); session.commit(correct); }} />
         <RoundFeedback session={session} answerLabel={countryName(round.answer, locale)}>
-          <FlagImage code={round.answer.flag} alt={countryName(round.answer, locale)} className="mx-auto w-full max-w-[190px] shadow-sm" />
+          <div className="flex items-start justify-center gap-4">
+            <FlagImage code={round.answer.flag} alt={countryName(round.answer, locale)} className={picked ? "w-[55%] max-w-[190px] shadow-sm" : "mx-auto w-full max-w-[190px] shadow-sm"} />
+            {picked && <figure className="w-[30%] max-w-[110px]">
+              <FlagImage code={picked.flag} alt="" className="w-full opacity-80 shadow-sm" />
+              <figcaption className="mt-1 text-center text-[11px] leading-tight text-muted-foreground">{locale === "de" ? "Deine Wahl" : "Your pick"}: {countryName(picked, locale)}</figcaption>
+            </figure>}
+          </div>
           <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground">{t("flagpie.revealNote")}</p>
           {getFlagPolicyNote(round.answer.flag, locale) && <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs leading-relaxed text-muted-foreground">{getFlagPolicyNote(round.answer.flag, locale)}</p>}
         </RoundFeedback>

@@ -72,11 +72,15 @@ export function AtlasMatchGame(handlers: PlayHandlers) {
   function flip(cardId: string) {
     const current = stateRef.current;
     const currentBoard = boards[current.boardIndex];
-    if (finishedRef.current || !currentBoard || current.open.length >= 2 || current.open.includes(cardId)) return;
+    if (finishedRef.current || !currentBoard) return;
     const card = currentBoard.cards.find((item) => item.id === cardId);
     if (!card || current.solved.includes(card.country.cca3)) return;
+    // After a miss, tapping any card turns the pair back and, if it was face down, opens it.
+    const missed = current.open.length >= 2;
+    if (missed && current.open.includes(cardId)) { turnBack(); return; }
+    if (!missed && current.open.includes(cardId)) return;
     haptic.tap();
-    if (current.open.length === 0) {
+    if (current.open.length === 0 || missed) {
       commit({ ...current, open: [cardId], feedback: null });
       return;
     }
@@ -116,7 +120,7 @@ export function AtlasMatchGame(handlers: PlayHandlers) {
     }
     finishedRef.current = true;
     handlers.onFinish({ score: current.score, correct: current.matched, total: current.turns, bestStreak: current.bestStreak,
-      durationMs: Date.now() - startRef.current, mode: "choice", marks: current.marks, countryHits: current.countryHits });
+      durationMs: Math.max(500, Date.now() - startRef.current), mode: "choice", marks: current.marks, countryHits: current.countryHits });
   }
 
   return (
@@ -142,7 +146,7 @@ export function AtlasMatchGame(handlers: PlayHandlers) {
               const open = solved || state.open.includes(card.id);
               const label = handlers.difficulty === "easy" ? countryName(card.country, locale) : capitalLabel(card.country, locale);
               const accessibleLabel = solved ? t("atlasmatch.solvedCard", { country: countryName(card.country, locale), capital: capitalLabel(card.country, locale) || "—" }) : !open ? t("atlasmatch.faceDown", { n: index + 1 }) : card.face === "flag" ? t("atlasmatch.flagCard", { n: index + 1 }) : t("atlasmatch.labelCard", { n: index + 1, label });
-              return <button key={card.id} onClick={() => flip(card.id)} disabled={solved || (state.open.length === 2 && !open)} aria-label={accessibleLabel} aria-pressed={open}
+              return <button key={card.id} onClick={() => flip(card.id)} disabled={solved} aria-label={accessibleLabel} aria-pressed={open}
                 className={cn("relative flex min-h-[100px] min-w-0 flex-col items-center justify-center overflow-hidden rounded-xl border-2 px-1.5 py-3 text-center transition-[background-color,border-color,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none sm:min-h-[122px] sm:px-3",
                   !open && "border-border bg-card hover:border-primary/60 hover:bg-primary/5 active:scale-[0.97]",
                   open && !solved && "border-primary bg-primary/5",

@@ -174,6 +174,12 @@ export function BorderChainGame({ difficulty, mode, roundCount, timed, practice,
     );
     if (hit) {
       markFound(hit);
+      return;
+    }
+    // Repeating a neighbour is a slip, not a wrong answer.
+    const repeated = neighbors.find((n) => matchAnswer(guess, countryAccepted(n)).status === "correct");
+    if (repeated) {
+      setFeedback(locale === "de" ? `${countryName(repeated, locale)} hast du schon.` : `You already have ${countryName(repeated, locale)}.`);
     } else {
       registerWrong();
       setFlashWrong(true);

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { COUNTRIES, getCountryByCca3 } from "@/data/countries";
 import { generateThemes } from "./themes";
 import { createSeededRandom } from "@/lib/random";
+import { landNeighbourCount } from "@/games/round-utils";
 
 describe("complete Name All answer sets", () => {
   it.each(["easy", "medium", "hard"] as const)("uses complete border and language sets on %s", (difficulty) => {
@@ -15,10 +16,6 @@ describe("complete Name All answer sets", () => {
         if (theme.id.startsWith("borders-")) {
           const country = getCountryByCca3(theme.id.slice(8))!;
           expect([...theme.targets].sort()).toEqual(country.borders.filter((code) => !!getCountryByCca3(code)).sort());
-        }
-        if (theme.id.startsWith("lang-")) {
-          const language = theme.id.slice(5);
-          expect([...theme.targets].sort()).toEqual(COUNTRIES.filter((country) => country.languages.includes(language)).map((country) => country.cca3).sort());
         }
       }
     }
@@ -36,7 +33,7 @@ describe("complete Name All answer sets", () => {
     for (const theme of added) {
       const [, , region, count] = theme.id.split("-");
       expect([...theme.targets].sort()).toEqual(COUNTRIES.filter((country) => country.region === region &&
-        country.borders.length === Number(count)).map((country) => country.cca3).sort());
+        landNeighbourCount(country) === Number(count)).map((country) => country.cca3).sort());
     }
   });
 
@@ -48,5 +45,21 @@ describe("complete Name All answer sets", () => {
     expect(themes.some((theme) => theme.title.includes("Western Europe"))).toBe(false);
     expect(generateThemes("hard", "en", 10, "type", createSeededRandom("same")))
       .toEqual(generateThemes("hard", "en", 10, "type", createSeededRandom("same")));
+  });
+
+  it("lists every country with German as a national official language", () => {
+    const german = generateThemes("medium", "en", Infinity).find((theme) => theme.id === "lang-german");
+    expect([...german!.targets].sort()).toEqual(["AUT", "BEL", "CHE", "DEU", "LIE", "LUX"]);
+  });
+
+  it("asks no contested European subregions and keeps the early levels answerable", () => {
+    for (const difficulty of ["easy", "medium", "hard"] as const) {
+      const themes = generateThemes(difficulty, "en", Infinity);
+      expect(themes.length).toBeGreaterThan(20);
+      expect(themes.some((theme) => /Eastern Europe|Central Europe|Southeast Europe/.test(theme.title))).toBe(false);
+      if (difficulty === "hard") continue;
+      expect(themes.some((theme) => theme.id.startsWith("neighbour-count-"))).toBe(false);
+    }
+    expect(Math.max(...generateThemes("easy", "en", Infinity).map((theme) => theme.targets.length))).toBeLessThanOrEqual(8);
   });
 });

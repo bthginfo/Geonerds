@@ -1,5 +1,6 @@
 import { EXTRA_PEAKS } from "@/games/pin/peaks";
 import { HERITAGE_CITIES } from "@/data/heritage-cities";
+import type { Difficulty } from "@/lib/types";
 
 export interface Place {
   en: string;
@@ -161,3 +162,11 @@ export const EXTRA_PLACES: Place[] = [
 
 export const V2_PLACES: Place[] = [...LEGACY_PLACES, ...EXTRA_PLACES];
 export const PLACES: Place[] = [...V2_PLACES, ...HERITAGE_CITIES.map((city) => ({ ...city, tier: 3 as const }))];
+
+const EXTRA_PEAK_NAMES = new Set(EXTRA_PEAKS.map((peak) => peak.en));
+
+/** World-famous places on Easy, notable cities from Medium, small heritage towns and lesser peaks only on Hard. */
+export function placesForDifficulty(difficulty: Difficulty): Place[] {
+  if (difficulty === "hard") return PLACES;
+  return difficulty === "easy" ? LEGACY_PLACES : V2_PLACES.filter((place) => !EXTRA_PEAK_NAMES.has(place.en));
+}

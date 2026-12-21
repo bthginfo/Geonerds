@@ -7,6 +7,7 @@ import type { AnswerMode, Country, Difficulty, GameId } from "@/lib/types";
 import type { PlayResult } from "@/components/game/game-shell";
 import { useT } from "@/i18n/I18nProvider";
 import { GameLoadState } from "@/games/load-state";
+import { FinishEarly } from "@/games/finish-early";
 import { getFlagPolicyNote } from "@/lib/flag-policy";
 import { GameTopBar, ScorePill, StreakPill, RoundPill, TimerPill, LivesPill, ProgressBar } from "@/components/game/hud";
 import { Button } from "@/components/ui/button";
@@ -76,6 +77,7 @@ export function QuizGame({
   const [lives, setLives] = useState(MAX_LIVES);
   const [timedOut, setTimedOut] = useState(false);
 
+  const isBoard = gameId === "daily" || gameId === "weekly";
   const total = rounds.length;
   const [timeLeft, setTimeLeft] = useState(TIME_LIMIT_MS);
 
@@ -192,9 +194,11 @@ export function QuizGame({
       const cca3 = round.factCountry?.cca3 ?? (/^[A-Z]{3}$/.test(round.correctId) ? round.correctId : undefined);
       if (cca3) hitsRef.current.push(cca3);
     }
-    scoreRef.current = Math.max(0, scoreRef.current + earned);
-    setScore((s) => Math.max(0, s + earned));
-    setGain(earned);
+    const before = scoreRef.current;
+    scoreRef.current = Math.max(0, before + earned);
+    setScore(scoreRef.current);
+    // Show what really changed: "−50" at zero points never happened. Practice has no score.
+    setGain(practice ? null : scoreRef.current - before);
     if (correct) {
       sound.correct();
       haptic.success();
@@ -273,7 +277,8 @@ export function QuizGame({
       </div>
 
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 py-5">
-        <p className="mb-2 text-center text-sm leading-relaxed text-muted-foreground">{t(`games.${gameId}.short`)}</p>
+        {/* Daily and Weekly mix question types; every prompt explains itself (and they have no tagline). */}
+        {!isBoard && <p className="mb-2 text-center text-sm leading-relaxed text-muted-foreground">{t(`games.${gameId}.short`)}</p>}
         <AnimatePresence mode="wait">
           <motion.div
             key={round.key}
@@ -344,6 +349,10 @@ export function QuizGame({
                     onChange={(e) => setTyped(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key !== "Enter") return;
+                      // Answering moves focus to "Next": without this the same key press
+                      // would activate it and skip the solution.
+                      e.preventDefault();
+                      if (e.repeat) return;
                       if (answered) next();
                       else if (typed.trim()) submitTyped();
                     }}
@@ -353,6 +362,7 @@ export function QuizGame({
                     autoComplete="off"
                     autoCorrect="off"
                     autoCapitalize="words"
+                    enterKeyHint="go"
                     spellCheck={false}
                     placeholder={t(typePlaceholderKey)}
                     className="h-12 min-w-0 flex-1 rounded-xl border-2 border-border bg-card px-4 text-base outline-none focus:border-primary disabled:opacity-60"
@@ -419,6 +429,9 @@ export function QuizGame({
                     )}
                     {gameId === "flags" && getFlagPolicyNote(round.factCountry?.flag, locale) && (
                       <p className="rounded-xl border border-border bg-muted/50 p-3 text-xs leading-relaxed text-muted-foreground">{getFlagPolicyNote(round.factCountry?.flag, locale)}</p>
+                    )}
+                    {!challenge && !isBoard && !gameOverRef.current && (
+                      <FinishEarly done={idx + 1} total={total} practice={practice} onFinish={doFinish} />
                     )}
                   </motion.div>
                 )}

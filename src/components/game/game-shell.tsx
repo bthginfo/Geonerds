@@ -2,15 +2,16 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, usePathname } from "next/navigation";
 import { ArrowLeft, Play, HelpCircle, Info, Loader2, Swords, LockKeyhole, BookOpen, Trophy } from "lucide-react";
 import type { AnswerMode, Difficulty, GameId, RunResult } from "@/lib/types";
 import { getGame } from "@/games/registry";
 import { useT } from "@/i18n/I18nProvider";
+import { localizedHref } from "@/i18n/locale-path";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { scoreStore } from "@/lib/leaderboard/local";
-import { apiSubmitScore } from "@/lib/online";
+import { submitScore } from "@/lib/score-outbox";
 import { useAuth } from "@/store/auth";
 import { useDex } from "@/store/dex";
 import { dexStateOf } from "@/lib/dex";
@@ -93,6 +94,7 @@ function GameShellContent({
   isChallenge,
 }: GameShellProps & { challengeId: string | null; isChallenge: boolean }) {
   const { t, locale } = useT();
+  const pathname = usePathname();
   const config = getGame(gameId);
   const { user, loaded, configured } = useAuth();
   const [phase, setPhase] = useState<Phase>("setup");
@@ -196,12 +198,21 @@ function GameShellContent({
     return () => { active = false; };
   }, [gameId, phase]);
 
+  // The description under the setup screen would only distract during a game.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (phase === "setup") delete root.dataset.playing; else root.dataset.playing = "true";
+    // Each phase replaces the page, so start at its top (long boards left the score off-screen).
+    if (phase !== "setup") window.scrollTo({ top: 0, behavior: "instant" });
+    return () => { delete root.dataset.playing; };
+  }, [phase]);
+
   if (!config) return null;
 
   async function handleFinish(r: PlayResult) {
     if (finishGuard.current) return;
     finishGuard.current = true;
-    trackPlay(gameId, "finish");
+    if (!practice) trackPlay(gameId, "finish");
     // Practice runs never count: no XP, no badges, no leaderboard, no records.
     if (practice) {
       setPhase("setup");
@@ -271,9 +282,8 @@ function GameShellContent({
     const lvlBefore = levelFromXp(totalBefore).level;
     const lvlAfter = levelFromXp(totalBefore + run.score).level;
     // Submit to the global leaderboard when signed in (fire-and-forget).
-    if (!isChallenge && useAuth.getState().user && run.score > 0) {
-      void apiSubmitScore(run).catch(() => false);
-    }
+    const player = useAuth.getState().user;
+    if (!isChallenge && player && run.score > 0) void submitScore(player.id, run).catch(() => undefined);
     setResult(run);
     setIsRecord(run.score > 0 && run.score > prevBest);
     setNewBadges(unlocked);
@@ -292,7 +302,7 @@ function GameShellContent({
     finishGuard.current = false;
     progressGuard.current = false;
     setSeed(newRunSeed());
-    trackPlay(gameId, "start");
+    if (!practice) trackPlay(gameId, "start");
     setIsRecord(false);
     setNewBadges([]);
     setLevelUp(null);
@@ -364,8 +374,8 @@ function GameShellContent({
     const content = children({
           difficulty: challenge?.difficulty ?? difficulty,
           mode: challenge?.mode ?? mode,
-          // Practice always runs through the whole set, untimed.
-          roundCount: isChallenge ? challenge!.rounds : practice ? 0 : roundCount,
+          // Practice is untimed; the player still chooses how long it is.
+          roundCount: isChallenge ? challenge!.rounds : practice && !config.countOptions ? 0 : roundCount,
           timed: isChallenge ? challenge!.timed : practice ? false : timed,
           variant: challenge?.variant ?? variant,
           scope: undefined,
@@ -417,7 +427,7 @@ function GameShellContent({
     <div className="flex flex-1 flex-col">
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-4 pb-8 pt-4 sm:pt-6">
         <Link
-          href="/"
+          href={localizedHref("/", pathname)}
           className="mb-3 inline-flex min-h-11 w-fit items-center gap-1.5 rounded-lg text-sm font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -494,7 +504,7 @@ function GameShellContent({
             </fieldset>
           )}
 
-          {config.countOptions && !practice && (
+          {config.countOptions && (
             <fieldset>
               <legend className="mb-2 text-sm font-semibold">{t("setup.rounds")}</legend>
               <div className="geo-segmented grid gap-1" style={{ gridTemplateColumns: `repeat(${config.countOptions.length}, minmax(0, 1fr))` }}>
@@ -538,5 +548,5 @@ function GameShellContent({
 
 function ShellLoading() {
   const { t } = useT();
-  return <div className="geo-aurora flex flex-1 items-center justify-center px-4 py-16"><p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />{t("common.loading")}</p></div>;
+  return <div className="geo-aurora flex min-h-dvh flex-1 items-center justify-center px-4 py-16"><p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />{t("common.loading")}</p></div>;
 }

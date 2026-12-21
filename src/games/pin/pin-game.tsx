@@ -3,17 +3,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Crosshair, ArrowRight, RotateCcw } from "lucide-react";
-import { geoContains } from "d3-geo";
 import type { Country } from "@/lib/types";
 import type { PlayHandlers } from "@/components/game/game-shell";
 import { PinMap } from "@/components/map/pin-map";
-import { featuresByCcn3, type CountryFeature } from "@/lib/geo";
+import { distanceToCountryKm, featuresByCcn3, type CountryFeature } from "@/lib/geo";
 import { GameTopBar, ScorePill, StreakPill, RoundPill, TimerPill } from "@/components/game/hud";
 import { Compass } from "@/components/map/compass";
 import { Button } from "@/components/ui/button";
-import { poolForDifficulty, countryName } from "@/data/countries";
-import { PLACES } from "./places";
+import { getCountryByCca3, poolForDifficulty } from "@/data/countries";
+import { placesForDifficulty } from "./places";
 import { BASE_POINTS, DIFFICULTY_MULTIPLIER } from "@/lib/scoring";
+import { capitalLabel } from "@/games/aliases";
+import { haptic } from "@/lib/haptics";
 import { sound } from "@/lib/sound";
 import { haversineKm, formatNumber, sample, shuffle } from "@/lib/utils";
 import { useT } from "@/i18n/I18nProvider";
@@ -31,13 +32,21 @@ interface Capital {
 }
 
 interface PinTarget {
-  label: string;
+  /** Both languages: switching mid-run must not deal new targets. */
+  label: { en: string; de: string };
   lng: number;
   lat: number;
   /** For country targets — clicking anywhere inside this country counts as 0 km. */
   ccn3?: string | null;
   /** Country this target belongs to (country & capital targets) — feeds the collection. */
   cca3?: string;
+}
+
+/** German capital name where one exists; the map data only carries English names. */
+function capitalName(capital: Capital): string {
+  const country = getCountryByCca3(capital.code);
+  const german = country && capitalLabel(country, "de");
+  return german && german !== country.capital ? german : capital.en;
 }
 
 export function PinGame({ difficulty, roundCount, timed, practice, onFinish, onExit }: PlayHandlers) {
@@ -47,11 +56,13 @@ export function PinGame({ difficulty, roundCount, timed, practice, onFinish, onE
   const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
-    featuresByCcn3("50m").then(setFeatures).catch(() => setLoadFailed(true));
-    fetch("/geo/capitals.json")
-      .then((r) => { if (!r.ok) throw new Error("Capital data unavailable"); return r.json(); })
-      .then(setCapitals)
-      .catch(() => setLoadFailed(true));
+    let active = true;
+    Promise.all([
+      featuresByCcn3("50m"),
+      fetch("/geo/capitals.json").then((r): Promise<Capital[]> => { if (!r.ok) throw new Error("Capital data unavailable"); return r.json(); }),
+    ]).then(([geometry, list]) => { if (active) { setFeatures(geometry); setCapitals(list); } })
+      .catch(() => { if (active) setLoadFailed(true); });
+    return () => { active = false; };
   }, []);
 
   const targets = useMemo<PinTarget[]>(() => {
@@ -61,11 +72,11 @@ export function PinGame({ difficulty, roundCount, timed, practice, onFinish, onE
 
     const countryPool: PinTarget[] = pool
       .filter((c): c is Country & { latlng: [number, number] } => !!c.latlng && !!c.ccn3 && features.has(String(c.ccn3)))
-      .map((c) => ({ label: countryName(c, locale), lng: c.latlng[1], lat: c.latlng[0], ccn3: String(c.ccn3), cca3: c.cca3 }));
+      .map((c) => ({ label: c.name, lng: c.latlng[1], lat: c.latlng[0], ccn3: String(c.ccn3), cca3: c.cca3 }));
     const capitalPool: PinTarget[] = capitals
       .filter((cap) => poolCca3.has(cap.code))
-      .map((cap) => ({ label: cap.en, lng: cap.lng, lat: cap.lat, cca3: cap.code }));
-    const placePool: PinTarget[] = PLACES.map((p) => ({ label: locale === "de" ? p.de : p.en, lng: p.lng, lat: p.lat }));
+      .map((cap) => ({ label: { en: cap.en, de: capitalName(cap) }, lng: cap.lng, lat: cap.lat, cca3: cap.code }));
+    const placePool: PinTarget[] = placesForDifficulty(difficulty).map((p) => ({ label: { en: p.en, de: p.de }, lng: p.lng, lat: p.lat }));
 
     if (roundCount === 0) return shuffle([...countryPool, ...capitalPool, ...placePool]);
     const count = roundCount;
@@ -76,7 +87,7 @@ export function PinGame({ difficulty, roundCount, timed, practice, onFinish, onE
     const places = sample(placePool, placeCount);
     const countries = sample(countryPool, Math.max(0, count - caps.length - places.length));
     return shuffle([...countries, ...caps, ...places]);
-  }, [difficulty, roundCount, locale, features, capitals]);
+  }, [difficulty, roundCount, features, capitals]);
 
   const total = targets.length;
   const budget = total * PER_ROUND_BUDGET_MS;
@@ -85,6 +96,7 @@ export function PinGame({ difficulty, roundCount, timed, practice, onFinish, onE
   const [pin, setPin] = useState<[number, number] | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [distKm, setDistKm] = useState(0);
+  const [earned, setEarned] = useState(0);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [resetSignal, setResetSignal] = useState(0);
@@ -141,21 +153,22 @@ export function PinGame({ difficulty, roundCount, timed, practice, onFinish, onE
     if (revealed || answerLockRef.current || finishedRef.current || !pin || !targetLngLat) return;
     answerLockRef.current = true;
     let dist = haversineKm(pin, targetLngLat);
-    // Country targets: a pin anywhere on the country's landmass is a perfect hit.
-    if (target.ccn3 && features) {
-      const feat = features.get(target.ccn3);
-      if (feat && geoContains(feat as unknown as GeoJSON.Feature, pin)) dist = 0;
-    }
+    // Country targets: anywhere inside is a perfect hit, outside counts to the nearest border or
+    // coast — a near miss off Chile must not be judged by the country's middle.
+    const feat = target.ccn3 ? features?.get(target.ccn3) : undefined;
+    if (feat) dist = Math.min(dist, distanceToCountryKm(feat.geometry, pin));
     answeredRef.current += 1;
     setDistKm(dist);
     setRevealed(true);
-    const earned = Math.round(
+    const points = Math.round(
       Math.max(0, 1 - dist / MAX_DIST) * BASE_POINTS * DIFFICULTY_MULTIPLIER[difficulty]
     );
-    scoreRef.current += earned;
-    setScore((s) => s + earned);
+    scoreRef.current += points;
+    setScore((s) => s + points);
+    setEarned(points);
     if (dist <= GOOD_DIST) {
       sound.correct();
+      haptic.success();
       if (target.cca3) hitsRef.current.push(target.cca3);
       correctRef.current += 1;
       const ns = streak + 1;
@@ -163,6 +176,7 @@ export function PinGame({ difficulty, roundCount, timed, practice, onFinish, onE
       setStreak(ns);
     } else {
       sound.wrong();
+      haptic.error();
       setStreak(0);
     }
   }
@@ -179,6 +193,8 @@ export function PinGame({ difficulty, roundCount, timed, practice, onFinish, onE
     setPin(null);
     setRevealed(false);
     setDistKm(0);
+    setEarned(0);
+    setResetSignal((s) => s + 1);
   }
 
   return (
@@ -192,9 +208,10 @@ export function PinGame({ difficulty, roundCount, timed, practice, onFinish, onE
       <div className="mx-auto flex w-full max-w-3xl items-center gap-3 px-4 py-3">
         <Crosshair className="h-6 w-6 shrink-0 text-primary" />
         <div className="min-w-0 flex-1">
-          <div className="text-lg font-bold leading-snug">{t("pin.prompt", { place: target.label })}</div>
-          <div className="text-xs text-muted-foreground">
-            {revealed ? t("pin.away", { km: formatNumber(distKm, locale) }) : t("pin.tapToPlace")}
+          <div className="text-lg font-bold leading-snug">{t("mapclick.prompt", { country: target.label[locale] })}</div>
+          <div role="status" className={`min-h-5 text-sm ${revealed ? "font-bold" : "text-muted-foreground"} ${revealed && distKm <= GOOD_DIST ? "text-success" : ""}`}>
+            {!revealed ? (pin ? (locale === "de" ? "Zum Verschieben erneut tippen oder bestätigen" : "Tap again to move it, or confirm") : t("pin.tapToPlace"))
+              : <>{distKm < 1 ? (locale === "de" ? "Volltreffer!" : "Bullseye!") : t("pin.away", { km: formatNumber(distKm, locale) })}{!practice && earned > 0 && <> · +{formatNumber(earned, locale)}</>}</>}
           </div>
         </div>
         <Button variant="ghost" size="icon" aria-label={t("mapclick.reset")} onClick={() => setResetSignal((s) => s + 1)}>
@@ -202,15 +219,14 @@ export function PinGame({ difficulty, roundCount, timed, practice, onFinish, onE
         </Button>
       </div>
 
-      <div className="relative min-h-0 flex-1 overflow-hidden bg-sky-50 dark:bg-slate-900/40">
+      <div className="relative min-h-[260px] flex-1 overflow-hidden bg-sky-50 dark:bg-slate-900/40">
         <PinMap
           onPin={(lng, lat) => setPin([lng, lat])}
           userPin={pin}
           target={revealed ? targetLngLat : null}
           locked={revealed}
           resetSignal={resetSignal}
-          focus={revealed ? targetLngLat : null}
-          focusZoom={3}
+          fitPoints={revealed && pin ? [pin, targetLngLat] : null}
         />
         <Compass />
       </div>

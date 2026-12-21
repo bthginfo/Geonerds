@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check, X } from "lucide-react";
 import type { PlayHandlers } from "@/components/game/game-shell";
 import { GameTopBar, ScorePill, StreakPill, RoundPill, LivesPill, TimerPill } from "@/components/game/hud";
 import { Button } from "@/components/ui/button";
 import colorFlagsData from "@/data/color-flags.json";
+import flagRatios from "@/data/flag-ratios.json";
 import { DIFFICULTY_MULTIPLIER } from "@/lib/scoring";
 import { sound } from "@/lib/sound";
 import { sample, shuffle, cn } from "@/lib/utils";
@@ -15,6 +16,8 @@ import { useT } from "@/i18n/I18nProvider";
 import type { Difficulty, Locale } from "@/lib/types";
 import { GameLoadState } from "@/games/load-state";
 import { getFlagPolicyNote } from "@/lib/flag-policy";
+import { colorFamily } from "@/games/flag-pie/generator";
+import { withViewBox } from "./template";
 
 interface ColorFlag {
   code: string;
@@ -28,8 +31,9 @@ const COLOR_FLAGS = colorFlagsData as ColorFlag[];
 
 // Each not-yet-coloured area gets its OWN grey shade from this ramp, so adjacent
 // areas (e.g. the three bands of a tricolour) never blend into one grey blob.
-// The area you are currently colouring is shown in a pulsing slate (--flag-hl).
-const GREY_RAMP = ["#cbd5e1", "#9aa7bb", "#e7ecf2", "#b4bdcb", "#8a98ad", "#d2d9e2", "#7e8ca1"];
+// All of them stay lighter than the pulsing slate (--flag-hl) of the area you are
+// currently colouring, so that one always stands out.
+const GREY_RAMP = ["#d5dce5", "#c3ccd8", "#eef2f6", "#cfd7e1", "#bcc6d3", "#e2e8ef", "#dbe2ea"];
 const GREY_CURRENT = "var(--flag-hl)";
 const MAX_LIVES = 3;
 const WRONG_PENALTY = 25;
@@ -85,6 +89,8 @@ function poolFor(difficulty: Difficulty): ColorFlag[] {
 }
 
 const PER_FLAG_MS = 18000;
+/** After a correct area inside a flag, how long the result stays before the next area. */
+const AUTO_NEXT_MS = 650;
 
 export function ColorFlagGame({ difficulty, variant, roundCount, timed, practice, onFinish, onExit }: PlayHandlers) {
   const { t, locale } = useT();
@@ -107,6 +113,7 @@ export function ColorFlagGame({ difficulty, variant, roundCount, timed, practice
   const [lastPct, setLastPct] = useState<number | null>(null);
   const [lastSwatchCorrect, setLastSwatchCorrect] = useState(false);
   const [pickHex, setPickHex] = useState("#888888");
+  const [pickedHex, setPickedHex] = useState<string | null>(null);
   const [flashWrong, setFlashWrong] = useState(false);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
@@ -155,6 +162,7 @@ export function ColorFlagGame({ difficulty, variant, roundCount, timed, practice
   }, [timed, practice]);
 
   const flag = flags[idx];
+  const template = useMemo(() => (flag ? withViewBox(flag.template) : ""), [flag]);
   const groups = flag ? flag.colors.length : 0;
   const target = flag ? flag.colors[groupIdx] : "#000000";
 
@@ -173,8 +181,9 @@ export function ColorFlagGame({ difficulty, variant, roundCount, timed, practice
       else if (g === groupIdx && !answered) s[`--c${g}`] = GREY_CURRENT;
       else s[`--c${g}`] = GREY_RAMP[g % GREY_RAMP.length];
     }
+    if (flag) s["--flag-ratio"] = String((flagRatios as Record<string, number>)[flag.code] ?? 1.5);
     return s as CSSProperties;
-  }, [groups, fills, groupIdx, answered]);
+  }, [flag, groups, fills, groupIdx, answered]);
 
   if (!flag) return <GameLoadState onExit={onExit} empty />;
 
@@ -186,9 +195,10 @@ export function ColorFlagGame({ difficulty, variant, roundCount, timed, practice
     onFinish({
       score: scoreRef.current,
       correct: correctRef.current,
-      total: totalRef.current,
+      // The clock can run out before the first answer.
+      total: Math.max(1, totalRef.current),
       bestStreak: bestRef.current,
-      durationMs: Date.now() - startRef.current,
+      durationMs: Math.max(500, Date.now() - startRef.current),
       mode: pro ? "pro" : "swatch",
       countryHits: hitsRef.current,
     });
@@ -221,6 +231,7 @@ export function ColorFlagGame({ difficulty, variant, roundCount, timed, practice
   }
 
   function advanceGroup() {
+    if (gameOverRef.current) { doFinish(); return; }
     if (finishedRef.current || advanceLockRef.current || !answerLockRef.current) return;
     advanceLockRef.current = true;
     if (groupIdx + 1 >= groups) {
@@ -238,18 +249,21 @@ export function ColorFlagGame({ difficulty, variant, roundCount, timed, practice
     answerLockRef.current = true;
     totalRef.current += 1;
     const ok = hex === target;
+    setPickedHex(hex);
     setLastSwatchCorrect(ok);
     setFill(groupIdx, target);
     setAnswered(true);
     if (ok) {
       sound.correct();
-      const earned = Math.round(100 * DIFFICULTY_MULTIPLIER[difficulty]);
+      const earned = practice ? 0 : Math.round(100 * DIFFICULTY_MULTIPLIER[difficulty]);
       scoreRef.current += earned;
       setScore((s) => s + earned);
       correctRef.current += 1;
       const ns = streak + 1;
       bestRef.current = Math.max(bestRef.current, ns);
       setStreak(ns);
+      // Inside a flag a correct pick moves on by itself; the finished flag and mistakes wait.
+      if (groupIdx + 1 < groups) later(advanceGroup, AUTO_NEXT_MS);
     } else {
       flagCorrectRef.current = false;
       sound.wrong();
@@ -264,7 +278,6 @@ export function ColorFlagGame({ difficulty, variant, roundCount, timed, practice
         if (livesRef.current <= 0) gameOverRef.current = true;
       }
     }
-    // Leave the correction visible until the player chooses to continue.
   }
 
   function confirmPro() {
@@ -274,7 +287,7 @@ export function ColorFlagGame({ difficulty, variant, roundCount, timed, practice
     const dist = colorDistance(pickHex, target);
     const closeness = Math.max(0, 1 - dist / MAX_DIST);
     const pct = Math.round(closeness * 100);
-    const earned = Math.round(120 * closeness * DIFFICULTY_MULTIPLIER[difficulty]);
+    const earned = practice ? 0 : Math.round(120 * closeness * DIFFICULTY_MULTIPLIER[difficulty]);
     scoreRef.current += earned;
     setScore((s) => s + earned);
     if (pct >= 80) {
@@ -296,25 +309,25 @@ export function ColorFlagGame({ difficulty, variant, roundCount, timed, practice
   return (
     <div className="flex flex-1 flex-col">
       <GameTopBar title={t("games.colorflag.name")} onExit={onExit}>
-        {!practice && <StreakPill value={streak} />}
+        {!practice && <span className="contents max-[359px]:hidden"><StreakPill value={streak} /></span>}
         {!pro && !practice && <LivesPill lives={lives} max={MAX_LIVES} />}
         {!practice && <ScorePill value={score} />}
         {timed && !practice ? <TimerPill ms={timeLeft} danger={timeLeft < 12000} /> : <RoundPill current={idx + 1} total={total} />}
       </GameTopBar>
 
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center px-4 py-5">
-        <div className="text-xl font-bold">{flagName(flag, locale)}</div>
-        <div className="mt-1 text-sm text-muted-foreground">
+        <div className="text-center text-xl font-bold">{flagName(flag, locale)}</div>
+        <div className="mt-1 text-center text-sm text-muted-foreground">
           {pro ? t("colorflag.proPrompt") : t("colorflag.swatchPrompt")}
         </div>
 
         <div
           className={cn(
-            "flag-canvas mt-4 w-full max-w-xs overflow-hidden rounded-lg border-2 border-border shadow [&_svg]:h-auto [&_svg]:w-full",
+            "flag-canvas mt-4 w-full max-w-xs overflow-hidden rounded-lg border-2 border-border shadow [&_svg]:block [&_svg]:h-auto [&_svg]:w-full [&_svg]:[aspect-ratio:var(--flag-ratio)]",
             flashWrong && "animate-shake"
           )}
           style={styleVars}
-          dangerouslySetInnerHTML={{ __html: flag.template }}
+          dangerouslySetInnerHTML={{ __html: template }}
         />
 
         <div className="mt-2 text-xs text-muted-foreground">
@@ -365,10 +378,16 @@ export function ColorFlagGame({ difficulty, variant, roundCount, timed, practice
                   onClick={() => pickSwatch(hex)}
                   disabled={answered}
                   className={cn(
-                    "flex items-center justify-center rounded-xl border-2 border-border bg-card p-2 transition-all active:scale-[0.98] hover:border-primary/50 disabled:opacity-60"
+                    "relative flex items-center justify-center rounded-xl border-2 border-border bg-card p-2 transition-all active:scale-[0.98] hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                    answered && (hex === target ? "border-success" : hex === pickedHex ? "border-danger" : "opacity-50")
                   )}
-                  aria-label={hex}
+                  aria-label={`${i + 1}: ${t(`flagpie.color.${colorFamily(hex)}`)}`}
                 >
+                  {answered && (hex === target || hex === pickedHex) && (
+                    <span className={cn("absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-card shadow", hex === target ? "text-success" : "text-danger")}>
+                      {hex === target ? <Check className="h-4 w-4" strokeWidth={3} aria-hidden /> : <X className="h-4 w-4" strokeWidth={3} aria-hidden />}
+                    </span>
+                  )}
                   <span
                     className="h-10 w-full rounded-md border border-black/15"
                     style={{ background: hex }}
@@ -379,9 +398,9 @@ export function ColorFlagGame({ difficulty, variant, roundCount, timed, practice
           )}
         </div>
         {answered && <div className="mt-4 w-full space-y-3">
-          {!pro && <p role="status" aria-live="polite" className={cn("text-sm font-semibold", lastSwatchCorrect ? "text-success" : "text-danger")}>{t(lastSwatchCorrect ? "refresh.color.correct" : "refresh.color.wrong")}</p>}
+          {!pro && <p role="status" aria-live="polite" className={cn("text-sm font-semibold", lastSwatchCorrect ? "text-success" : "text-danger")}>{lastSwatchCorrect ? t(groupIdx + 1 < groups ? "common.correct" : "refresh.color.correct") : t("refresh.color.wrong")}</p>}
           {getFlagPolicyNote(flag.code, locale) && <p className="rounded-xl border border-border bg-muted/50 p-3 text-xs leading-relaxed text-muted-foreground">{getFlagPolicyNote(flag.code, locale)}</p>}
-          {!pro && <Button className="w-full gap-2" onClick={() => gameOverRef.current ? doFinish() : advanceGroup()}>{lives === 0 || groupIdx + 1 >= groups && idx + 1 >= total ? t("common.continue") : t("common.next")}<ArrowRight className="h-4 w-4" /></Button>}
+          {!pro && !(lastSwatchCorrect && groupIdx + 1 < groups) && <Button className="w-full gap-2" onClick={advanceGroup}>{lives === 0 || groupIdx + 1 >= groups && idx + 1 >= total ? t("common.continue") : t("common.next")}<ArrowRight className="h-4 w-4" /></Button>}
         </div>}
       </div>
     </div>
