@@ -2,7 +2,8 @@ import type { Country, Difficulty, Locale } from "@/lib/types";
 import { COUNTRIES, getCountryByCca3, countryName } from "@/data/countries";
 import { capitalLabel } from "@/games/aliases";
 import { sample, shuffle } from "@/lib/utils";
-import { regionLabel, subregionLabel } from "@/lib/regions";
+import { inSubregion, regionLabel } from "@/lib/regions";
+import { hasDisputedNeighbourCount, landNeighbourCount } from "@/games/round-utils";
 
 export interface Theme {
   id: string;
@@ -12,18 +13,20 @@ export interface Theme {
 
 const HUB_COUNTRIES = ["DEU", "BRA", "CHN", "RUS", "FRA", "TUR", "ZAF", "SAU", "THA", "POL", "IND", "IRN", "COD", "AUT", "ARG", "HUN"];
 
-const LANGUAGES: { lang: string; en: string; de: string }[] = [
-  { lang: "Portuguese", en: "Portuguese", de: "Portugiesisch" },
-  { lang: "Arabic", en: "Arabic", de: "Arabisch" },
-  { lang: "German", en: "German", de: "Deutsch" },
-  { lang: "Dutch", en: "Dutch", de: "Niederländisch" },
-  { lang: "Russian", en: "Russian", de: "Russisch" },
-  { lang: "Italian", en: "Italian", de: "Italienisch" },
-  { lang: "Turkish", en: "Turkish", de: "Türkisch" },
-  { lang: "Persian", en: "Persian", de: "Persisch" },
-  { lang: "Swahili", en: "Swahili", de: "Suaheli" },
-  { lang: "Malay", en: "Malay", de: "Malaiisch" },
+/** National official status only. The dataset also lists regional and widely spoken languages. */
+const LANGUAGE_GROUPS: { id: string; en: string; de: string; codes: string[] }[] = [
+  { id: "portuguese", en: "Portuguese", de: "Portugiesisch", codes: ["AGO", "BRA", "CPV", "GNB", "GNQ", "MOZ", "PRT", "STP", "TLS"] },
+  { id: "german", en: "German", de: "Deutsch", codes: ["AUT", "BEL", "CHE", "DEU", "LIE", "LUX"] },
+  { id: "italian", en: "Italian", de: "Italienisch", codes: ["CHE", "ITA", "SMR", "VAT"] },
 ];
+
+/**
+ * Subregions whose membership is a matter of taste: sources place Poland, Croatia or
+ * Cameroon differently, so a player would lose points for a defensible answer.
+ */
+const CONTESTED_SUBREGIONS = new Set([
+  "Eastern Europe", "Central Europe", "Southeast Europe", "Southern Europe", "Western Europe", "Middle Africa", "Eastern Africa", "Western Asia",
+]);
 
 function t(locale: Locale, en: string, de: string): string {
   return locale === "de" ? de : en;
@@ -37,14 +40,18 @@ export function generateThemes(difficulty: Difficulty, locale: Locale, count: nu
   // A valid neighbour/language answer must not disappear because it is obscure.
   const pool = COUNTRIES;
   const poolSet = new Set(pool.map((c) => c.cca3));
-  const maxTargets = difficulty === "hard" ? 16 : difficulty === "medium" ? 12 : 9;
+  const maxTargets = difficulty === "hard" ? 14 : difficulty === "medium" ? 12 : 8;
   const minTargets = 4;
   const inPool = (codes: string[]) => codes.filter((c) => poolSet.has(c));
 
   const candidates: Theme[] = [];
   const add = (id: string, title: string, targets: string[]) => {
     const t = inPool(targets);
-    if (t.length >= minTargets && t.length <= maxTargets) candidates.push({ id, title, targets: t });
+    if (t.length < minTargets || t.length > maxTargets) return;
+    // Below hard, most answers must be countries the level is about. The set itself stays complete.
+    const familiar = t.filter((code) => (getCountryByCca3(code)?.difficulty ?? 4) <= 2).length;
+    if (difficulty !== "hard" && familiar < t.length * 0.55) return;
+    candidates.push({ id, title, targets: t });
   };
 
   // Starts-with-letter only makes sense when you have to *recall* names (typing).
@@ -79,11 +86,11 @@ export function generateThemes(difficulty: Difficulty, locale: Locale, count: nu
   // Subregions.
   const bySub = new Map<string, string[]>();
   for (const c of pool) {
-    if (!c.subregion) continue;
+    if (!c.subregion || CONTESTED_SUBREGIONS.has(c.subregion)) continue;
     bySub.set(c.subregion, [...(bySub.get(c.subregion) ?? []), c.cca3]);
   }
   for (const [sub, codes] of bySub) {
-    add(`sub-${sub}`, t(locale, `Countries in ${sub}`, `Länder in ${subregionLabel(sub, locale)}`), codes);
+    add(`sub-${sub}`, t(locale, `Countries ${inSubregion(sub, "en")}`, `Länder ${inSubregion(sub, "de")}`), codes);
   }
 
   // Landlocked by region.
@@ -96,11 +103,14 @@ export function generateThemes(difficulty: Difficulty, locale: Locale, count: nu
   // Complete intersections make fresh sets without inventing hand-picked
   // exceptions. Difficulty limits answer-set size, not geographic correctness.
   for (const r of regions) {
-    for (const borderCount of [1, 2, 3, 4, 5]) {
+    // Counting borders from memory is expert knowledge.
+    for (const borderCount of difficulty === "hard" ? [1, 2, 3, 4, 5] : []) {
+      const matches = pool.filter((c) => c.region === r && landNeighbourCount(c) === borderCount);
+      if (matches.some(hasDisputedNeighbourCount)) continue;
       add(`neighbour-count-${r}-${borderCount}`,
         t(locale, `Countries in ${r} with exactly ${borderCount} land neighbour${borderCount === 1 ? "" : "s"}`,
-          `Länder in ${regionLabel(r, locale)} mit genau ${borderCount} Landnachbarn`),
-        pool.filter((c) => c.region === r && c.borders.length === borderCount).map((c) => c.cca3));
+          `Länder in ${regionLabel(r, locale)} mit genau ${borderCount === 1 ? "einem" : borderCount} Landnachbarn`),
+        matches.map((c) => c.cca3));
     }
     add(`no-borders-${r}`, t(locale, `Countries in ${r} with no land borders`, `Länder in ${regionLabel(r, locale)} ohne Landgrenzen`),
       pool.filter((c) => c.region === r && c.borders.length === 0 && !c.landlocked).map((c) => c.cca3));
@@ -118,24 +128,24 @@ export function generateThemes(difficulty: Difficulty, locale: Locale, count: nu
   }
 
   // Official language.
-  for (const { lang, en, de } of LANGUAGES) {
-    const codes = pool.filter((c) => c.languages.includes(lang)).map((c) => c.cca3);
-    add(`lang-${lang}`, t(locale, `Countries where ${en} is official`, `Länder mit Amtssprache ${de}`), codes);
+  for (const { id, en, de, codes } of LANGUAGE_GROUPS) {
+    add(`lang-${id}`, t(locale, `Countries where ${en} is a national official language`, `Länder mit ${de} als nationaler Amtssprache`), codes);
   }
 
   // Superlatives use the full playable country universe (including microstates).
   const ranked = (key: (c: Country) => number, n: number) =>
     [...COUNTRIES].filter((c) => key(c) > 0).sort((a, b) => key(b) - key(a)).slice(0, n).map((c) => c.cca3);
-  const big = ranked((c) => c.area, 10);
-  if (big.length >= minTargets) candidates.push({ id: "largest", title: t(locale, "The 10 largest countries by area", "Die 10 größten Länder nach Fläche"), targets: big });
-  const populous = ranked((c) => c.population, 10);
-  if (populous.length >= minTargets) candidates.push({ id: "populous", title: t(locale, "The 10 most populous countries", "Die 10 bevölkerungsreichsten Länder"), targets: populous });
-  const richest = ranked((c) => c.gdp ?? 0, 10);
-  if (richest.length >= minTargets) candidates.push({ id: "gdp", title: t(locale, "The 10 largest economies (GDP)", "Die 10 größten Volkswirtschaften (BIP)"), targets: richest });
-  const dense = ranked((c) => (c.area > 0 ? c.population / c.area : 0), 10);
-  if (dense.length >= minTargets) candidates.push({ id: "dense", title: t(locale, "The 10 most densely populated countries", "Die 10 am dichtesten besiedelten Länder"), targets: dense });
+  const top = difficulty === "easy" ? 5 : 10;
+  const big = ranked((c) => c.area, top);
+  candidates.push({ id: "largest", title: t(locale, `The ${top} largest countries by area`, `Die ${top} größten Länder nach Fläche`), targets: big });
+  const populous = ranked((c) => c.population, top);
+  candidates.push({ id: "populous", title: t(locale, `The ${top} most populous countries`, `Die ${top} bevölkerungsreichsten Länder`), targets: populous });
+  const richest = ranked((c) => c.gdp ?? 0, top);
+  candidates.push({ id: "gdp", title: t(locale, `The ${top} largest economies (GDP)`, `Die ${top} größten Volkswirtschaften (BIP)`), targets: richest });
+  const dense = ranked((c) => (c.area > 0 ? c.population / c.area : 0), top);
+  candidates.push({ id: "dense", title: t(locale, `The ${top} most densely populated countries`, `Die ${top} am dichtesten besiedelten Länder`), targets: dense });
   // A threshold avoids arbitrarily excluding countries tied for tenth place.
-  add("mostborders", t(locale, "Countries with 8+ land borders", "Länder mit mindestens 8 Landgrenzen"), pool.filter((c) => c.borders.length >= 8).map((c) => c.cca3));
+  add("mostborders", t(locale, "Countries with 8+ land borders", "Länder mit mindestens 8 Landgrenzen"), pool.filter((c) => landNeighbourCount(c) >= 8).map((c) => c.cca3));
 
   // Name-pattern & attribute themes.
   const stans = pool.filter((c) => /stan$/i.test(countryName(c, "en"))).map((c) => c.cca3);
@@ -165,7 +175,7 @@ export function generateThemes(difficulty: Difficulty, locale: Locale, count: nu
     add("islands", t(locale, "Countries with no land borders", "Länder ohne Landgrenze"), islands);
 
     // Most neighbours.
-    const mostNb = pool.filter((c) => c.borders.length >= 6).map((c) => c.cca3);
+    const mostNb = pool.filter((c) => landNeighbourCount(c) >= 6).map((c) => c.cca3);
     add("manyNeighbours", t(locale, "Countries with 6+ neighbours", "Länder mit 6+ Nachbarn"), mostNb);
   }
 

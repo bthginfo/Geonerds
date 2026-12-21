@@ -14,7 +14,9 @@ import { DIFFICULTY_MULTIPLIER } from "@/lib/scoring";
 import { sound } from "@/lib/sound";
 import { cn, formatNumber } from "@/lib/utils";
 import { dailyPuzzleNumber, dailyStreak, isDailyVariant, puzzleSeed, readDailyRecord, writeDailyRecord } from "@/games/puzzle-kit";
+import { DailyGate } from "@/games/daily-gate";
 import { PuzzleWrapUp } from "@/games/puzzle-wrapup";
+import { useCommitOnLeave } from "@/games/use-commit-on-leave";
 import { useGameTimeouts } from "@/games/use-game-timeouts";
 import {
   GROUP_LEVELS,
@@ -119,6 +121,10 @@ function SolvedBar({ group, byPlayer }: { group: GeoGroup; byPlayer: boolean }) 
 }
 
 export function GeoGroupsGame(handlers: PlayHandlers) {
+  return <DailyGate gameId={GAME_ID} handlers={handlers}>{(active) => <GeoGroupsBoard {...active} />}</DailyGate>;
+}
+
+function GeoGroupsBoard(handlers: PlayHandlers) {
   const { t, locale } = useT();
   const reducedMotion = useReducedMotion();
   const { schedule } = useGameTimeouts();
@@ -126,7 +132,9 @@ export function GeoGroupsGame(handlers: PlayHandlers) {
   const daily = isDailyVariant(handlers.variant) && !handlers.challenge;
 
   const [seed] = useState(() => puzzleSeed(GAME_ID, { variant: handlers.variant, difficulty, seed: handlers.seed, challenge: handlers.challenge }));
-  const [puzzleNumber] = useState(() => dailyPuzzleNumber());
+  // The day the board was dealt: finishing after UTC midnight still counts for that day.
+  const [dealtAt] = useState(() => new Date());
+  const [puzzleNumber] = useState(() => dailyPuzzleNumber(dealtAt));
   const [priorDaily] = useState(() => (daily && !practice ? readDailyRecord(GAME_ID, difficulty) : null));
   const board = useMemo(() => generateBoard(seed, difficulty), [seed, difficulty]);
 
@@ -146,7 +154,10 @@ export function GeoGroupsGame(handlers: PlayHandlers) {
 
   const startedAt = useRef(0);
   const finished = useRef(false);
+  /** Set as soon as the board is won or lost, before the reveal animation ends. */
+  const decided = useRef<Summary | null>(null);
   const reported = useRef(false);
+  const hits = useRef<string[]>([]);
   const restoreFocus = useRef(false);
   const tileRefs = useRef(new Map<string, HTMLButtonElement>());
 
@@ -172,9 +183,9 @@ export function GeoGroupsGame(handlers: PlayHandlers) {
   const activeIndex = Math.min(focusIndex, Math.max(0, order.length - 1));
   const difficultyLabel = t(`difficulty.${difficulty}`);
 
-  function finishBoard(final: { found: number; mistakes: number; guesses: string[][] }) {
-    if (finished.current) return;
-    finished.current = true;
+  /** Fixes the result right away, so leaving during the reveal still counts the run. */
+  function decide(final: { found: number; mistakes: number; guesses: string[][] }): Summary {
+    if (decided.current) return decided.current;
     const won = final.found === 4;
     const score = practice ? 0 : geoGroupsScore({ solvedByPlayer: final.found, mistakes: final.mistakes, multiplier });
     const name = t("games.geo-groups.name");
@@ -182,22 +193,31 @@ export function GeoGroupsGame(handlers: PlayHandlers) {
       ? `GeoNerds ${name} #${puzzleNumber} (${difficultyLabel})`
       : `GeoNerds ${name} · ${t("geogroups.shareEndless")} (${difficultyLabel})`;
     const share = [header, ...shareRows(board, final.guesses), "geo-nerds.com"].join("\n");
-    if (daily && !practice) writeDailyRecord(GAME_ID, difficulty, { solved: won, score, share, at: Date.now() });
-    setSummary({
+    if (daily && !practice) writeDailyRecord(GAME_ID, difficulty, { solved: won, score, share, at: Date.now() }, dealtAt);
+    decided.current = {
       won,
       perfect: won && final.mistakes === 0,
       found: final.found,
       mistakes: final.mistakes,
       score,
       share,
-      streak: daily && !practice ? dailyStreak(GAME_ID) : 0,
-    });
+      streak: daily && !practice ? dailyStreak(GAME_ID, dealtAt) : 0,
+    };
+    return decided.current;
+  }
+
+  function finishBoard(final: { found: number; mistakes: number; guesses: string[][] }) {
+    if (finished.current) return;
+    finished.current = true;
+    const result = decide(final);
+    setSummary(result);
     setPhase("done");
     sound.finish();
-    if (won) haptic.success();
+    if (result.won) haptic.success();
   }
 
   function revealRemaining(final: { found: number; mistakes: number; guesses: string[][] }, message: string) {
+    decide(final);
     setPhase("revealing");
     setSelected([]);
     setFeedback({ tone: "muted", text: message });
@@ -248,6 +268,8 @@ export function GeoGroupsGame(handlers: PlayHandlers) {
       setLocking(outcome.level);
       const found = solvedByPlayer + 1;
       const completes = solved.length + 1 === 4;
+      hits.current.push(...group.members);
+      if (completes) decide({ found, mistakes, guesses: nextGuesses });
       schedule(() => {
         restoreFocus.current = true;
         setOrder((current) => current.filter((code) => !guess.includes(code)));
@@ -273,6 +295,7 @@ export function GeoGroupsGame(handlers: PlayHandlers) {
     if (!practice && left <= 0) {
       setLocking(null);
       setPhase("revealing");
+      decide({ found: solvedByPlayer, mistakes: nextMistakes, guesses: nextGuesses });
       schedule(() => revealRemaining({ found: solvedByPlayer, mistakes: nextMistakes, guesses: nextGuesses }, t("geogroups.outOfMistakes")), reducedMotion ? 400 : 900);
     }
   }
@@ -295,17 +318,23 @@ export function GeoGroupsGame(handlers: PlayHandlers) {
   }
 
   function handleContinue() {
-    if (!summary || reported.current) return;
+    const result = decided.current;
+    if (!result || reported.current) return;
     reported.current = true;
-    const countryHits = solved.filter((entry) => entry.byPlayer).flatMap((entry) => groupByLevel.get(entry.level)?.members ?? []);
     handlers.onFinish({
-      score: summary.score,
-      correct: summary.found,
+      score: result.score,
+      correct: result.found,
       total: 4,
-      bestStreak: Math.min(bestStreak, summary.found),
+      bestStreak: Math.min(bestStreak, result.found),
       durationMs: Math.max(500, Date.now() - (startedAt.current || Date.now())),
-      countryHits,
+      countryHits: [...hits.current],
     });
+  }
+  useCommitOnLeave(handleContinue);
+
+  function exit() {
+    if (decided.current) handleContinue();
+    else handlers.onExit();
   }
 
   const layoutTransition = { duration: reducedMotion ? 0 : 0.38, ease: [0.22, 1, 0.36, 1] as const };
@@ -322,7 +351,7 @@ export function GeoGroupsGame(handlers: PlayHandlers) {
 
   return (
     <div className="flex flex-1 flex-col">
-      <GameTopBar title={t("games.geo-groups.name")} onExit={handlers.onExit}>
+      <GameTopBar title={t("games.geo-groups.name")} onExit={exit}>
         {!practice && <ScorePill value={liveScore} />}
         <StreakPill value={streak} />
       </GameTopBar>

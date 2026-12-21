@@ -45,7 +45,20 @@ for (const country of COUNTRIES) {
 
 /** Edit-distance tolerance allowed for a "correct" answer of a given length. */
 export function allowedTypos(len: number): number {
+  // "US", "UK" or "VAE" must match exactly: one free typo would accept "as" or "ok".
+  if (len <= 3) return 0;
   return Math.min(4, Math.max(1, Math.floor(len / 5)));
+}
+
+/** Whether some other country or capital is spelled closer to the guess than the accepted answer. */
+function closerToOtherPlace(guess: string, best: number, acceptedIdentities: ReadonlySet<string>): boolean {
+  if (best < 2 || !acceptedIdentities.size) return false;
+  for (const [key, identities] of placeIdentities) {
+    if (key.length <= 3 || Math.abs(key.length - guess.length) >= best) continue;
+    if ([...identities].some((identity) => acceptedIdentities.has(identity))) continue;
+    if (distance(guess, key) < best) return true;
+  }
+  return false;
 }
 
 export type MatchStatus = "correct" | "near" | "wrong";
@@ -91,6 +104,10 @@ export function matchAnswer(guess: string, accepted: string[]): MatchResult {
 
   const len = normalize(bestOriginal).length;
   const tol = allowedTypos(len);
+  // "Slovenja" is a typo of Slovenia, not of Slovakia, even inside the allowance.
+  if (best <= tol + 2 && closerToOtherPlace(g.replace(/\s/g, ""), best, acceptedIdentities)) {
+    return { status: "wrong", suggestion: null, distance: best };
+  }
   if (best <= tol) return { status: "correct", suggestion: bestOriginal, distance: best };
   if (best <= tol + 2) return { status: "near", suggestion: bestOriginal, distance: best };
   return { status: "wrong", suggestion: bestOriginal, distance: best };

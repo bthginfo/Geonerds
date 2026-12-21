@@ -69,7 +69,7 @@ export function NightPhotoViewer({ photo, revealed, onReady, onExit }: {
     <div className="relative">
       <div ref={viewport} role="region" tabIndex={0} aria-label={t("adastra.viewerLabel")} aria-describedby="adastra-viewer-help" aria-busy={status === "loading"}
         onKeyDown={keyboard} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={() => { drag.current = null; setDragging(false); }}
-        className={cn("aspect-[4/3] w-full overflow-auto overscroll-contain bg-[#02070d] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400 sm:aspect-[16/10]", zoom > 1 ? dragging ? "cursor-grabbing" : "cursor-grab" : "cursor-default")}>
+        className={cn("aspect-[3/2] w-full overflow-auto overscroll-contain bg-[#02070d] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400 sm:aspect-auto sm:h-[44vh] sm:min-h-72", zoom > 1 ? dragging ? "cursor-grabbing" : "cursor-grab" : "cursor-default")}>
         <div className="relative" style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }}>
           {/* Authentic photo: never recropped, recolored or synthesized. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -85,16 +85,13 @@ export function NightPhotoViewer({ photo, revealed, onReady, onExit }: {
         <ImageOff className="h-7 w-7 text-amber-300" aria-hidden /><p className="max-w-sm text-sm leading-relaxed text-slate-200">{t("adastra.failed")}</p>
         <div className="flex flex-wrap justify-center gap-2"><Button variant="secondary" className="bg-sky-100 text-slate-950 hover:bg-white" onClick={() => { setStatus("loading"); onReady(false); setRetry((value) => value + 1); }}>{t("adastra.retry")}</Button><Button variant="ghost" className="text-slate-100 hover:bg-slate-800" onClick={onExit}>{t("adastra.exit")}</Button></div>
       </div>}
-      {zoom > 1 && status === "ready" && <span aria-hidden className="pointer-events-none absolute bottom-3 left-3 flex max-w-[calc(100%-24px)] items-center gap-2 rounded-lg bg-black/80 px-2.5 py-1.5 text-xs text-slate-100"><Move className="h-3.5 w-3.5 shrink-0" />{t("adastra.viewHint")}</span>}
+      {zoom > 1 && status === "ready" && <span aria-hidden className="pointer-events-none absolute left-2 top-2 flex max-w-[calc(100%-16px)] items-center gap-2 rounded-lg bg-black/80 px-2.5 py-1.5 text-xs text-slate-100"><Move className="h-3.5 w-3.5 shrink-0" />{zoom.toFixed(1)}× · {t("adastra.viewHint")}</span>}
+      {status === "ready" && <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-xl bg-black/70 p-0.5 backdrop-blur-sm">
+        {zoom > 1 && <Button variant="ghost" size="icon" onClick={() => changeZoom(1)} aria-label={t("adastra.reset")} title={t("adastra.reset")} className="h-11 w-11 text-sky-100 hover:bg-sky-900/60"><RotateCcw className="h-4 w-4" aria-hidden /></Button>}
+        <Button variant="ghost" size="icon" disabled={zoom === 1} onClick={() => changeZoom(zoom - 1)} aria-label={t("adastra.zoomOut")} title={t("adastra.zoomOut")} className="h-11 w-11 text-sky-100 hover:bg-sky-900/60"><Minus className="h-4 w-4" aria-hidden /></Button>
+        <Button variant="ghost" size="icon" disabled={zoom === 4} onClick={() => changeZoom(zoom + 1)} aria-label={t("adastra.zoomIn")} title={t("adastra.zoomIn")} className="h-11 w-11 text-sky-100 hover:bg-sky-900/60"><Plus className="h-4 w-4" aria-hidden /></Button>
+      </div>}
     </div>
-    <figcaption className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-sky-950 bg-[#0b1b2c] p-2 sm:px-3">
-      <span className="px-1 text-xs font-semibold tabular-nums text-sky-100">{zoom.toFixed(1)}×</span>
-      <div className="flex items-center gap-1">
-        <Button variant="ghost" size="icon" disabled={status !== "ready" || zoom === 1} onClick={() => changeZoom(zoom - 0.5)} aria-label={t("adastra.zoomOut")} title={t("adastra.zoomOut")} className="text-sky-100 hover:bg-sky-900/60"><Minus className="h-4 w-4" aria-hidden /></Button>
-        <Button variant="ghost" size="icon" disabled={status !== "ready" || zoom === 4} onClick={() => changeZoom(zoom + 0.5)} aria-label={t("adastra.zoomIn")} title={t("adastra.zoomIn")} className="text-sky-100 hover:bg-sky-900/60"><Plus className="h-4 w-4" aria-hidden /></Button>
-        <Button variant="ghost" size="icon" disabled={status !== "ready" || zoom === 1} onClick={() => changeZoom(1)} aria-label={t("adastra.reset")} title={t("adastra.reset")} className="text-sky-100 hover:bg-sky-900/60"><RotateCcw className="h-4 w-4" aria-hidden /></Button>
-      </div>
-    </figcaption>
-    <p id="adastra-viewer-help" className="border-t border-sky-950 px-3 py-2 text-[11px] leading-relaxed text-slate-300">{t("adastra.viewerHelp")}</p>
+    <p id="adastra-viewer-help" className="sr-only border-t border-sky-950 px-3 py-2 text-[11px] leading-relaxed text-slate-300 sm:not-sr-only sm:px-3 sm:py-2">{t("adastra.viewerHelp")}</p>
   </figure>;
 }

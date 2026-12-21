@@ -1,6 +1,7 @@
 import { feature } from "topojson-client";
-import { geoArea } from "d3-geo";
+import { geoArea, geoContains } from "d3-geo";
 import { geometryAreaScore } from "@/lib/geometry";
+import { haversineKm } from "@/lib/utils";
 import { COMPANION_FEATURE_NAMES, mergedCompanionGeometries } from "@/lib/geo-companions";
 
 export interface CountryFeature {
@@ -74,4 +75,15 @@ export async function featuresByCcn3(res: Resolution = "50m"): Promise<Map<strin
     }
   }
   return map;
+}
+
+/** Distance from a point to a country: 0 inside, otherwise to its nearest mapped border or coast point. */
+export function distanceToCountryKm(geometry: GeoJSON.Geometry, at: [number, number]): number {
+  if (geoContains(geometry, at)) return 0;
+  const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.type === "MultiPolygon" ? geometry.coordinates : [];
+  let best = Infinity;
+  for (const polygon of polygons) for (const position of polygon[0] ?? []) {
+    best = Math.min(best, haversineKm(at, [position[0], position[1]]));
+  }
+  return best;
 }

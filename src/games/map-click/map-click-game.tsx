@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw, SkipForward, ArrowRight } from "lucide-react";
 import type { Country } from "@/lib/types";
 import type { PlayHandlers } from "@/components/game/game-shell";
-import { WorldMap, type MapDot } from "@/components/map/world-map";
+import { WorldMap, type MapDot, type MapRegion } from "@/components/map/world-map";
 import { FlagImage } from "@/components/flag-image";
 import { GameTopBar, ScorePill, StreakPill, RoundPill, TimerPill } from "@/components/game/hud";
 import { Compass } from "@/components/map/compass";
-import { COUNTRIES, getCountryByCcn3, poolForDifficulty, countryName } from "@/data/countries";
+import { COUNTRIES, getCountryByCcn3, countryName } from "@/data/countries";
 import { pickQuestions } from "@/games/round-utils";
 import { featuresByCcn3 } from "@/lib/geo";
 import { scoreForAnswer } from "@/lib/scoring";
@@ -19,6 +19,7 @@ import { haptic } from "@/lib/haptics";
 import { haversineKm } from "@/lib/utils";
 import { GameLoadState } from "@/games/load-state";
 import { createSeededRandom } from "@/lib/random";
+import { mapClickPool } from "./pool";
 
 const DOT_THRESHOLD_KM2 = 25_000;
 const MAX_WRONG = 3;
@@ -31,10 +32,23 @@ const flagByCcn3Map = new Map(COUNTRIES.filter((c) => c.ccn3).map((c) => [String
 const DOTS: MapDot[] = COUNTRIES.filter(
   (c) => c.ccn3 && c.latlng && c.area > 0 && c.area < DOT_THRESHOLD_KM2
 ).map((c) => ({ ccn3: String(c.ccn3), lat: c.latlng![0], lng: c.latlng![1], flag: c.flag }));
+/** Start views per region, so a phone does not open on a 40-pixel Europe. */
+const REGION_VIEW: Record<string, MapRegion> = {
+  Africa: { west: -20, south: -36, east: 54, north: 38 },
+  Americas: { west: -135, south: -56, east: -34, north: 62 },
+  Asia: { west: 26, south: -11, east: 146, north: 55 },
+  Europe: { west: -24, south: 34, east: 48, north: 70 },
+  // Centred on the Pacific: Samoa and Tonga lie across the date line from Fiji.
+  Oceania: { west: 112, south: -48, east: -168, north: 20, centerLng: 165 },
+};
+const flagFor = (ccn3: string) => flagByCcn3Map.get(ccn3);
+const OVERLAY_PX = 84;
+
 const DOT_SET = new Set(DOTS.map((d) => d.ccn3));
 
 export function MapClickGame({ difficulty, roundCount, timed, variant, scope, seed, practice, onFinish, onExit }: PlayHandlers) {
   const { t, locale } = useT();
+  const region = scope || (variant && variant !== "world" ? variant : undefined);
   const [ready, setReady] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [targets, setTargets] = useState<Country[]>([]);
@@ -47,6 +61,7 @@ export function MapClickGame({ difficulty, roundCount, timed, variant, scope, se
   const [resetSignal, setResetSignal] = useState(0);
   const [timeLeft, setTimeLeft] = useState(0);
   const [proximity, setProximity] = useState<"hot" | "warm" | "cold" | null>(null);
+  const [wrongPick, setWrongPick] = useState<Country | null>(null);
   const [outcome, setOutcome] = useState<"correct" | "revealed" | null>(null);
 
   const startRef = useRef(Date.now());
@@ -76,12 +91,7 @@ export function MapClickGame({ difficulty, roundCount, timed, variant, scope, se
     let active = true;
     featuresByCcn3("50m").then((feats) => {
       if (!active) return;
-      const difficultyPool = poolForDifficulty(difficulty);
-      const region = scope || (variant !== "world" ? variant : undefined);
-      const base = !region ? difficultyPool : difficultyPool.filter((c) => c.region === region);
-      const pool = base.filter(
-        (c) => c.ccn3 && (feats.has(String(c.ccn3)) || DOT_SET.has(String(c.ccn3)))
-      );
+      const pool = mapClickPool(difficulty, region, (c) => feats.has(String(c.ccn3)) || DOT_SET.has(String(c.ccn3)));
       const count = roundCount === 0 ? pool.length : roundCount;
       const picked = pickQuestions(pool, count, seed ? createSeededRandom(seed) : Math.random);
       const startedAt = Date.now();
@@ -92,7 +102,7 @@ export function MapClickGame({ difficulty, roundCount, timed, variant, scope, se
       setReady(true);
     }).catch(() => { if (active) setLoadFailed(true); });
     return () => { active = false; };
-  }, [difficulty, roundCount, variant, scope, seed]);
+  }, [difficulty, roundCount, region, seed]);
 
   const target = targets[idx];
 
@@ -145,7 +155,10 @@ export function MapClickGame({ difficulty, roundCount, timed, variant, scope, se
     setWrongCount(0);
     wrongCountRef.current = 0;
     setProximity(null);
+    setWrongPick(null);
     setOutcome(null);
+    // The next country can be anywhere: go back to the start view.
+    setResetSignal((s) => s + 1);
     qStartRef.current = Date.now();
     lockRef.current = false;
   }
@@ -154,7 +167,7 @@ export function MapClickGame({ difficulty, roundCount, timed, variant, scope, se
     if (finishedRef.current) return;
     answeredRef.current += 1;
     setOutcome(ok ? "correct" : "revealed");
-    setFlash({ ccn3, ok });
+    setFlash(ok ? { ccn3, ok } : null);
     if (ok) setFound((f) => new Set(f).add(ccn3));
   }
 
@@ -190,6 +203,7 @@ export function MapClickGame({ difficulty, roundCount, timed, variant, scope, se
       setFlash({ ccn3, ok: false });
       later(() => setFlash((cur) => (cur?.ccn3 === ccn3 ? null : cur)), 450);
       const picked = getCountryByCcn3(ccn3);
+      setWrongPick(picked ?? null);
       if (picked?.latlng && target.latlng) {
         const distance = haversineKm(
           [picked.latlng[1], picked.latlng[0]],
@@ -209,6 +223,11 @@ export function MapClickGame({ difficulty, roundCount, timed, variant, scope, se
       }
     }
   }
+
+  // The answer always gets its flag; amber marks a country that was not found.
+  const missed = outcome === "revealed" && target ? String(target.ccn3) : null;
+  const shown = useMemo(() => (missed ? new Set(found).add(missed) : found), [found, missed]);
+  const getFill = useMemo(() => (missed ? (ccn3: string) => (ccn3 === missed ? "fill-amber-400/80" : undefined) : undefined), [missed]);
 
   if (loadFailed || !ready || !target) return <GameLoadState onExit={onExit} failed={loadFailed} empty={ready && !target} />;
 
@@ -246,34 +265,46 @@ export function MapClickGame({ difficulty, roundCount, timed, variant, scope, se
         </div>
       </div>
 
-      <div className="mx-auto flex min-h-9 w-full max-w-3xl flex-wrap items-center gap-2 px-4 pb-2" role="status" aria-live="polite">
-        {outcome && <span className={`text-xs font-semibold ${outcome === "correct" ? "text-success" : "text-muted-foreground"}`}>{outcome === "correct" ? t("common.correct") : t("refresh.map.revealed")}</span>}
+      <div className="mx-auto flex h-9 w-full max-w-3xl items-center gap-2 px-4 pb-2" role="status" aria-live="polite">
         {!practice && (
-          <div className="flex gap-1" aria-hidden="true">
+          <div className="flex shrink-0 gap-1" aria-hidden="true">
             {Array.from({ length: MAX_WRONG }).map((_, index) => (
-              <span key={index} className={`h-1.5 w-8 rounded-full transition-colors ${index < MAX_WRONG - wrongCount ? "bg-primary" : "bg-danger/30"}`} />
+              <span key={index} className={`h-1.5 w-6 rounded-full transition-colors ${index < MAX_WRONG - wrongCount ? "bg-primary" : "bg-danger/30"}`} />
             ))}
           </div>
         )}
-        {proximity && !outcome && (
-          <span className={`ml-auto rounded-lg px-2.5 py-1 text-xs font-bold ${proximity === "hot" ? "bg-orange-500/15 text-orange-600 dark:text-orange-400" : proximity === "warm" ? "bg-warning/15 text-amber-700 dark:text-warning" : "bg-sky-500/15 text-sky-700 dark:text-sky-300"}`}>
-            {t(`mapclick.proximity.${proximity}`)}
+        {wrongPick && !outcome && (
+          <span className={`ml-auto min-w-0 truncate rounded-lg px-2.5 py-1 text-xs font-bold ${proximity === "hot" ? "bg-orange-500/15 text-orange-800 dark:text-orange-300" : proximity === "warm" ? "bg-warning/15 text-amber-800 dark:text-warning" : "bg-sky-500/15 text-sky-800 dark:text-sky-300"}`}>
+            {locale === "de" ? "Das ist" : "That’s"} {countryName(wrongPick, locale)}{proximity && <> · {t(`mapclick.proximity.${proximity}`)}</>}
           </span>
         )}
-        {outcome && <Button onClick={advance} className="ml-auto h-auto min-h-11 gap-2 px-3 py-2">{idx + 1 >= targets.length ? (locale === "de" ? "Ergebnis" : "Results") : t("common.next")}<ArrowRight className="h-4 w-4" aria-hidden /></Button>}
       </div>
 
-      <div className="relative min-h-0 flex-1 overflow-hidden bg-sky-50 dark:bg-slate-900/40">
+      <div className="relative min-h-[260px] flex-1 overflow-hidden bg-sky-50 dark:bg-slate-900/40">
         <WorldMap
-          onPick={handlePick}
-          found={found}
+          onPick={outcome ? undefined : handlePick}
+          found={shown}
           flashCcn3={flash?.ccn3 ?? null}
           flashOk={flash?.ok}
-          flagByCcn3={(ccn3) => flagByCcn3Map.get(ccn3)}
+          flagByCcn3={flagFor}
+          getFill={getFill}
           dots={DOTS}
+          region={region ? REGION_VIEW[region] : undefined}
+          focusCcn3={missed}
+          bottomInset={OVERLAY_PX}
           resetSignal={resetSignal}
         />
         <Compass />
+        {outcome && (
+          <div className="absolute bottom-3 left-3 right-[68px] z-10 flex max-w-md items-center gap-2 rounded-xl border border-border bg-card p-2 pl-3 shadow-lg">
+            <p role="status" className={`min-w-0 flex-1 text-xs font-semibold leading-snug ${outcome === "correct" ? "text-success" : "text-foreground"}`}>
+              {outcome === "correct" ? t("common.correct") : t("refresh.map.revealed")}
+            </p>
+            <Button onClick={advance} className="h-auto min-h-11 shrink-0 gap-2 px-4 py-2">
+              {idx + 1 >= targets.length ? (locale === "de" ? "Ergebnis" : "Results") : t("common.next")}<ArrowRight className="h-4 w-4" aria-hidden />
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );

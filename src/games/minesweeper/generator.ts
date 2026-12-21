@@ -199,20 +199,20 @@ export function layoutMinesweeperBoard(codes: readonly string[]): Record<string,
     x: 45 + ((entry.country.latlng![1] - minLng) / Math.max(1, maxLng - minLng)) * 300,
     y: 55 + ((maxLat - entry.country.latlng![0]) / Math.max(1, maxLat - minLat)) * 350,
   }]));
-  // Deterministic collision relaxation keeps 44px controls usable in dense regions.
-  for (let iteration = 0; iteration < 40; iteration++) {
+  // Deterministic collision relaxation keeps the square controls from covering each other in dense regions.
+  for (let iteration = 0; iteration < 240; iteration++) {
     for (let left = 0; left < codes.length; left++) for (let right = left + 1; right < codes.length; right++) {
       const a = positions[codes[left]], b = positions[codes[right]];
       if (!a || !b) continue;
       let dx = b.x - a.x, dy = b.y - a.y;
       const distance = Math.hypot(dx, dy);
-      if (distance >= 58) continue;
+      if (distance >= 74) continue;
       if (distance < 0.01) { dx = (right - left) % 2 ? 1 : -1; dy = 1; }
-      const push = (58 - Math.max(distance, 1)) / 2;
+      const push = (74 - Math.max(distance, 1)) / 2;
       const length = Math.max(1, Math.hypot(dx, dy));
-      a.x = Math.max(28, Math.min(362, a.x - dx / length * push));
+      a.x = Math.max(30, Math.min(360, a.x - dx / length * push));
       a.y = Math.max(30, Math.min(430, a.y - dy / length * push));
-      b.x = Math.max(28, Math.min(362, b.x + dx / length * push));
+      b.x = Math.max(30, Math.min(360, b.x + dx / length * push));
       b.y = Math.max(30, Math.min(430, b.y + dy / length * push));
     }
   }

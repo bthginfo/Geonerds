@@ -1,4 +1,5 @@
-import type { Country, Difficulty } from "@/lib/types";
+import { defensibleLanguages, languageLabel, officialLanguages } from "@/lib/languages";
+import type { Country, Difficulty, Locale } from "@/lib/types";
 
 export type ConnectionRelation = "border" | "language" | "currency" | "subregion";
 
@@ -32,13 +33,35 @@ function sharedValue(a: string[], b: string[]): string | null {
 
 export function relationEvidence(a: Country, b: Country, relation: ConnectionRelation): string | null {
   if (relation === "border") return a.borders.includes(b.cca3) || b.borders.includes(a.cca3) ? "border" : null;
-  if (relation === "language") return sharedValue(a.languages, b.languages);
+  if (relation === "language") return sharedValue(officialLanguages(a), officialLanguages(b));
   if (relation === "currency") return sharedValue(a.currencies, b.currencies);
   return a.subregion && a.subregion === b.subregion ? a.subregion : null;
 }
 
+/** Every currency shared by at least two countries in the atlas data. */
+const CURRENCY_DE: Record<string, string> = {
+  Euro: "Euro", "Eastern Caribbean dollar": "Ostkaribischer Dollar", "Australian dollar": "Australischer Dollar",
+  "United States dollar": "US-Dollar", "West African CFA franc": "CFA-Franc (Westafrika)", "Central African CFA franc": "CFA-Franc (Zentralafrika)",
+  "Indian rupee": "Indische Rupie", "Botswana pula": "Botswanischer Pula", "Singapore dollar": "Singapur-Dollar",
+  "Chinese yuan": "Chinesischer Yuan", "Egyptian pound": "Ägyptisches Pfund", "South African rand": "Südafrikanischer Rand",
+  "Israeli new shekel": "Israelischer Neuer Schekel", "Japanese yen": "Japanischer Yen", "Jordanian dinar": "Jordanischer Dinar",
+  "Swiss franc": "Schweizer Franken", "British pound": "Britisches Pfund",
+};
+
+/** The shared language or currency in the player's language. */
+export function evidenceLabel(relation: ConnectionRelation, evidence: string, locale: Locale): string {
+  if (relation === "language") return languageLabel(evidence, locale);
+  return relation === "currency" && locale === "de" ? CURRENCY_DE[evidence] ?? evidence : evidence;
+}
+
 export function matchesRelation(a: Country, b: Country, relation: ConnectionRelation): boolean {
   return a.cca3 !== b.cca3 && relationEvidence(a, b, relation) !== null;
+}
+
+/** A wrong option must be clearly wrong: Austria is no trap for "shares a language with Germany". */
+export function isClearMismatch(a: Country, b: Country, relation: ConnectionRelation): boolean {
+  if (matchesRelation(a, b, relation)) return false;
+  return relation !== "language" || !sharedValue([...defensibleLanguages(a)], [...defensibleLanguages(b)]);
 }
 
 const SETTINGS: Record<Difficulty, { length: number; candidates: number; relations: ConnectionRelation[] }> = {
@@ -72,7 +95,7 @@ export function buildConnectionPuzzle(
           (candidate) =>
             candidate.cca3 !== answer.cca3 &&
             !used.has(candidate.cca3) &&
-            !matchesRelation(anchor, candidate, relation)
+            isClearMismatch(anchor, candidate, relation)
         );
         if (distractors.length < settings.candidates - 1) continue;
         const nextUsed = new Set(used).add(answer.cca3);

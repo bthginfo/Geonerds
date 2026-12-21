@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { ArrowRight, Dices, Gem, Play, Search, Swords, Trophy, X } from "lucide-react";
 import { GAMES, getGame, type GameConfig } from "@/games/registry";
 import { getGameCategories } from "@/games/categories";
@@ -13,13 +14,14 @@ import { WeeklyCard } from "@/components/weekly-card";
 import { SupportCard } from "@/components/support-cta";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/I18nProvider";
+import { localizedHref } from "@/i18n/locale-path";
 import { useAllRuns } from "@/hooks/use-scores";
 import { cn, formatNumber } from "@/lib/utils";
 import { levelFromXp } from "@/lib/level";
-import { FieldJournal } from "@/components/field-journal";
 import { useProgression } from "@/store/progression";
 import { FeedbackCallout } from "@/components/community/feedback-callout";
 import { CommunityNotification } from "@/components/community/community-notification";
+import { HomeFaq } from "@/components/home/home-faq";
 import { GameTile, type GameTileMeta } from "@/components/home/game-tile";
 import { DAILY_PUZZLE_IDS } from "@/components/home/daily-puzzle-list";
 import { apiPopularGames } from "@/lib/play-stats-client";
@@ -33,6 +35,13 @@ const CATEGORY_LABELS: Record<string, { de: string; en: string }> = {
 };
 
 const DAILY_PUZZLES = DAILY_PUZZLE_IDS;
+
+// Missions and activity depend on the visitor's own date and saved progress. Rendering
+// them at build time caused a hydration mismatch that rebuilt the whole page.
+const FieldJournal = dynamic(() => import("@/components/field-journal").then((m) => m.FieldJournal), {
+  ssr: false,
+  loading: () => <div aria-hidden="true" className="min-h-20 rounded-2xl bg-card" />,
+});
 const DIFFICULTIES: Difficulty[] = ["easy", "medium", "hard"];
 
 function useCatalogNow() {
@@ -71,6 +80,7 @@ export default function Home() {
   const { t, locale } = useT();
   const de = locale === "de";
   const router = useRouter();
+  const pathname = usePathname();
   const { runs } = useAllRuns();
   const progression = useProgression();
   const catalogNow = useCatalogNow();
@@ -137,7 +147,7 @@ export default function Home() {
   function surpriseMe() {
     const pool = GAMES.filter((game) => !DAILY_PUZZLES.includes(game.id));
     const pick = pool[Math.floor(Math.random() * pool.length)];
-    if (pick) router.push(`/play/${pick.id}`);
+    if (pick) router.push(localizedHref(`/play/${pick.id}`, pathname));
   }
 
   return (
@@ -164,7 +174,7 @@ export default function Home() {
               : `${GAMES.length} geography games with flags, maps, words and logic. New puzzles every day.`}
           </p>
           <div className="mt-6 flex flex-wrap gap-2.5">
-            <Link href={`/play/${nextPuzzle}`} className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-white px-5 text-sm font-bold text-slate-900 shadow-lg shadow-black/10 transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transform-none">
+            <Link href={localizedHref(`/play/${nextPuzzle}`, pathname)} className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-white px-5 text-sm font-bold text-slate-900 shadow-lg shadow-black/10 transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transform-none">
               <Play className="h-4 w-4 fill-current" aria-hidden />
               {puzzlesSolved === DAILY_PUZZLES.length ? (de ? "Rätsel noch einmal" : "Replay a puzzle") : (de ? "Tagesrätsel spielen" : "Play today's puzzle")}
             </Link>
@@ -190,7 +200,7 @@ export default function Home() {
             title={de ? "Heute" : "Today"}
             action={<p className="text-xs font-semibold tabular-nums text-muted-foreground">{de ? `${puzzlesSolved} von ${DAILY_PUZZLES.length} gelöst` : `${puzzlesSolved} of ${DAILY_PUZZLES.length} solved`}</p>}
           >
-            <div className="geo-shelf -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 xl:grid-cols-4">
+            <div className="geo-shelf -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 md:grid-cols-3">
               {DAILY_PUZZLES.map((id) => getGame(id)).filter((game): game is GameConfig => Boolean(game)).map((game) => (
                 <GameTile key={game.id} game={game} size="lg" meta={metaFor(game)} className="w-[74%] shrink-0 snap-start sm:w-auto" />
               ))}
@@ -249,6 +259,8 @@ export default function Home() {
               )}
             </div>
           </section>
+
+          <HomeFaq />
         </div>
 
         <aside aria-label={de ? "Deine Herausforderungen und Fortschritte" : "Your challenges and progress"} className="min-w-0 space-y-4 lg:sticky lg:top-24">

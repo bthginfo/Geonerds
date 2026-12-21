@@ -133,7 +133,7 @@ export const GAMES: GameConfig[] = [
     icon: Pencil,
     gradient: "from-cyan-500 to-blue-500",
     supportsDifficulty: true,
-    countOptions: [10, 25, 50, 0],
+    countOptions: [5, 10, 25, 50, 0],
   },
   {
     id: "border-chain",
@@ -163,7 +163,7 @@ export const GAMES: GameConfig[] = [
     icon: ListOrdered,
     gradient: "from-teal-500 to-emerald-600",
     supportsDifficulty: true,
-    countOptions: [10, 25, 50],
+    countOptions: [5, 10, 25, 50],
     supportsTimed: true,
   },
   {
@@ -171,7 +171,7 @@ export const GAMES: GameConfig[] = [
     icon: Crosshair,
     gradient: "from-orange-500 to-red-500",
     supportsDifficulty: true,
-    countOptions: [10, 25, 50, 0],
+    countOptions: [5, 10, 25, 50, 0],
     supportsTimed: true,
   },
   {
@@ -180,7 +180,7 @@ export const GAMES: GameConfig[] = [
     gradient: "from-green-500 to-lime-600",
     supportsDifficulty: true,
     modes: ["choice", "type"],
-    countOptions: [10, 25, 50],
+    countOptions: [5, 10, 25, 50],
     supportsTimed: true,
   },
   {
@@ -216,7 +216,7 @@ export const GAMES: GameConfig[] = [
     gradient: "from-teal-500 to-cyan-600",
     supportsDifficulty: true,
     modes: ["choice", "type"],
-    countOptions: [10, 25, 50, 0],
+    countOptions: [5, 10, 25, 50, 0],
     supportsTimed: true,
   },
   {

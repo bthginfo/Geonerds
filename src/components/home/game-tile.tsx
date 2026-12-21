@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Check, Flame, Sparkles, Trophy } from "lucide-react";
 import type { GameConfig } from "@/games/registry";
 import { useT } from "@/i18n/I18nProvider";
+import { localizedHref } from "@/i18n/locale-path";
 import { cn, formatNumber } from "@/lib/utils";
 import { GameArt } from "./game-art";
 
@@ -18,10 +20,11 @@ export interface GameTileMeta {
 
 export function GameTile({ game, meta = {}, size = "md", className }: { game: GameConfig; meta?: GameTileMeta; size?: "md" | "lg"; className?: string }) {
   const { t, locale } = useT();
+  const pathname = usePathname();
   const de = locale === "de";
   return (
     <Link
-      href={`/play/${game.id}`}
+      href={localizedHref(`/play/${game.id}`, pathname)}
       className={cn(
         "geo-tile group relative flex min-w-0 flex-col overflow-hidden rounded-2xl bg-card text-card-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
         className,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, Check, CornerDownLeft, Lightbulb } from "lucide-react";
 import type { PlayHandlers } from "@/components/game/game-shell";
@@ -22,12 +22,13 @@ import { createSeededRandom } from "@/lib/random";
 import { useGameTimeouts } from "@/games/use-game-timeouts";
 
 const NO_FLAG = () => undefined;
+const NONE_FOUND = new Set<string>();
 const STEP_POINTS = 60;
 const WRONG_PENALTY = 15;
 
 const PER_ROUTE_MS = 25000;
 
-export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, practice, onFinish, onExit }: PlayHandlers) {
+export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, practice, challenge, onFinish, onExit }: PlayHandlers) {
   const { t, locale } = useT();
 
   const rounds = useMemo(() => {
@@ -49,6 +50,8 @@ export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, pr
   const [streak, setStreak] = useState(0);
   const [timeLeft, setTimeLeft] = useState(budget);
   const [feedback, setFeedback] = useState("");
+  /** Options already ruled out at this step. */
+  const [tried, setTried] = useState<ReadonlySet<string>>(NONE_FOUND);
   const { schedule, clearTimers } = useGameTimeouts();
 
   const startRef = useRef(Date.now());
@@ -78,7 +81,7 @@ export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, pr
   const round = rounds[idx];
   const bId = round ? String(round.b.ccn3) : "";
   const current = path[path.length - 1];
-  useEffect(() => { stepLockRef.current = false; }, [current, idx]);
+  useEffect(() => { stepLockRef.current = false; setTried(NONE_FOUND); }, [current, idx]);
   useEffect(() => { nextLockRef.current = false; }, [idx]);
   const curDist = round ? round.dist.get(current) ?? 0 : 0;
 
@@ -94,8 +97,12 @@ export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, pr
     const correct = nextSteps.slice(0, 2);
     const pool = COUNTRIES.filter(
       (c) => c.ccn3 && String(c.ccn3) !== current && !correct.includes(String(c.ccn3)) && !path.includes(String(c.ccn3))
-    ).map((c) => String(c.ccn3));
-    const distractors = sample(pool, Math.max(0, 5 - correct.length), random);
+    );
+    // Beyond Easy, wrong options come from the same part of the world: Japan is no choice when leaving Austria.
+    // Running challenges keep their original deal, so both players see the same options.
+    const region = getCountryByCcn3(current)?.region;
+    const nearby = challenge || difficulty === "easy" ? pool : pool.filter((c) => c.region === region && !ccn3Neighbors(current).has(String(c.ccn3)));
+    const distractors = sample((nearby.length >= 5 ? nearby : pool).map((c) => String(c.ccn3)), Math.max(0, 5 - correct.length), random);
     return shuffle([...correct, ...distractors], random);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, done, idx, current, seed]);
@@ -145,8 +152,20 @@ export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, pr
     setScore((s) => Math.max(0, s - WRONG_PENALTY));
   }
 
+  /** A true neighbour that only makes the route longer is explained, not punished. */
+  function detour(ccn3: string) {
+    const country = getCountryByCcn3(ccn3);
+    const name = country ? countryName(country, locale) : "";
+    sound.tick();
+    setFeedback(locale === "de"
+      ? `${name} grenzt an, bringt dich aber nicht näher ans Ziel. Kein Abzug – versuch ein anderes Land.`
+      : `${name} is a neighbour, but it takes you no closer. No penalty – try another country.`);
+  }
+
   function pickStep(ccn3: string) {
-    if (finishedRef.current || stepLockRef.current || done) return;
+    if (finishedRef.current || stepLockRef.current || done || tried.has(ccn3)) return;
+    if (!nextSteps.includes(ccn3)) setTried((old) => new Set(old).add(ccn3));
+    if (!nextSteps.includes(ccn3) && ccn3Neighbors(current).has(ccn3)) { detour(ccn3); return; }
     if (nextSteps.includes(ccn3)) advance(ccn3);
     else {
       wrong();
@@ -157,12 +176,15 @@ export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, pr
 
   function submitTyped() {
     if (finishedRef.current || stepLockRef.current || done || !input.trim()) return;
-    const hit = nextSteps.find((n) => {
+    const matches = (n: string) => {
       const c = getCountryByCcn3(n);
       return c && matchAnswer(input, countryAccepted(c)).status === "correct";
-    });
+    };
+    const hit = nextSteps.find(matches);
+    const other = hit ? undefined : [...ccn3Neighbors(current)].find(matches);
     setInput("");
     if (hit) advance(hit);
+    else if (other) detour(other);
     else {
       wrong();
       setShake(true);
@@ -201,16 +223,16 @@ export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, pr
     setShake(false);
   }
 
-  function getFill(ccn3: string): string | undefined {
-    if (ccn3 === String(round.a.ccn3)) return "fill-blue-500/85";
+  const startId = round ? String(round.a.ccn3) : "";
+  const getFill = useCallback((ccn3: string): string | undefined => {
+    if (ccn3 === startId) return "fill-blue-500/85";
     if (ccn3 === bId) return done ? "fill-green-500/80" : "fill-amber-500/85";
     if (ccn3 === current) return "fill-emerald-600/90";
     if (path.includes(ccn3)) return "fill-emerald-500/60";
-    return "fill-muted-foreground/20";
-  }
+    return undefined;
+  }, [startId, bId, done, current, path]);
 
   if (!round) return <GameLoadState onExit={onExit} empty />;
-  const visibleSet = new Set([...path, bId]);
   const currentCountry = getCountryByCcn3(current)!;
 
   return (
@@ -221,25 +243,23 @@ export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, pr
         {timed ? <TimerPill ms={timeLeft} danger={timeLeft < 12000} /> : <RoundPill current={idx + 1} total={total} />}
       </GameTopBar>
 
-      <div className="mx-auto flex w-full max-w-3xl items-center gap-2 px-4 py-2.5 text-sm">
+      <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2.5 text-sm">
         <FlagImage code={round.a.flag} alt="" className="aspect-[4/3] w-7 shrink-0" />
-        <span className="truncate font-bold">{countryName(round.a, locale)}</span>
+        <span className="font-bold leading-tight">{countryName(round.a, locale)}</span>
         <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
         <FlagImage code={round.b.flag} alt="" className="aspect-[4/3] w-7 shrink-0" />
-        <span className="truncate font-bold">{countryName(round.b, locale)}</span>
-        <span className="ml-auto shrink-0 text-xs text-muted-foreground">{t("route.steps", { n: path.length - 1 })}</span>
+        <span className="font-bold leading-tight">{countryName(round.b, locale)}</span>
+        <span className="ml-auto shrink-0 text-xs text-muted-foreground">{t("route.steps", { n: `${path.length - 1}/${round.optimal}` })}</span>
       </div>
 
-      <div className="relative min-h-0 flex-1 overflow-hidden bg-sky-50 dark:bg-slate-900/40">
+      <div className="relative min-h-[200px] flex-1 overflow-hidden bg-sky-50 dark:bg-slate-900/40">
         <WorldMap
-          onPick={() => {}}
-          found={new Set()}
+          found={NONE_FOUND}
           flashCcn3={flash}
           flashOk={false}
           flagByCcn3={NO_FLAG}
           getFill={getFill}
-          visibleSet={visibleSet}
-          fitToCcn3={[String(round.a.ccn3), String(round.b.ccn3)]}
+          fitToCcn3={[...path, bId]}
         />
         <Compass />
       </div>
@@ -251,11 +271,13 @@ export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, pr
               <Check className="h-5 w-5" />
               {t("route.reached")}
             </span>
-            <span className="text-sm text-muted-foreground">{t("route.optimal", { n: round.optimal })}</span>
             <Button className="ml-auto gap-1.5" onClick={next}>
               {idx + 1 >= total ? t("common.continue") : t("common.next")}
               <ArrowRight className="h-4 w-4" />
             </Button>
+            <p className="w-full text-sm leading-relaxed text-muted-foreground">
+              {path.map((ccn3) => countryName(getCountryByCcn3(ccn3)!, locale)).join(" → ")}
+            </p>
           </motion.div>
         ) : (
           <>
@@ -265,6 +287,8 @@ export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, pr
                 {t("route.from", { from: countryName(currentCountry, locale), to: countryName(round.b, locale) })}
               </span>
             </div>
+            {/* Above the answers and with reserved height: the map must not jump on every step. */}
+            <p role="status" aria-live="polite" className="mb-2 min-h-8 text-xs font-medium leading-4">{feedback}</p>
             {mode === "choice" ? (
               <div className="grid grid-cols-2 gap-2">
                 {options.map((ccn3) => {
@@ -273,10 +297,12 @@ export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, pr
                   return (
                     <button
                       key={ccn3}
+                      type="button"
+                      disabled={tried.has(ccn3)}
                       onClick={() => pickStep(ccn3)}
                       className={cn(
                         "flex min-h-12 min-w-0 items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:scale-[0.98]",
-                        isFlash ? "animate-shake border-danger bg-danger/15" : "border-border bg-card hover:border-primary/50 hover:bg-muted/50"
+                        isFlash ? "animate-shake border-danger bg-danger/15" : tried.has(ccn3) ? "border-border bg-muted/40 text-muted-foreground line-through" : "border-border bg-card hover:border-primary/50 hover:bg-muted/50"
                       )}
                     >
                       <FlagImage code={c.flag} alt="" className="aspect-[4/3] w-6 shrink-0" rounded={false} />
@@ -306,13 +332,12 @@ export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, pr
                 </Button>
               </div>
             )}
-            <button onClick={hint} className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+            <button type="button" onClick={hint} className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
               <Lightbulb className="h-3.5 w-3.5" />
               {t("route.hint")}
             </button>
           </>
         )}
-        {feedback && <p role="status" aria-live="polite" className="mt-2 text-sm leading-relaxed text-muted-foreground">{feedback}</p>}
       </div>
     </div>
   );

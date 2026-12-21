@@ -7,12 +7,21 @@ import { zoom, zoomIdentity, type ZoomBehavior } from "d3-zoom";
 import { Plus, Minus, RotateCcw } from "lucide-react";
 import { loadCountries, type CountryFeature } from "@/lib/geo";
 import { cn } from "@/lib/utils";
+import { useT } from "@/i18n/I18nProvider";
 
 const W = 440;
 const H = 320;
 
+/** Opening zoom: filling the frame with a lake hides every coast and border a player could place it by. */
+const OPENING_SCALE = { river: 0.7, lake: 0.3 } as const;
+
+function openingView(kind: "river" | "lake") {
+  const scale = OPENING_SCALE[kind];
+  return zoomIdentity.translate((W * (1 - scale)) / 2, (H * (1 - scale)) / 2).scale(scale);
+}
+
 /** Shows a single river/lake highlighted, fitted into view with country context.
- *  Starts zoomed in on the feature; the user can pan / zoom out for more context. */
+ *  Opens with its surroundings in view; the user can pan and zoom. */
 export function FeatureMap({
   geometry,
   kind,
@@ -22,13 +31,16 @@ export function FeatureMap({
   kind: "river" | "lake";
   className?: string;
 }) {
+  const { locale } = useT();
+  const de = locale === "de";
   const [countries, setCountries] = useState<CountryFeature[] | null>(null);
   const [t, setT] = useState({ k: 1, x: 0, y: 0 });
   const svgRef = useRef<SVGSVGElement>(null);
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
 
   useEffect(() => {
-    loadCountries("50m").then(setCountries);
+    // The river or lake itself is drawn without the country layer too.
+    loadCountries("50m").then(setCountries).catch(() => undefined);
   }, []);
 
   const { countryPaths, featurePath } = useMemo(() => {
@@ -71,8 +83,8 @@ export function FeatureMap({
   // Reset the view whenever a new feature is shown.
   useEffect(() => {
     if (!svgRef.current || !zoomRef.current) return;
-    select(svgRef.current).call(zoomRef.current.transform, zoomIdentity);
-  }, [geometry]);
+    select(svgRef.current).call(zoomRef.current.transform, openingView(kind));
+  }, [geometry, kind]);
 
   function zoomBy(factor: number) {
     if (!svgRef.current || !zoomRef.current) return;
@@ -80,7 +92,7 @@ export function FeatureMap({
   }
   function reset() {
     if (!svgRef.current || !zoomRef.current) return;
-    select(svgRef.current).call(zoomRef.current.transform, zoomIdentity);
+    select(svgRef.current).call(zoomRef.current.transform, openingView(kind));
   }
 
   const strokeScale = 1 / t.k;
@@ -93,16 +105,16 @@ export function FeatureMap({
         className="h-full w-full touch-none select-none"
         style={{ touchAction: "none" }}
         role="img"
-        aria-label="Highlighted feature"
+        aria-label={de ? "Karte mit markiertem Gewässer" : "Map with the highlighted water"}
       >
-        <rect x={0} y={0} width={W} height={H} className="fill-sky-100/60 dark:fill-slate-800/40" />
+        <rect x={0} y={0} width={W} height={H} className="fill-sky-200/70 dark:fill-slate-950" />
         <g transform={`translate(${t.x},${t.y}) scale(${t.k})`}>
           {countryPaths.map((d, i) => (
             <path
               key={i}
               d={d}
-              className="fill-muted-foreground/15 stroke-slate-400/50 dark:stroke-slate-600/50"
-              style={{ strokeWidth: 0.5 * strokeScale }}
+              className="fill-white stroke-slate-400 dark:fill-slate-800 dark:stroke-slate-500"
+              style={{ strokeWidth: 0.8 * strokeScale }}
             />
           ))}
           {kind === "lake" ? (
@@ -120,23 +132,26 @@ export function FeatureMap({
 
       <div className="absolute bottom-2 right-2 flex flex-col gap-1">
         <button
+          type="button"
           onClick={() => zoomBy(1.5)}
-          aria-label="Zoom in"
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card/90 text-foreground shadow backdrop-blur hover:bg-card"
+          aria-label={de ? "Vergrößern" : "Zoom in"}
+          className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-card/90 text-foreground shadow backdrop-blur hover:bg-card"
         >
           <Plus className="h-4 w-4" />
         </button>
         <button
+          type="button"
           onClick={() => zoomBy(1 / 1.5)}
-          aria-label="Zoom out"
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card/90 text-foreground shadow backdrop-blur hover:bg-card"
+          aria-label={de ? "Verkleinern" : "Zoom out"}
+          className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-card/90 text-foreground shadow backdrop-blur hover:bg-card"
         >
           <Minus className="h-4 w-4" />
         </button>
         <button
+          type="button"
           onClick={reset}
-          aria-label="Reset view"
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card/90 text-foreground shadow backdrop-blur hover:bg-card"
+          aria-label={de ? "Ansicht zurücksetzen" : "Reset view"}
+          className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-card/90 text-foreground shadow backdrop-blur hover:bg-card"
         >
           <RotateCcw className="h-4 w-4" />
         </button>

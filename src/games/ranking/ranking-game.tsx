@@ -1,18 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, Reorder, motion } from "framer-motion";
+import { Reorder } from "framer-motion";
 import { ArrowRight, ArrowUp, ArrowDown, Check, GripVertical } from "lucide-react";
 import type { Country } from "@/lib/types";
 import type { PlayHandlers } from "@/components/game/game-shell";
 import { poolForDifficulty, countryName } from "@/data/countries";
 import { FlagImage } from "@/components/flag-image";
-import { GameTopBar, ScorePill, StreakPill, RoundPill, TimerPill } from "@/components/game/hud";
+import { GameTopBar, ProgressBar, ScorePill, StreakPill, RoundPill, TimerPill } from "@/components/game/hud";
 import { Button } from "@/components/ui/button";
 import { BASE_POINTS, DIFFICULTY_MULTIPLIER } from "@/lib/scoring";
 import { sound } from "@/lib/sound";
 import { formatNumber, cn } from "@/lib/utils";
 import { useT } from "@/i18n/I18nProvider";
+import { FinishEarly } from "@/games/finish-early";
+import { haptic } from "@/lib/haptics";
 import { GameLoadState } from "@/games/load-state";
 import { createSeededRandom } from "@/lib/random";
 import { generateRankingRounds, rankingValue as mval, type RankingMetric as Metric } from "./generator";
@@ -44,6 +46,7 @@ export function RankingGame({ difficulty, roundCount, timed, scope, practice, se
   const [answered, setAnswered] = useState(false);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
+  const [lastEarned, setLastEarned] = useState(0);
   const [timeLeft, setTimeLeft] = useState(budget);
 
   const startRef = useRef(Date.now());
@@ -104,16 +107,19 @@ export function RankingGame({ difficulty, roundCount, timed, scope, practice, se
       (correctSpots / round.items.length) * BASE_POINTS * DIFFICULTY_MULTIPLIER[difficulty]
     );
     scoreRef.current += earned;
+    setLastEarned(earned);
     setScore((s) => s + earned);
     if (perfect) {
       hitsRef.current.push(...round.items.map((country) => country.cca3));
       sound.correct();
+      haptic.success();
       correctRef.current += 1;
       const ns = streak + 1;
       bestRef.current = Math.max(bestRef.current, ns);
       setStreak(ns);
     } else {
       sound.wrong();
+      haptic.error();
       setStreak(0);
     }
   }
@@ -141,6 +147,8 @@ export function RankingGame({ difficulty, roundCount, timed, scope, practice, se
     setArrangement(reordered);
   }
 
+  // The direction flips between rounds; end labels make that impossible to miss.
+  const [topLabel, bottomLabel] = endLabels(round.metric, round.dir, locale);
   const correctSpots = arrangement.filter((c, i) => c.cca3 === round.sorted[i].cca3).length;
 
   return (
@@ -151,13 +159,17 @@ export function RankingGame({ difficulty, roundCount, timed, scope, practice, se
         {timed ? <TimerPill ms={timeLeft} danger={timeLeft < 10000} /> : <RoundPill current={idx + 1} total={total} />}
       </GameTopBar>
 
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 py-4">
+      <div className="mx-auto w-full max-w-md px-4 pt-3">
+        <ProgressBar value={(idx + Number(answered)) / total} />
+      </div>
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pt-4">
         <div className="text-center">
-          <div className="text-lg font-bold">{t(round.dir === "asc" ? "ranking.promptAsc" : "ranking.promptDesc")}</div>
-          <div className="text-sm text-muted-foreground">{t("ranking.by", { metric: t(`hl.metric.${round.metric}`) })}</div>
+          <h1 className="text-xl font-bold">{t(`hl.metric.${round.metric}`)}</h1>
+          <p className="text-sm text-muted-foreground">{locale === "de" ? "Ziehe die Länder oder nutze die Pfeile." : "Drag the countries or use the arrows."}</p>
         </div>
 
-        <Reorder.Group axis="y" values={arrangement} onReorder={setArrangement} className="mt-5 space-y-2.5">
+        <EndLabel className="mt-4">{topLabel}</EndLabel>
+        <Reorder.Group axis="y" values={arrangement} onReorder={setArrangement} className="my-1.5 space-y-2">
           {arrangement.map((c, i) => {
             const correctRank = round.sorted.findIndex((s) => s.cca3 === c.cca3);
             const isRight = answered && i === correctRank;
@@ -167,7 +179,7 @@ export function RankingGame({ difficulty, roundCount, timed, scope, practice, se
                 value={c}
                 dragListener={!answered}
                 className={cn(
-                  "flex min-w-0 select-none items-center gap-2 rounded-xl border-2 bg-card px-3 py-3 sm:gap-3",
+                  "flex min-w-0 select-none items-center gap-2 rounded-xl border-2 bg-card px-3 py-2 sm:gap-3 min-h-15",
                   !answered && "cursor-grab border-border active:cursor-grabbing",
                   answered && isRight && "border-success bg-success/15",
                   answered && !isRight && "border-danger bg-danger/15"
@@ -181,7 +193,7 @@ export function RankingGame({ difficulty, roundCount, timed, scope, practice, se
                 >
                   {i + 1}
                 </span>
-                <FlagImage code={c.flag} alt="" className="aspect-[4/3] w-9 shrink-0" />
+                <FlagImage code={c.flag} alt="" rounded={false} className="w-8 shrink-0 rounded-[3px]" />
                 <span className="min-w-0 flex-1 break-words text-sm font-semibold sm:text-base">{countryName(c, locale)}</span>
                 {answered ? (
                   <span className="text-right text-xs tabular-nums text-muted-foreground"><span className="block font-bold">#{correctRank + 1}</span>{fmt(mval(c, round.metric), round.metric, locale)}</span>
@@ -197,29 +209,47 @@ export function RankingGame({ difficulty, roundCount, timed, scope, practice, se
           })}
         </Reorder.Group>
 
-        <div className="mt-auto pt-6">
+        <EndLabel>{bottomLabel}</EndLabel>
+
+        <div className="sticky bottom-0 mt-auto space-y-2 bg-background/95 pb-4 pt-4 backdrop-blur-sm">
           {!answered ? (
-            <Button className="w-full gap-2" onClick={submit}>
-              <Check className="h-5 w-5" />
+            <Button className="h-auto min-h-12 w-full gap-2" onClick={submit}>
+              <Check className="h-5 w-5" aria-hidden />
               {t("ranking.submit")}
             </Button>
           ) : (
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-sm font-medium text-muted-foreground">
+            <>
+              <p role="status" className={cn("rounded-xl p-3 text-center text-sm font-semibold", correctSpots === round.items.length ? "bg-success/10 text-success" : "bg-muted text-foreground")}>
                 {t("ranking.correctSpots", { n: correctSpots, total: round.items.length })}
-              </span>
-              <AnimatePresence>
-                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                  <Button onClick={next} className="gap-1.5">
-                    {idx + 1 >= total ? t("common.continue") : t("common.next")}
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </motion.div>
-              </AnimatePresence>
-            </div>
+                {!practice && lastEarned > 0 && ` · +${lastEarned}`}
+              </p>
+              <Button onClick={next} className="h-auto min-h-12 w-full gap-1.5">
+                {idx + 1 >= total ? (locale === "de" ? "Ergebnis" : "Results") : t("common.next")}
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Button>
+              <FinishEarly done={idx + 1} total={total} practice={practice} onFinish={doFinish} />
+            </>
           )}
         </div>
       </div>
     </div>
   );
+}
+
+function EndLabel({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <p className={cn("text-center text-sm font-semibold text-primary", className)}>{children}</p>;
+}
+
+/** What belongs at the top and bottom of the list, in words that fit the statistic. */
+function endLabels(metric: Metric, dir: "asc" | "desc", locale: string): [string, string] {
+  const words: Record<Metric, { en: [string, string]; de: [string, string] }> = {
+    population: { en: ["Most people", "Fewest people"], de: ["Meiste Einwohner", "Wenigste Einwohner"] },
+    area: { en: ["Largest", "Smallest"], de: ["Größtes Land", "Kleinstes Land"] },
+    gdp: { en: ["Biggest economy", "Smallest economy"], de: ["Größte Wirtschaft", "Kleinste Wirtschaft"] },
+    density: { en: ["Most crowded", "Least crowded"], de: ["Am dichtesten besiedelt", "Am dünnsten besiedelt"] },
+    neighbors: { en: ["Most neighbours", "Fewest neighbours"], de: ["Meiste Nachbarn", "Wenigste Nachbarn"] },
+  };
+  const [high, low] = words[metric][locale === "de" ? "de" : "en"];
+  const [top, bottom] = dir === "desc" ? [high, low] : [low, high];
+  return [`▲ ${top}`, `▼ ${bottom}`];
 }

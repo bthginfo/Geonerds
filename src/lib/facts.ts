@@ -2,49 +2,17 @@ import type { Country, Locale } from "./types";
 import { getCountryByCca3 } from "@/data/countries";
 import { COUNTRY_FACTS } from "./country-facts";
 import { FACT_QUESTIONS, type FactQuestion } from "./fact-questions";
-import { simplifyCurrency } from "./currency";
+import { capitalLabel } from "@/games/aliases";
+import { currencyLabel } from "./currency";
+import { languageLabel, officialLanguages } from "./languages";
+import { inSubregion, regionLabel, subregionName as subregionDisplayName } from "./regions";
 import { formatNumber, pickOne, shuffle } from "./utils";
 
-const REGION_DE: Record<string, string> = {
-  Africa: "Afrika",
-  Americas: "Amerika",
-  Asia: "Asien",
-  Europe: "Europa",
-  Oceania: "Ozeanien",
-  Antarctic: "Antarktis",
-};
-
-const SUBREGION_DE: Record<string, string> = {
-  "Northern Africa": "Nordafrika",
-  "Sub-Saharan Africa": "Subsahara-Afrika",
-  "Eastern Africa": "Ostafrika",
-  "Middle Africa": "Zentralafrika",
-  "Southern Africa": "Südliches Afrika",
-  "Western Africa": "Westafrika",
-  "Northern America": "Nordamerika",
-  "Central America": "Mittelamerika",
-  "South America": "Südamerika",
-  Caribbean: "Karibik",
-  "Central Asia": "Zentralasien",
-  "Eastern Asia": "Ostasien",
-  "South-Eastern Asia": "Südostasien",
-  "Southern Asia": "Südasien",
-  "Western Asia": "Westasien",
-  "Eastern Europe": "Osteuropa",
-  "Northern Europe": "Nordeuropa",
-  "Southern Europe": "Südeuropa",
-  "Western Europe": "Westeuropa",
-  "Australia and New Zealand": "Australien und Neuseeland",
-  Melanesia: "Melanesien",
-  Micronesia: "Mikronesien",
-  Polynesia: "Polynesien",
-};
-
 function regionName(c: Country, locale: Locale) {
-  return locale === "de" ? REGION_DE[c.region] ?? c.region : c.region;
+  return regionLabel(c.region, locale);
 }
 function subregionName(c: Country, locale: Locale) {
-  return locale === "de" ? SUBREGION_DE[c.subregion] ?? c.subregion : c.subregion;
+  return subregionDisplayName(c.subregion, locale);
 }
 
 function populationPhrase(c: Country, locale: Locale): string | null {
@@ -74,6 +42,7 @@ function bordersPhrase(c: Country, locale: Locale): string {
   if (n === 0) {
     return locale === "de" ? `Hat keine Landgrenzen.` : `Has no land borders.`;
   }
+  if (n === 1) return locale === "de" ? "Grenzt nur an ein anderes Land." : "Shares a land border with just one other country.";
   return locale === "de" ? `Grenzt an ${n} andere Länder.` : `Shares a land border with ${n} other countries.`;
 }
 
@@ -111,21 +80,22 @@ function curatedPlaceClue(c: Country, locale: Locale, random: () => number, cata
 }
 
 function languagePhrase(c: Country, locale: Locale): string | null {
-  if (!c.languages.length) return null;
-  const lang = c.languages[0];
+  const [first] = officialLanguages(c);
+  if (!first) return null;
+  const lang = languageLabel(first, locale);
   return locale === "de" ? `Eine Amtssprache ist ${lang}.` : `One official language is ${lang}.`;
 }
 
 function currencyPhrase(c: Country, locale: Locale): string | null {
   if (!c.currencies.length) return null;
   // Base unit only, so the country adjective never gives the answer away.
-  const cur = simplifyCurrency(c.currencies[0]);
-  return locale === "de" ? `Die Währung ist der ${cur}.` : `Its currency is the ${cur}.`;
+  const cur = currencyLabel(c.currencies[0], locale);
+  return locale === "de" ? `Währung: ${cur}.` : `Its currency is the ${cur.toLowerCase()}.`;
 }
 
 function capitalPhrase(c: Country, locale: Locale): string | null {
   if (!c.capital) return null;
-  return locale === "de" ? `Die Hauptstadt ist ${c.capital}.` : `Its capital is ${c.capital}.`;
+  return locale === "de" ? `Die Hauptstadt ist ${capitalLabel(c, locale)}.` : `Its capital is ${capitalLabel(c, locale)}.`;
 }
 
 function neighbourPhrase(c: Country, locale: Locale): string | null {
@@ -136,7 +106,7 @@ function neighbourPhrase(c: Country, locale: Locale): string | null {
     .map((n) => (locale === "de" ? n!.name.de : n!.name.en));
   if (!names.length) return null;
   const sample = names.slice(0, 2).join(locale === "de" ? " und " : " and ");
-  return locale === "de" ? `Zu seinen Nachbarn zählt ${sample}.` : `Its neighbours include ${sample}.`;
+  return locale === "de" ? `Zu seinen Nachbarn ${names.length > 1 ? "zählen" : "zählt"} ${sample}.` : `Its neighbours include ${sample}.`;
 }
 
 /** Iconic dishes by cca3 — used as a culture clue and post-answer fact. */
@@ -205,8 +175,9 @@ function islandPhrase(c: Country, locale: Locale): string | null {
 }
 
 function languagesPhrase(c: Country, locale: Locale): string | null {
-  if (!c.languages.length) return null;
-  const langs = c.languages.slice(0, 2).join(locale === "de" ? " und " : " and ");
+  const official = officialLanguages(c);
+  if (!official.length) return null;
+  const langs = official.slice(0, 2).map((name) => languageLabel(name, locale)).join(locale === "de" ? " und " : " and ");
   return locale === "de" ? `Hier spricht man ${langs}.` : `People here speak ${langs}.`;
 }
 
@@ -285,8 +256,8 @@ export function randomFact(c: Country, locale: Locale, random: () => number = Ma
     currencyPhrase(c, locale),
     landlockedPhrase(c, locale),
     neighbourPhrase(c, locale),
-    hemispherePhrase(c, locale),
-    locale === "de" ? `Liegt in ${subregionName(c, locale)}.` : `Located in ${subregionName(c, locale)}.`,
+    bordersPhrase(c, locale),
+    locale === "de" ? `Liegt ${inSubregion(c.subregion, locale)}.` : `Located ${inSubregion(c.subregion, locale)}.`,
   ].filter((x): x is string => !!x);
   return pool.length ? pickOne(pool, random) : "";
 }

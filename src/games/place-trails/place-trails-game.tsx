@@ -14,6 +14,7 @@ import { sound } from "@/lib/sound";
 import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/lib/types";
+import { DailyGate } from "@/games/daily-gate";
 import { PuzzleWrapUp } from "@/games/puzzle-wrapup";
 import { dailyPuzzleNumber, dailyStreak, isDailyVariant, puzzleSeed, readDailyRecord, writeDailyRecord } from "@/games/puzzle-kit";
 import { HINT_COST, WORD_POINTS, CLEAN_BONUS, areAdjacent, checkSelection, generateTrailPuzzle, trailScore, type TrailPuzzle } from "./generator";
@@ -60,11 +61,17 @@ function useThemeTitle(puzzle: TrailPuzzle) {
 }
 
 export function PlaceTrailsGame(handlers: PlayHandlers) {
+  return <DailyGate gameId={GAME_ID} handlers={handlers}>{(active) => <PlaceTrailsBoard {...active} />}</DailyGate>;
+}
+
+function PlaceTrailsBoard(handlers: PlayHandlers) {
   const { t, locale } = useT();
   const reducedMotion = useReducedMotion();
   const { difficulty, practice } = handlers;
   const daily = isDailyVariant(handlers.variant) && !handlers.challenge;
   const [boardLocale] = useState<Locale>(locale);
+  // The day the board was dealt: finishing after UTC midnight still counts for that day.
+  const [dealtAt] = useState(() => new Date());
   const [seed] = useState(() => puzzleSeed(GAME_ID, { variant: handlers.variant, difficulty, seed: handlers.seed, challenge: handlers.challenge }));
   const puzzle = useMemo(() => generateTrailPuzzle(seed, difficulty, boardLocale), [seed, difficulty, boardLocale]);
   const { rows, cols, letters, words } = puzzle;
@@ -131,7 +138,7 @@ export function PlaceTrailsGame(handlers: PlayHandlers) {
   function shareFor(list: FoundWord[]) {
     const name = t(`games.${GAME_ID}.name`);
     const level = t(`difficulty.${difficulty}`);
-    const header = daily ? t("placetrails.share.daily", { name, n: dailyPuzzleNumber(), difficulty: level }) : t("placetrails.share.endless", { name, difficulty: level });
+    const header = daily ? t("placetrails.share.daily", { name, n: dailyPuzzleNumber(dealtAt), difficulty: level }) : t("placetrails.share.endless", { name, difficulty: level });
     const marks = list.map((item) => (item.hinted ? "💡" : "🔵")).join("") + "⚪".repeat(Math.max(0, words.length - list.length));
     return `${header}\n${marks}\ngeo-nerds.com`;
   }
@@ -147,8 +154,8 @@ export function PlaceTrailsGame(handlers: PlayHandlers) {
     if (!gaveUp) sound.finish();
     if (daily && !practice) {
       const finalScore = trailScore({ found: list.length, hints: hinted.length, complete: !gaveUp, multiplier });
-      writeDailyRecord(GAME_ID, difficulty, { solved: !gaveUp, score: finalScore, share: shareFor(list), at: Date.now() });
-      setStreakDays(dailyStreak(GAME_ID));
+      writeDailyRecord(GAME_ID, difficulty, { solved: !gaveUp, score: finalScore, share: shareFor(list), at: Date.now() }, dealtAt);
+      setStreakDays(dailyStreak(GAME_ID, dealtAt));
     }
   }
 
@@ -336,7 +343,7 @@ export function PlaceTrailsGame(handlers: PlayHandlers) {
 
   return (
     <div className="geo-workbench flex flex-1 flex-col">
-      <GameTopBar title={t(`games.${GAME_ID}.name`)} onExit={handlers.onExit} compactMobileTitle>
+      <GameTopBar title={t(`games.${GAME_ID}.name`)} onExit={phase === "done" ? finish : handlers.onExit} compactMobileTitle>
         {!practice && <ScorePill value={score} />}
         <div aria-label={t("placetrails.foundPill", { found: found.length, total: words.length })} className="flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground min-[420px]:text-sm">
           <Route className="h-3.5 w-3.5" aria-hidden />
@@ -351,7 +358,7 @@ export function PlaceTrailsGame(handlers: PlayHandlers) {
       <section aria-label={t(`games.${GAME_ID}.name`)} className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pb-8 pt-4 sm:pt-6">
         <header className="text-center md:text-left">
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">
-            {daily ? t("placetrails.kicker.daily", { n: dailyPuzzleNumber() }) : t("placetrails.kicker.endless")} · {t(`difficulty.${difficulty}`)}
+            {daily ? t("placetrails.kicker.daily", { n: dailyPuzzleNumber(dealtAt) }) : t("placetrails.kicker.endless")} · {t(`difficulty.${difficulty}`)}
           </p>
           <h1 className="mt-1 text-balance text-xl font-bold leading-tight tracking-tight sm:text-2xl">{themeTitle}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("placetrails.hidden", { n: words.length })}</p>

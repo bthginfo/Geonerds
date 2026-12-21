@@ -5,6 +5,7 @@ import { ArrowRight, Check, Copy, Share2, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/I18nProvider";
 import { cn } from "@/lib/utils";
+import { useCommitOnLeave } from "./use-commit-on-leave";
 import { msUntilNextDaily, shareText } from "./puzzle-kit";
 
 function formatCountdown(ms: number) {
@@ -18,7 +19,9 @@ function formatCountdown(ms: number) {
 /**
  * End-of-puzzle panel shared by the daily-format games: outcome, a spoiler-free
  * share text, the countdown to the next daily board and the Continue action
- * that hands the run to the regular results screen.
+ * that hands the run to the regular results screen. The run is also handed
+ * over when the player leaves this panel without pressing Continue, so
+ * `onContinue` must be idempotent.
  */
 export function PuzzleWrapUp({
   solved,
@@ -42,6 +45,8 @@ export function PuzzleWrapUp({
   const de = locale === "de";
   const [status, setStatus] = useState<"idle" | "shared" | "copied" | "failed">("idle");
   const [left, setLeft] = useState<number | null>(null);
+  // A short app switch (to paste the shared result) keeps this panel; a longer one saves the run.
+  useCommitOnLeave(onContinue, { hiddenMs: 20_000 });
 
   useEffect(() => {
     if (!daily) return;

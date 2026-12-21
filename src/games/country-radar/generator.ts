@@ -24,6 +24,11 @@ export function distanceAndBearing(from: [number, number], to: [number, number])
 
 export function radarDirection(bearing: number) { return RADAR_DIRECTIONS[Math.round(bearing / 45) % 8]; }
 
+/** Short compass label; German writes O (Ost) for east. */
+export function radarLabel(direction: (typeof RADAR_DIRECTIONS)[number], locale: Locale): string {
+  return locale === "de" ? direction.replace("E", "O") : direction;
+}
+
 export function radarWarmth(distanceKm: number): RadarWarmth {
   if (distanceKm < 500) return "burning";
   if (distanceKm < 1500) return "hot";

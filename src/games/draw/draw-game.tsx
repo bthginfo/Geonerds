@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { geoMercator } from "d3-geo";
-import { Eraser, Check, ArrowRight } from "lucide-react";
+import { Eraser, Check, ArrowRight, Eye, Undo2 } from "lucide-react";
 import type { Country } from "@/lib/types";
 import type { PlayHandlers } from "@/components/game/game-shell";
 import { poolForDifficulty, countryName } from "@/data/countries";
@@ -81,12 +81,17 @@ export function DrawGame({ difficulty, roundCount, practice, onFinish, onExit }:
   const [correct, setCorrect] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [matchPct, setMatchPct] = useState(0);
-  const [closurePct, setClosurePct] = useState(0);
+  const [skipped, setSkipped] = useState(false);
   const [hasStroke, setHasStroke] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pointsRef = useRef<Point[]>([]);
   const drawingRef = useRef(false);
+  const pointerRef = useRef<number | null>(null);
+  /** Where the finger went down; it becomes part of the drawing only once it moves. */
+  const pendingRef = useRef<Point | null>(null);
+  /** The drawing before each stroke, for undo. */
+  const historyRef = useRef<Point[][]>([]);
   const startRef = useRef(Date.now());
   const dprRef = useRef(1);
   const hitsRef = useRef<string[]>([]);
@@ -96,7 +101,9 @@ export function DrawGame({ difficulty, roundCount, practice, onFinish, onExit }:
   useEffect(() => { nextLockRef.current = false; }, [idx]);
 
   useEffect(() => {
+    let active = true;
     featuresByCcn3("10m").then((feats) => {
+      if (!active) return;
       const pool = poolForDifficulty(difficulty, { requireGeometry: true }).filter(
         (country) => {
           if (!country.ccn3) return false;
@@ -108,7 +115,8 @@ export function DrawGame({ difficulty, roundCount, practice, onFinish, onExit }:
       const count = roundCount === 0 ? pool.length : roundCount;
       setTargets(pickQuestions(pool, count));
       startRef.current = Date.now();
-    }).catch(() => setLoadFailed(true));
+    }).catch(() => { if (active) setLoadFailed(true); });
+    return () => { active = false; };
   }, [difficulty, roundCount]);
 
   const target = targets[idx];
@@ -198,31 +206,65 @@ export function DrawGame({ difficulty, roundCount, practice, onFinish, onExit }:
   }
 
   function onDown(e: React.PointerEvent) {
-    if (finishedRef.current || answerLockRef.current || revealed) return;
+    // A second finger or a resting palm must not take over the line.
+    if (finishedRef.current || answerLockRef.current || revealed || drawingRef.current) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
     drawingRef.current = true;
-    pointsRef.current = [toCanvas(e)];
-    setHasStroke(false);
+    pointerRef.current = e.pointerId;
+    pendingRef.current = toCanvas(e);
     canvasRef.current?.setPointerCapture(e.pointerId);
-    redraw();
   }
   function onMove(e: React.PointerEvent) {
-    if (!drawingRef.current || revealed) return;
+    if (!drawingRef.current || revealed || pointerRef.current !== e.pointerId) return;
     const point = toCanvas(e);
+    const pending = pendingRef.current;
+    if (pending) {
+      if (Math.hypot(point[0] - pending[0], point[1] - pending[1]) < 5) return; // a stray tap changes nothing
+      const before = pointsRef.current;
+      historyRef.current.push(before);
+      // A lifted finger continues the outline; only a finished (closed) shape starts over.
+      const finished = before.length > 24 && closurePercent(before) >= 88;
+      pointsRef.current = finished ? [pending] : [...before, pending];
+      pendingRef.current = null;
+    }
     const previous = pointsRef.current.at(-1);
     if (!previous || Math.hypot(point[0] - previous[0], point[1] - previous[1]) >= 1.5) pointsRef.current.push(point);
-    if (pointsRef.current.length >= 3) setHasStroke(true);
+    setHasStroke(pointsRef.current.length >= 3);
     redraw();
   }
-  function onUp(e?: React.PointerEvent) {
+  function onUp(e: React.PointerEvent) {
+    if (pointerRef.current !== e.pointerId) return;
+    pointerRef.current = null;
     drawingRef.current = false;
-    if (e && canvasRef.current?.hasPointerCapture(e.pointerId)) canvasRef.current.releasePointerCapture(e.pointerId);
+    pendingRef.current = null;
+    if (canvasRef.current?.hasPointerCapture(e.pointerId)) canvasRef.current.releasePointerCapture(e.pointerId);
+    redraw();
+  }
+
+  function undo() {
+    if (drawingRef.current) return;
+    pointsRef.current = historyRef.current.pop() ?? [];
+    setHasStroke(pointsRef.current.length >= 3);
     redraw();
   }
 
   function clear() {
     pointsRef.current = [];
+    historyRef.current = [];
     setHasStroke(false);
     redraw();
+  }
+
+  /** Show the outline without an attempt: no points, but nobody is stuck on an unknown country. */
+  function showOutline() {
+    if (finishedRef.current || answerLockRef.current || revealed) return;
+    answerLockRef.current = true;
+    drawingRef.current = false;
+    pointsRef.current = [];
+    sound.tick();
+    setSkipped(true);
+    setStreak(0);
+    setRevealed(true);
   }
 
   function done() {
@@ -231,10 +273,8 @@ export function DrawGame({ difficulty, roundCount, practice, onFinish, onExit }:
     drawingRef.current = false;
     const overlap = shapeOverlap(targetRing, pointsRef.current);
     const pct = Math.round(overlap * 100);
-    const closed = closurePercent(pointsRef.current);
     const earned = scoreForDrawing(overlap, difficulty);
     setMatchPct(pct);
-    setClosurePct(closed);
     setScore((s) => s + earned);
     const good = overlap >= 0.5;
     if (good) {
@@ -272,11 +312,12 @@ export function DrawGame({ difficulty, roundCount, practice, onFinish, onExit }:
       return;
     }
     pointsRef.current = [];
+    historyRef.current = [];
     setHasStroke(false);
+    setSkipped(false);
     setRevealed(false);
     answerLockRef.current = false;
     setMatchPct(0);
-    setClosurePct(0);
     setIdx(idx + 1);
   }
 
@@ -291,13 +332,25 @@ export function DrawGame({ difficulty, roundCount, practice, onFinish, onExit }:
       </GameTopBar>
 
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center px-4 py-4">
-        <div className="text-xl font-bold">
+        <div className="text-center text-xl font-bold">
           {t("draw.prompt", { country: countryName(target, locale) })}
         </div>
-        <div className="mt-1 text-center text-sm text-muted-foreground">{t("draw.instruction")}</div>
-        <div className="mt-1 text-center text-xs text-muted-foreground">{t("draw.mainlandNote")}</div>
+        <div role="status" className="mt-1 flex min-h-12 flex-col items-center justify-center text-center">
+          {!revealed ? (
+            <>
+              <p className="text-sm text-muted-foreground">{locale === "de" ? "Zeichne den Umriss. Absetzen ist erlaubt." : "Draw the outline. You may lift your finger."}</p>
+              <p className="text-xs text-muted-foreground">{t("draw.mainlandNote")}</p>
+            </>
+          ) : skipped ? (
+            <p className="text-sm font-semibold">{locale === "de" ? "So sieht der Umriss aus." : "This is the outline."}</p>
+          ) : (
+            <p className="text-base font-extrabold text-primary">
+              {t("draw.match", { percent: matchPct })} · {t(`draw.tier.${matchPct >= 75 ? "excellent" : matchPct >= 50 ? "good" : "practice"}`)}
+            </p>
+          )}
+        </div>
 
-        <div className="relative mt-4 aspect-square w-full max-w-sm overflow-hidden rounded-2xl border-2 border-border bg-card">
+        <div className="relative mt-3 aspect-square w-full max-w-sm overflow-hidden rounded-2xl border-2 border-border bg-card">
           <canvas
             aria-label={locale === "de" ? "Zeichenfläche für den Länderumriss" : "Country outline drawing canvas"}
             ref={canvasRef}
@@ -310,29 +363,21 @@ export function DrawGame({ difficulty, roundCount, practice, onFinish, onExit }:
             onPointerUp={onUp}
             onPointerCancel={onUp}
           />
-          {revealed && (
-            <div className="pointer-events-none absolute inset-x-3 top-3 flex justify-center">
-              <div className="rounded-xl border border-border bg-card/95 px-3 py-2 text-center shadow-lg backdrop-blur">
-                <div className="text-sm font-extrabold text-primary">{t(`draw.tier.${matchPct >= 75 ? "excellent" : matchPct >= 50 ? "good" : "practice"}`)}</div>
-                <div className="mt-1 flex gap-3 text-[11px] font-semibold text-muted-foreground">
-                  <span>{t("draw.shapeScore", { percent: matchPct })}</span>
-                  <span>{t("draw.closureScore", { percent: closurePct })}</span>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
 
-        {revealed && <p role="status" className="mt-3 flex w-full max-w-sm flex-wrap justify-center gap-x-4 gap-y-1 text-xs font-medium"><span className="inline-flex items-center gap-2"><span className="h-0.5 w-5 bg-blue-500" aria-hidden />{locale === "de" ? "Deine Zeichnung" : "Your drawing"}</span><span className="inline-flex items-center gap-2"><span className="h-0.5 w-5 bg-emerald-500" aria-hidden />{locale === "de" ? "Richtiger Umriss" : "Actual outline"}</span></p>}
+        {revealed && <p className="mt-3 flex w-full max-w-sm flex-wrap justify-center gap-x-4 gap-y-1 text-xs font-medium">{!skipped && <span className="inline-flex items-center gap-2"><span className="h-0.5 w-5 bg-blue-500" aria-hidden />{locale === "de" ? "Deine Zeichnung" : "Your drawing"}</span>}<span className="inline-flex items-center gap-2"><span className="h-0.5 w-5 bg-emerald-500" aria-hidden />{locale === "de" ? "Richtiger Umriss" : "Actual outline"}</span></p>}
 
         <div className="mt-5 flex w-full max-w-sm gap-2">
           {!revealed ? (
             <>
-              <Button variant="outline" className="flex-1 gap-2" onClick={clear} disabled={!hasStroke}>
-                <Eraser className="h-5 w-5" />
+              <Button variant="outline" size="icon" className="h-12 w-12 shrink-0" onClick={undo} disabled={!hasStroke} aria-label={locale === "de" ? "Letzten Strich zurücknehmen" : "Undo last stroke"} title={locale === "de" ? "Letzten Strich zurücknehmen" : "Undo last stroke"}>
+                <Undo2 className="h-5 w-5" aria-hidden />
+              </Button>
+              <Button variant="outline" className="h-12 flex-1 gap-2 px-3" onClick={clear} disabled={!hasStroke}>
+                <Eraser className="h-5 w-5" aria-hidden />
                 {t("draw.clear")}
               </Button>
-              <Button className="flex-1 gap-2" onClick={done} disabled={!hasStroke}>
+              <Button className="h-12 flex-1 gap-2 px-3" onClick={done} disabled={!hasStroke}>
                 <Check className="h-5 w-5" />
                 {t("draw.done")}
               </Button>
@@ -344,6 +389,11 @@ export function DrawGame({ difficulty, roundCount, practice, onFinish, onExit }:
             </Button>
           )}
         </div>
+        {!revealed && (
+          <button type="button" onClick={showOutline} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">
+            <Eye className="h-4 w-4" aria-hidden />{locale === "de" ? "Umriss zeigen (keine Punkte)" : "Show the outline (no points)"}
+          </button>
+        )}
       </div>
     </div>
   );

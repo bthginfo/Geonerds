@@ -15,6 +15,7 @@ import { sound } from "@/lib/sound";
 import { haptic } from "@/lib/haptics";
 import { cn, formatNumber } from "@/lib/utils";
 import type { Country } from "@/lib/types";
+import { useCommitOnLeave } from "@/games/use-commit-on-leave";
 import { useGameTimeouts } from "@/games/use-game-timeouts";
 import {
   BOARD_SIZE,
@@ -102,6 +103,8 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
   const [bursts, setBursts] = useState<{ key: number; origin: Anchor; cells: (CellFill & { index: number })[] } | null>(null);
   const [floater, setFloater] = useState<{ key: number; text: string; sub: string } | null>(null);
   const [showOver, setShowOver] = useState(false);
+  /** The player pressed X mid-run and chooses between playing on and banking the score. */
+  const [ending, setEnding] = useState(false);
   const startedAt = useRef(0);
   const finished = useRef(false);
   const dragRef = useRef<DragInfo | null>(null);
@@ -164,6 +167,15 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
     const summary = summarize(game);
     handlers.onFinish({ ...summary, durationMs: Math.max(500, Date.now() - startedAt.current) });
   }, [game, handlers]);
+
+  // An endless run is over when the player leaves it; the score so far counts.
+  useCommitOnLeave(finish, { active: game.placed > 0 && !practice });
+
+  function exit() {
+    if (game.over) finish();
+    else if (practice || game.placed === 0) handlers.onExit();
+    else { clearSelection(); setNaming(null); setEnding(true); }
+  }
 
   function clearSelection() {
     setSelected(null);
@@ -412,7 +424,7 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
 
   const keyHandler = useRef<(event: KeyboardEvent) => void>(() => {});
   const onKey = (event: KeyboardEvent) => {
-    if (naming || showOver || game.over || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (naming || showOver || ending || game.over || event.altKey || event.ctrlKey || event.metaKey) return;
     const target = event.target as HTMLElement | null;
     if (target?.closest("input, textarea, select, [role='dialog']")) return;
     const onBoard = target === boardRef.current || target === document.body;
@@ -487,7 +499,7 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
 
   return (
     <div className="flex flex-1 flex-col">
-      <GameTopBar title={t("games.atlas-blast.name")} onExit={handlers.onExit}>
+      <GameTopBar title={t("games.atlas-blast.name")} onExit={exit}>
         {!practice && <ScorePill value={game.score} />}
         <span aria-label={t("atlasblast.lines", { n: game.lines })} className="flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground min-[420px]:text-sm">
           <Rows3 className="h-3.5 w-3.5" aria-hidden />
@@ -677,8 +689,10 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
           )}
 
           {/* Game over */}
-          {showOver && (
+          {(showOver || ending) && (
             <GameOverPanel
+              ended={!game.over}
+              onBack={() => setEnding(false)}
               score={game.score}
               practice={practice}
               lines={game.lines}
@@ -826,6 +840,8 @@ function NamingPanel({
 }
 
 function GameOverPanel({
+  ended,
+  onBack,
   score,
   practice,
   lines,
@@ -834,6 +850,9 @@ function GameOverPanel({
   hits,
   onContinue,
 }: {
+  /** The player stopped a run that could go on. */
+  ended: boolean;
+  onBack: () => void;
   score: number;
   practice: boolean;
   lines: number;
@@ -858,13 +877,14 @@ function GameOverPanel({
       aria-modal="true"
       aria-labelledby="atlas-blast-over-title"
       className="absolute inset-0 z-30 flex flex-col gap-3 overflow-y-auto rounded-2xl border border-border bg-card p-4 shadow-xl sm:p-5"
+      onKeyDown={(event) => { if (ended && event.key === "Escape") { event.preventDefault(); onBack(); } }}
       initial={reducedMotion ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.22 }}
     >
       <div className="text-center">
-        <p id="atlas-blast-over-title" className="text-2xl font-bold tracking-tight">{t("atlasblast.over.title")}</p>
-        <p className="mt-1 text-sm text-muted-foreground">{t("atlasblast.over.detail")}</p>
+        <p id="atlas-blast-over-title" className="text-2xl font-bold tracking-tight">{t(ended ? "atlasblast.end.title" : "atlasblast.over.title")}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{t(ended ? "atlasblast.end.detail" : "atlasblast.over.detail")}</p>
       </div>
       <dl className={cn("grid gap-2", stats.length === 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3")}>
         {stats.map((stat) => (
@@ -874,7 +894,7 @@ function GameOverPanel({
           </div>
         ))}
       </dl>
-      <div className="min-h-0">
+      <div className="shrink-0">
         <p className="mb-2 text-sm font-semibold">{t("atlasblast.over.named", { n: hits.length })}</p>
         {hits.length ? (
           <ul className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto">
@@ -885,11 +905,14 @@ function GameOverPanel({
               </li>
             ))}
           </ul>
-        ) : (
+        ) : !ended && (
           <p className="text-xs leading-relaxed text-muted-foreground">{t("atlasblast.over.none")}</p>
         )}
       </div>
-      <Button ref={continueRef} size="lg" className="mt-auto w-full" onClick={onContinue}>{t("atlasblast.continue")}</Button>
+      <div className="mt-auto grid gap-2">
+        {ended && <Button ref={continueRef} size="lg" variant="outline" className="w-full" onClick={onBack}>{t("atlasblast.end.back")}</Button>}
+        <Button ref={ended ? undefined : continueRef} size="lg" className="w-full" onClick={onContinue}>{t(ended ? "atlasblast.end.finish" : "atlasblast.continue")}</Button>
+      </div>
     </motion.section>
   );
 }

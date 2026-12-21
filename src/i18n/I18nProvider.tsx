@@ -2,7 +2,9 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { useSettings } from "@/store/settings";
+import { usePathname } from "next/navigation";
 import { translate } from "./messages";
+import { localeFromPath } from "./locale-path";
 import type { Locale } from "@/lib/types";
 
 interface I18nContextValue {
@@ -20,7 +22,13 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   // Avoid hydration mismatch: render English on first paint, then switch.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  const locale: Locale = mounted ? storedLocale : "en";
+  const pathLocale = localeFromPath(usePathname());
+  const locale: Locale = pathLocale ?? (mounted ? storedLocale : "en");
+
+  // Opening a German URL is a language choice; keep it for pages without a prefix.
+  useEffect(() => {
+    if (pathLocale && useSettings.getState().locale !== pathLocale) useSettings.getState().setLocale(pathLocale);
+  }, [pathLocale]);
 
   useEffect(() => {
     if (mounted) document.documentElement.lang = locale;

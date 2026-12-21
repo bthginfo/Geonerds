@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { motion } from "framer-motion";
-import { ArrowRight, CornerDownLeft, Eye, HelpCircle } from "lucide-react";
+import { ArrowRight, Check, CornerDownLeft, Eye, HelpCircle, X } from "lucide-react";
 import type { PlayHandlers } from "@/components/game/game-shell";
-import { GameTopBar, ScorePill, StreakPill, RoundPill, TimerPill } from "@/components/game/hud";
+import { GameTopBar, ProgressBar, ScorePill, StreakPill, RoundPill, TimerPill } from "@/components/game/hud";
 import { FlagImage } from "@/components/flag-image";
 import { Button } from "@/components/ui/button";
 import { poolForDifficulty, getCountryByCca3, countryName } from "@/data/countries";
@@ -15,6 +14,8 @@ import { DIFFICULTY_MULTIPLIER } from "@/lib/scoring";
 import { sound } from "@/lib/sound";
 import { sample, shuffle, cn } from "@/lib/utils";
 import { useT } from "@/i18n/I18nProvider";
+import { FinishEarly } from "@/games/finish-early";
+import { haptic } from "@/lib/haptics";
 import { GameLoadState } from "@/games/load-state";
 import { createSeededRandom } from "@/lib/random";
 import { useGameTimeouts } from "@/games/use-game-timeouts";
@@ -40,7 +41,8 @@ export function NameAllGame({ difficulty, mode, roundCount, timed, practice, see
   const [revealed, setRevealed] = useState(false);
   const [input, setInput] = useState("");
   const [shake, setShake] = useState(false);
-  const [flash, setFlash] = useState<string | null>(null);
+  /** Wrong picks stay crossed out, so the same mistake cannot cost points twice. */
+  const [missed, setMissed] = useState<Set<string>>(new Set());
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [feedback, setFeedback] = useState("");
@@ -49,14 +51,14 @@ export function NameAllGame({ difficulty, mode, roundCount, timed, practice, see
   const startRef = useRef(Date.now());
   const scoreRef = useRef(0);
   const correctRef = useRef(0);
-  const totalTargetsRef = useRef(themes.reduce((s, th) => s + th.targets.length, 0));
+  const idxRef = useRef(0);
   const bestRef = useRef(0);
   const finishedRef = useRef(false);
   const hitsRef = useRef<string[]>([]);
   const foundRef = useRef(new Set<string>());
   const nextLockRef = useRef(false);
 
-  useEffect(() => { nextLockRef.current = false; }, [idx]);
+  useEffect(() => { nextLockRef.current = false; idxRef.current = idx; }, [idx]);
 
   useEffect(() => {
     if (!timed) return;
@@ -102,7 +104,8 @@ export function NameAllGame({ difficulty, mode, roundCount, timed, practice, see
   }
   function penalize() {
     setStreak(0);
-    setFeedback(t("refresh.nameall.wrong"));
+    haptic.error();
+    setFeedback(locale === "de" ? "Passt nicht zum Thema." : "Doesn't fit this theme.");
     if (practice) return;
     scoreRef.current = Math.max(0, scoreRef.current - WRONG_PENALTY);
     setScore((s) => Math.max(0, s - WRONG_PENALTY));
@@ -112,6 +115,7 @@ export function NameAllGame({ difficulty, mode, roundCount, timed, practice, see
     if (finishedRef.current || revealed || foundRef.current.has(cca3)) return;
     foundRef.current.add(cca3);
     sound.correct();
+    haptic.success();
     award();
     hitsRef.current.push(cca3);
     const country = getCountryByCca3(cca3);
@@ -120,26 +124,28 @@ export function NameAllGame({ difficulty, mode, roundCount, timed, practice, see
   }
 
   function pickChip(cca3: string) {
-    if (finishedRef.current || revealed || foundRef.current.has(cca3)) return;
+    if (finishedRef.current || revealed || foundRef.current.has(cca3) || missed.has(cca3)) return;
     if (targetSet.has(cca3)) {
       addFound(cca3);
     } else {
       sound.wrong();
       penalize();
-      setFlash(cca3);
-      schedule(() => setFlash((x) => (x === cca3 ? null : x)), 400);
+      setMissed((current) => new Set(current).add(cca3));
     }
   }
 
   function submitTyped() {
     if (finishedRef.current || revealed || !input.trim()) return;
-    const hit = theme.targets.find((code) => {
-      if (foundRef.current.has(code)) return false;
+    const matches = (code: string) => {
       const c = getCountryByCca3(code);
-      return c && matchAnswer(input, countryAccepted(c)).status === "correct";
-    });
+      return !!c && matchAnswer(input, countryAccepted(c)).status === "correct";
+    };
+    const hit = theme.targets.find((code) => !foundRef.current.has(code) && matches(code));
+    const already = hit ? undefined : theme.targets.find(matches);
     setInput("");
     if (hit) addFound(hit);
+    // Naming a country twice is not a mistake.
+    else if (already) setFeedback(locale === "de" ? `${countryName(getCountryByCca3(already)!, locale)} hast du schon.` : `You already have ${countryName(getCountryByCca3(already)!, locale)}.`);
     else {
       sound.wrong();
       penalize();
@@ -155,7 +161,8 @@ export function NameAllGame({ difficulty, mode, roundCount, timed, practice, see
     onFinish({
       score: scoreRef.current,
       correct: correctRef.current,
-      total: totalTargetsRef.current,
+      // Only sets the player got to see count, also when time runs out or the run ends early.
+      total: themes.slice(0, idxRef.current + 1).reduce((sum, entry) => sum + entry.targets.length, 0),
       bestStreak: bestRef.current,
       durationMs: Date.now() - startRef.current,
       mode: clickMode ? "choice" : "type",
@@ -178,7 +185,7 @@ export function NameAllGame({ difficulty, mode, roundCount, timed, practice, see
     setRevealed(false);
     setInput("");
     setFeedback("");
-    setFlash(null);
+    setMissed(new Set());
     setShake(false);
   }
 
@@ -200,82 +207,61 @@ export function NameAllGame({ difficulty, mode, roundCount, timed, practice, see
         {timed ? <TimerPill ms={timeLeft} danger={timeLeft < 10000} /> : <RoundPill current={idx + 1} total={total} />}
       </GameTopBar>
 
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 py-4">
+      <div className="mx-auto w-full max-w-md px-4 pt-3">
+        <ProgressBar value={(idx + found.size / theme.targets.length) / total} />
+      </div>
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pt-4">
         <div className="text-center">
-          <div className="text-lg font-bold leading-snug">{theme.title}</div>
-          <div className="mt-1 text-sm text-muted-foreground">
-            {t("nameall.progress", { found: found.size, total: theme.targets.length })}
+          <h1 className="text-balance text-lg font-bold leading-snug">{theme.title}</h1>
+          <p className="mt-1 text-sm font-semibold tabular-nums text-primary">{t("nameall.progress", { found: found.size, total: theme.targets.length })}</p>
+          <p role="status" aria-live="polite" className="mt-1 min-h-5 text-sm text-muted-foreground">
+            {feedback || (clickMode && (locale === "de" ? "Tippe alle passenden Länder an." : "Tap every country that fits."))}
+          </p>
+        </div>
+
+        {clickMode ? (
+          <div className="mt-4 flex flex-wrap justify-center gap-2 pb-4">
+            {chips.map((code) => {
+              const c = getCountryByCca3(code)!;
+              const isFound = found.has(code);
+              const isMissed = missed.has(code);
+              const isRevealed = revealed && targetSet.has(code) && !isFound;
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => pickChip(code)}
+                  disabled={isFound || isMissed || revealed || complete}
+                  className={cn(
+                    "inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-xl border-2 px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                    isFound ? "border-success bg-success/15 text-success"
+                      : isRevealed ? "border-dashed border-amber-600 bg-amber-500/15 text-foreground"
+                      : isMissed ? "animate-shake border-danger/40 bg-danger/10 text-danger line-through"
+                      : revealed || complete ? "border-border bg-card opacity-45"
+                      : "border-border bg-card hover:border-primary/50 hover:bg-muted/50 active:scale-95"
+                  )}
+                >
+                  <FlagImage code={c.flag} alt="" className="w-5 shrink-0" rounded={false} />
+                  <span className="min-w-0 break-words text-left">{countryName(c, locale)}</span>
+                  {isFound && <Check className="h-4 w-4 shrink-0" aria-label={t("common.correct")} />}
+                  {isMissed && <X className="h-4 w-4 shrink-0" aria-label={t("common.wrong")} />}
+                </button>
+              );
+            })}
           </div>
-        </div>
-
-        {/* Found / target slots */}
-        <div className="mt-4 flex flex-wrap justify-center gap-1.5">
-          {theme.targets.map((code) => {
-            const c = getCountryByCca3(code)!;
-            const isFound = found.has(code);
-            const show = isFound || revealed;
-            return (
-              <span
-                key={code}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-all",
-                  isFound
-                    ? "border-success/40 bg-success/10 text-foreground"
-                    : revealed
-                    ? "border-danger/30 bg-danger/5 text-muted-foreground"
-                    : "border-dashed border-border bg-muted/40 text-transparent"
-                )}
-              >
-                {show ? (
-                  <>
-                    <FlagImage code={c.flag} alt="" className="aspect-[4/3] w-4" rounded={false} />
-                    {countryName(c, locale)}
-                  </>
-                ) : (
-                  <HelpCircle className="h-3.5 w-3.5 text-muted-foreground" />
-                )}
-              </span>
-            );
-          })}
-        </div>
-
-        <div className="mt-5">
-          {clickMode ? (
-            <div className="flex flex-wrap justify-center gap-2">
-              {chips.map((code) => {
-                const c = getCountryByCca3(code)!;
-                const isFound = found.has(code);
-                const isFlash = flash === code;
-                return (
-                  <button
-                    key={code}
-                    onClick={() => pickChip(code)}
-                    disabled={isFound || revealed}
-                    className={cn(
-                      "inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-xl border-2 px-3 py-2 text-sm font-semibold transition-all active:scale-95",
-                      isFound
-                        ? "border-success bg-success/15 text-success opacity-60"
-                        : isFlash
-                        ? "animate-shake border-danger bg-danger/15"
-                        : "border-border bg-card hover:border-primary/50 hover:bg-muted/50"
-                    )}
-                  >
-                    <FlagImage code={c.flag} alt="" className="aspect-[4/3] w-5" rounded={false} />
-                    {countryName(c, locale)}
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="flex gap-2">
+        ) : (
+          <div className="pb-4">
+            <div className="mt-3 flex gap-2">
               <input
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && submitTyped()}
+                onKeyDown={(e) => { if (e.key === "Enter" && !e.repeat) { e.preventDefault(); submitTyped(); } }}
                 disabled={revealed || complete}
                 aria-label={t("type.placeholder")}
                 autoComplete="off"
+                autoCorrect="off"
                 autoCapitalize="words"
+                enterKeyHint="done"
                 spellCheck={false}
                 placeholder={t("type.placeholder")}
                 className={cn(
@@ -283,33 +269,54 @@ export function NameAllGame({ difficulty, mode, roundCount, timed, practice, see
                   shake ? "animate-shake border-danger" : "border-border"
                 )}
               />
-              <Button size="lg" className="px-4" disabled={revealed || complete || !input.trim()} onClick={submitTyped} aria-label={t("type.submit")}>
-                <CornerDownLeft className="h-5 w-5" />
+              <Button size="lg" className="h-12 px-4" disabled={revealed || complete || !input.trim()} onClick={submitTyped} aria-label={t("type.submit")}>
+                <CornerDownLeft className="h-5 w-5" aria-hidden />
               </Button>
             </div>
-          )}
-        </div>
-
-        <div className="mt-auto flex gap-2 pt-6">
-          {!complete && !revealed && (
-            <Button variant="outline" className="flex-1 gap-2" onClick={revealTheme}>
-              <Eye className="h-4 w-4" />
-              {t("nameall.reveal")}
-            </Button>
-          )}
-          <motion.div className="flex-1" initial={false} animate={{ opacity: complete || revealed ? 1 : 0.7 }}>
-            <Button className="w-full gap-2" onClick={next}>
-              {!complete && !revealed ? t("refresh.nameall.skip") : idx + 1 >= total ? t("common.continue") : t("common.next")}
-              <ArrowRight className="h-4 w-4" />
-            </Button>
-          </motion.div>
-        </div>
-        {remaining > 0 && !revealed && (
-          <p className="mt-2 text-center text-xs text-muted-foreground">
-            {t("nameall.remaining", { n: remaining })}
-          </p>
+            <div className="mt-4 flex flex-wrap justify-center gap-1.5">
+              {theme.targets.map((code) => {
+                const c = getCountryByCca3(code)!;
+                const isFound = found.has(code);
+                return (
+                  <span
+                    key={code}
+                    className={cn(
+                      "inline-flex min-h-7 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",
+                      isFound ? "border-success/40 bg-success/10 text-foreground"
+                        : revealed ? "border-dashed border-amber-600 bg-amber-500/15 text-foreground"
+                        : "border-dashed border-border bg-muted/40"
+                    )}
+                  >
+                    {isFound || revealed ? (
+                      <><FlagImage code={c.flag} alt="" className="w-4" rounded={false} />{countryName(c, locale)}</>
+                    ) : (
+                      <HelpCircle className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
         )}
-        {feedback && <p role="status" aria-live="polite" className="mt-2 text-center text-sm leading-relaxed text-muted-foreground">{feedback}</p>}
+
+        <div className="sticky bottom-0 mt-auto space-y-1 bg-background/95 pb-4 pt-3 backdrop-blur-sm">
+          {complete || revealed ? (
+            <>
+              <Button className="h-auto min-h-12 w-full gap-2" onClick={next}>
+                {idx + 1 >= total ? (locale === "de" ? "Ergebnis" : "Results") : t("common.next")}
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Button>
+              <FinishEarly done={idx + 1} total={total} practice={practice} onFinish={doFinish} />
+            </>
+          ) : (
+            <Button variant="outline" className="h-auto min-h-12 w-full gap-2" onClick={revealTheme}>
+              <Eye className="h-4 w-4" aria-hidden />
+              {found.size > 0
+                ? locale === "de" ? `Die übrigen ${remaining} zeigen` : `Show the other ${remaining}`
+                : t("nameall.reveal")}
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );
