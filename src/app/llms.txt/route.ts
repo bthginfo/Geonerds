@@ -1,5 +1,5 @@
-import { GAMES } from "@/games/registry";
-import { GAME_CATEGORIES } from "@/games/categories";
+import { PERMANENT_GAMES } from "@/games/registry";
+import { GAME_CATEGORIES, SEASON_CATEGORIES } from "@/games/categories";
 import { translate } from "@/i18n/messages";
 import { SITE_URL } from "@/lib/site";
 
@@ -10,7 +10,7 @@ export function GET() {
   const lines = [
     "# GeoNerds",
     "",
-    `> GeoNerds is a free, ad-free website with ${GAMES.length} geography games and quizzes in English and German: flags, maps, capitals, borders, cities, word puzzles and logic. It runs in the browser on phones and computers. No account is needed.`,
+    `> GeoNerds is a free, ad-free website with ${PERMANENT_GAMES.length} geography games and quizzes in English and German: flags, maps, capitals, borders, cities, word puzzles and logic. It runs in the browser on phones and computers. No account is needed.`,
     "",
     "- Price: free, no ads, no in-app purchases",
     "- Languages: English and German (German pages start with /de)",
@@ -20,7 +20,7 @@ export function GET() {
     "- Made by Julius v. Ingelheim, an independent developer",
     "",
   ];
-  for (const group of GAME_CATEGORIES) {
+  for (const group of [...GAME_CATEGORIES, ...Object.values(SEASON_CATEGORIES)]) {
     lines.push(`## ${group.name.en}`, "");
     for (const id of group.games) lines.push(`- [${translate("en", `games.${id}.name`)}](${SITE_URL}/play/${id}): ${translate("en", `games.${id}.short`)}`);
     lines.push("");

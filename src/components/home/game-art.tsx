@@ -2,6 +2,7 @@
 
 import type { GameConfig } from "@/games/registry";
 import { FlagImage } from "@/components/flag-image";
+import { SLEIGH_URL } from "@/games/sleigh-drop/sleigh-art";
 import { cn } from "@/lib/utils";
 
 const GROUP_COLORS = ["bg-amber-300", "bg-emerald-400", "bg-sky-400", "bg-violet-400"];
@@ -73,6 +74,41 @@ export function GameArt({ game, className }: { game: GameConfig; className?: str
         <div className="grid grid-cols-5 gap-0.5">
           {[1, 1, 0, 0, 1, 0, 1, 1, 1, 1, 0, 0, 1, 0, 0].map((on, index) => <span key={index} className={cn("h-5 w-5 rounded-[3px] sm:h-6 sm:w-6", on ? (index % 3 ? "bg-white" : "bg-amber-300") : "bg-white/15")} />)}
         </div>
+      );
+      break;
+    case "sleigh-drop":
+      motif = (
+        <span className="relative block h-24 w-44">
+          <span className="absolute -bottom-16 left-1/2 h-32 w-56 -translate-x-1/2 rounded-[50%] bg-slate-50/95" />
+          {[[8, 8], [30, 30], [70, 4], [110, 16], [150, 6], [160, 40], [96, 38]].map(([left, top], index) => <span key={index} className="absolute h-1.5 w-1.5 rounded-full bg-white/80" style={{ left, top }} />)}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={SLEIGH_URL} alt="" className="absolute left-2 top-2 w-40 -rotate-3 drop-shadow-lg" />
+        </span>
+      );
+      break;
+    case "advent-doors":
+      motif = (
+        <div className="grid grid-cols-4 gap-1.5">
+          {[7, "\u{1F410}", 18, 3, 22, 11, "\u{1F3EE}", 24].map((door, index) => <span key={index} className={cn("grid h-9 w-8 place-items-center rounded-md text-sm font-black shadow-md sm:h-10 sm:w-9", typeof door === "string" ? "bg-amber-50 text-lg" : index % 3 === 0 ? "bg-emerald-800 text-white" : index % 3 === 1 ? "bg-red-900 text-white" : "bg-white text-red-800")}>{door}</span>)}
+        </div>
+      );
+      break;
+    case "midnight-chase":
+      motif = (
+        <svg viewBox="0 0 120 80" className="h-20 w-32 sm:h-24 sm:w-36">
+          <circle cx="60" cy="42" r="32" fill="#0b1033" stroke="#ffd35c" strokeWidth="3.5" />
+          {Array.from({ length: 12 }, (_, index) => <path key={index} d="M60 14v5" stroke="#fff" strokeWidth={index % 3 ? 1.4 : 3} strokeLinecap="round" transform={`rotate(${index * 30} 60 42)`} />)}
+          <path d="M60 42V21M60 42l-7-14" stroke="#ffd35c" strokeWidth="3.5" strokeLinecap="round" /><circle cx="60" cy="42" r="3" fill="#fff" />
+          {[[14, 20, "#ff7a59"], [106, 18, "#8ad8ff"], [104, 64, "#ff5fa2"]].map(([x, y, color]) => <g key={String(x)} stroke={String(color)} strokeWidth="2" strokeLinecap="round" transform={`translate(${x} ${y})`}>{Array.from({ length: 8 }, (_, index) => <path key={index} d="M0 -4V-10" transform={`rotate(${index * 45})`} />)}</g>)}
+        </svg>
+      );
+      break;
+    case "flag-fireworks":
+      motif = (
+        <svg viewBox="0 0 120 80" className="h-20 w-32 sm:h-24 sm:w-36">
+          {Array.from({ length: 84 }, (_, index) => { const column = index % 12, row = Math.floor(index / 12); return <circle key={index} cx={27 + column * 6} cy={16 + row * 6} r="2.1" fill={column < 4 ? "#22c55e" : column < 8 ? "#ffffff" : "#ff5a4f"} />; })}
+          {Array.from({ length: 18 }, (_, index) => <path key={index} d="M60 -4v-7" stroke="#ffd35c" strokeWidth="1.8" strokeLinecap="round" transform={`rotate(${index * 20} 60 34)`} />)}
+        </svg>
       );
       break;
     default:

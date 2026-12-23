@@ -8,7 +8,7 @@ import {
 import type { Locale } from "./types";
 import type { ScoreEntry } from "./leaderboard/types";
 import { CONTINENTS, DEX_POOL, dexStateOf } from "./dex";
-import { GAMES } from "@/games/registry";
+import { PERMANENT_GAMES } from "@/games/registry";
 import type { ProgressionData } from "./progression";
 import { CONTRIBUTOR_BADGE_ID, GAME_CREATOR_BADGE_ID } from "./community-rewards";
 
@@ -157,7 +157,7 @@ export function computeStats(
     perfectRounds,
     bigPerfect,
     distinctGames: lifetime ? Object.keys(lifetime.games).length : games.size,
-    distinctCurrentGames: GAMES.filter((game) => (lifetime ? Object.prototype.hasOwnProperty.call(lifetime.games, game.id) : games.has(game.id))).length,
+    distinctCurrentGames: PERMANENT_GAMES.filter((game) => (lifetime ? Object.prototype.hasOwnProperty.call(lifetime.games, game.id) : games.has(game.id))).length,
     hardRuns,
     hardPerfect,
     typeRuns,
@@ -240,7 +240,7 @@ export const BADGES: Badge[] = [
   { id: "sampler", icon: Compass, name: { en: "Sampler", de: "Schnupperer" }, desc: { en: "Try 5 different games", de: "5 verschiedene Spiele" }, earned: (s) => s.distinctGames >= 5 },
   { id: "explorer", icon: Globe2, name: { en: "Explorer", de: "Entdecker" }, desc: { en: "Try 10 different games", de: "10 verschiedene Spiele" }, earned: (s) => s.distinctGames >= 10 },
   { id: "allgames", icon: Globe2, name: { en: "Globetrotter", de: "Weltenbummler" }, desc: { en: "Try 15 different games", de: "15 verschiedene Spiele" }, earned: (s) => s.distinctGames >= 15 },
-  { id: "completionist", icon: Crown, name: { en: "Completionist", de: "Komplettist" }, desc: { en: "Try every single game", de: "Wirklich jedes Spiel" }, earned: (s) => s.distinctCurrentGames >= GAMES.length, category: "journey", tier: "mythic", progress: (s) => ({ current: s.distinctCurrentGames, target: GAMES.length }) },
+  { id: "completionist", icon: Crown, name: { en: "Completionist", de: "Komplettist" }, desc: { en: "Try every single game", de: "Wirklich jedes Spiel" }, earned: (s) => s.distinctCurrentGames >= PERMANENT_GAMES.length, category: "journey", tier: "mythic", progress: (s) => ({ current: s.distinctCurrentGames, target: PERMANENT_GAMES.length }) },
 
   // ── Difficulty & style ──────────────────────────────────
   { id: "hardMode", icon: Swords, name: { en: "Hard Mode", de: "Harter Modus" }, desc: { en: "Win points on hard difficulty", de: "Punkte auf Schwer holen" }, earned: (s) => s.hardRuns >= 1 },

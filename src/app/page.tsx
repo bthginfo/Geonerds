@@ -5,8 +5,11 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { ArrowRight, Dices, Gem, Play, Search, Swords, Trophy, X } from "lucide-react";
-import { GAMES, getGame, type GameConfig } from "@/games/registry";
-import { getGameCategories } from "@/games/categories";
+import { GAMES, getGame, PERMANENT_GAMES, type GameConfig } from "@/games/registry";
+import { getGameCategories, SEASON_CATEGORIES } from "@/games/categories";
+import { HeroSky } from "@/components/season/hero-sky";
+import { useSeason } from "@/hooks/use-season";
+import { newYearOf, seasonAt } from "@/lib/season";
 import { isFeaturedGame, nextFeatureTransition } from "@/games/featured";
 import { dailyStreak, readDailyRecord } from "@/games/puzzle-kit";
 import { DailyCard } from "@/components/daily-card";
@@ -29,12 +32,13 @@ import { FALLBACK_POPULAR } from "@/lib/play-stats";
 import type { Difficulty, GameId } from "@/lib/types";
 
 const CATEGORY_LABELS: Record<string, { de: string; en: string }> = {
-  all: { de: "Alle", en: "All" }, new: { de: "Neu", en: "New" },
+  all: { de: "Alle", en: "All" }, season: { de: "Festlich", en: "Festive" }, new: { de: "Neu", en: "New" },
   flags: { de: "Flaggen", en: "Flags" }, puzzles: { de: "Rätsel", en: "Puzzles" }, maps: { de: "Karten", en: "Maps" },
   logic: { de: "Logik", en: "Logic" }, knowledge: { de: "Wissen", en: "Knowledge" },
 };
 
 const DAILY_PUZZLES = DAILY_PUZZLE_IDS;
+const NewYearTicker = dynamic(() => import("@/components/season/new-year-ticker").then((m) => m.NewYearTicker), { ssr: false });
 
 // Missions and activity depend on the visitor's own date and saved progress. Rendering
 // them at build time caused a hydration mismatch that rebuilt the whole page.
@@ -84,6 +88,7 @@ export default function Home() {
   const { runs } = useAllRuns();
   const progression = useProgression();
   const catalogNow = useCatalogNow();
+  const season = useSeason();
   const [category, setCategory] = useState("all");
   const [query, setQuery] = useState("");
   const [popular, setPopular] = useState<string[]>([...FALLBACK_POPULAR]);
@@ -124,8 +129,8 @@ export default function Home() {
     ...extra,
   });
 
-  const categories = useMemo(() => getGameCategories(catalogNow), [catalogNow]);
-  const activeCategory = category === "new" && !categories.some((group) => group.id === "new") ? "all" : category;
+  const categories = useMemo(() => getGameCategories(catalogNow, GAMES, season), [catalogNow, season]);
+  const activeCategory = !categories.some((group) => group.id === category) ? "all" : category;
   const needle = query.trim().toLocaleLowerCase(locale);
   const sections = useMemo(() => categories.filter((group) => activeCategory === "all" || group.id === activeCategory).map((group) => ({
     ...group,
@@ -145,10 +150,16 @@ export default function Home() {
   const puzzlesSolved = DAILY_PUZZLES.filter((id) => dailyState[id]?.solved).length;
 
   function surpriseMe() {
-    const pool = GAMES.filter((game) => !DAILY_PUZZLES.includes(game.id));
+    const pool = GAMES.filter((game) => (!game.season || game.season === season) && !DAILY_PUZZLES.includes(game.id));
     const pick = pool[Math.floor(Math.random() * pool.length)];
     if (pick) router.push(localizedHref(`/play/${pick.id}`, pathname));
   }
+
+  const today = new Date(catalogNow ?? 0), themed = season ? SEASON_CATEGORIES[season] : null;
+  // Before midnight a wish for the way into the new year, afterwards the year itself.
+  const started = seasonAt(today) === "newyear" && today.getMonth() === 0;
+  const greeting = season === "holiday" ? (de ? "Frohe Feiertage" : "Happy holidays")
+    : season === "newyear" ? (started ? (de ? `Frohes neues Jahr ${newYearOf(today)}` : `Happy New Year ${newYearOf(today)}`) : de ? "Guten Rutsch" : "Happy New Year's Eve") : null;
 
   return (
     <div className="geo-page flex-1">
@@ -163,15 +174,16 @@ export default function Home() {
             <path d="M20 200h360M40 120h320M40 280h320M90 56h220M90 344h220" />
           </g>
         </svg>
+        <HeroSky />
         <div className="relative max-w-xl">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/75">GeoNerds</p>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/75">{greeting ?? "GeoNerds"}</p>
           <h1 id="home-title" className="mt-2 text-balance text-3xl font-extrabold tracking-tight sm:text-[2.6rem] sm:leading-[1.1]">
             {de ? "Die Welt spielend kennen." : "Play your way around the world."}
           </h1>
           <p className="mt-3 max-w-md text-[15px] leading-relaxed text-white/85">
             {de
-              ? `${GAMES.length} Geografie-Spiele mit Flaggen, Karten, Wörtern und Logik. Jeden Tag warten neue Rätsel.`
-              : `${GAMES.length} geography games with flags, maps, words and logic. New puzzles every day.`}
+              ? `${PERMANENT_GAMES.length} Geografie-Spiele mit Flaggen, Karten, Wörtern und Logik. Jeden Tag warten neue Rätsel.`
+              : `${PERMANENT_GAMES.length} geography games with flags, maps, words and logic. New puzzles every day.`}
           </p>
           <div className="mt-6 flex flex-wrap gap-2.5">
             <Link href={localizedHref(`/play/${nextPuzzle}`, pathname)} className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-white px-5 text-sm font-bold text-slate-900 shadow-lg shadow-black/10 transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transform-none">
@@ -195,6 +207,14 @@ export default function Home() {
 
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-8">
         <div className="min-w-0 space-y-10">
+          {themed && (
+            <Shelf id="season-title" title={themed.name[locale]} action={<p className="text-xs font-semibold text-muted-foreground">{season === "holiday" ? (de ? "Bis 30. Dezember" : "Until December 30") : (de ? "Bis 2. Januar" : "Until January 2")}</p>}>
+              {season === "newyear" && <NewYearTicker />}
+              <div className="grid grid-cols-2 gap-3">
+                {themed.games.map((id) => getGame(id)).filter((game): game is GameConfig => Boolean(game)).map((game) => <GameTile key={game.id} game={game} size="lg" meta={metaFor(game)} />)}
+              </div>
+            </Shelf>
+          )}
           <Shelf
             id="today-title"
             title={de ? "Heute" : "Today"}
@@ -213,7 +233,7 @@ export default function Home() {
 
           <Shelf id="popular-title" title={de ? "Beliebt diese Woche" : "Popular this week"}>
             <div className="geo-shelf -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0">
-              {popular.map((id) => getGame(id)).filter((game): game is GameConfig => Boolean(game)).slice(0, 8).map((game, index) => (
+              {popular.map((id) => getGame(id)).filter((game): game is GameConfig => Boolean(game) && (!game?.season || game.season === season)).slice(0, 8).map((game, index) => (
                 <GameTile key={game.id} game={game} meta={metaFor(game, { rank: index + 1 })} className={cn("w-44 shrink-0 snap-start sm:w-auto", index >= 4 && "sm:hidden")} />
               ))}
             </div>

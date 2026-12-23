@@ -1,13 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { GAME_CATEGORIES, getGameCategories } from "./categories";
-import { GAMES } from "./registry";
+import { categoryOf, GAME_CATEGORIES, getGameCategories, SEASON_CATEGORIES } from "./categories";
+import { GAMES, PERMANENT_GAMES } from "./registry";
 import { isFeaturedGame } from "./featured";
 
 describe("themed game catalog", () => {
   const ids = GAME_CATEGORIES.flatMap((category) => category.games);
   it("lists every registered game exactly once", () => {
     expect(new Set(ids).size).toBe(ids.length);
-    expect([...ids].sort()).toEqual(GAMES.map((game) => game.id).sort());
+    expect([...ids].sort()).toEqual(PERMANENT_GAMES.map((game) => game.id).sort());
+  });
+  it("adds the two seasonal games on top only while their season runs", () => {
+    const now = Date.parse("2026-12-25T12:00:00Z");
+    for (const season of ["holiday", "newyear"] as const) {
+      const guests = GAMES.filter((game) => game.season === season).map((game) => game.id);
+      expect(guests).toHaveLength(2);
+      expect(SEASON_CATEGORIES[season].games).toEqual(guests);
+      const live = getGameCategories(now, GAMES, season);
+      expect(live[0]).toBe(SEASON_CATEGORIES[season]);
+      expect(live.slice(1)).toEqual(getGameCategories(now));
+      expect(getGameCategories(now).flatMap((group) => group.games)).not.toContain(guests[0]);
+      expect(categoryOf(guests[0])).toBe(SEASON_CATEGORIES[season]);
+    }
   });
   it("keeps Flag Quiz first and Grid/Minesweeper together in the middle", () => {
     expect(ids[0]).toBe("flags");

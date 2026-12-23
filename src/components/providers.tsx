@@ -5,6 +5,7 @@ import { ThemeProvider } from "next-themes";
 import { MotionConfig } from "framer-motion";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { useAuth } from "@/store/auth";
+import { SeasonSync } from "@/components/season/season-sync";
 import { flushScores } from "@/lib/score-outbox";
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -25,7 +26,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-      <MotionConfig reducedMotion="user"><I18nProvider>{children}</I18nProvider></MotionConfig>
+      <MotionConfig reducedMotion="user"><I18nProvider><SeasonSync />{children}</I18nProvider></MotionConfig>
     </ThemeProvider>
   );
 }

@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { GAMES } from "@/games/registry";
+import { useSeason } from "@/hooks/use-season";
 import { useT } from "@/i18n/I18nProvider";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export default function HowToPage() {
   const { t } = useT();
+  const season = useSeason();
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-8 pb-24">
@@ -15,7 +17,7 @@ export default function HowToPage() {
       <p className="mb-6 text-sm text-muted-foreground">{t("app.tagline")}</p>
 
       <div className="space-y-3">
-        {GAMES.map((game) => {
+        {GAMES.filter((game) => !game.season || game.season === season).map((game) => {
           const Icon = game.icon;
           return (
             <div key={game.id} className="rounded-2xl border border-border bg-card p-4">

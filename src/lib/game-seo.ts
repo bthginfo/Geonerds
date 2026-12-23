@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getGame, type GameConfig } from "@/games/registry";
-import { GAME_CATEGORIES } from "@/games/categories";
+import { categoryOf } from "@/games/categories";
 import { isRetiredGame } from "@/games/retired";
 import { translate } from "@/i18n/messages";
 import { SITE_URL } from "@/lib/site";
@@ -39,7 +39,7 @@ export interface GameAboutContent {
 export function gameAbout(game: GameConfig, locale: Locale): GameAboutContent {
   const de = locale === "de";
   const t = (key: string) => translate(locale, key);
-  const group = GAME_CATEGORIES.find((category) => category.games.includes(game.id));
+  const group = categoryOf(game.id);
   const facts = [de ? "Kostenlos, ohne Werbung und ohne Konto" : "Free, no ads and no account needed"];
   if (game.variants?.options.includes("daily")) facts.push(de ? "Jeden Tag ein neues Rätsel, für alle dasselbe, dazu ein Endlos-Modus" : "A new daily puzzle, the same for everyone, plus an endless mode");
   if (game.supportsDifficulty) facts.push(de ? "Drei Stufen: leicht, mittel, schwer" : "Three levels: easy, medium, hard");

@@ -1,20 +1,20 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { GAMES } from "@/games/registry";
+import { PERMANENT_GAMES } from "@/games/registry";
 import { useT } from "@/i18n/I18nProvider";
 
 /** Short, factual answers for visitors and for assistants that quote the page. */
 export function HomeFaq() {
   const { locale } = useT();
   const items = locale === "de" ? [
-    ["Was ist GeoNerds?", `GeoNerds ist eine kostenlose Seite mit ${GAMES.length} Geografie-Spielen: Flaggen, Karten, Hauptstädte, Städte, Grenzen, Wort- und Logikrätsel. Du spielst direkt im Browser, auf dem Handy oder am Computer.`],
+    ["Was ist GeoNerds?", `GeoNerds ist eine kostenlose Seite mit ${PERMANENT_GAMES.length} Geografie-Spielen: Flaggen, Karten, Hauptstädte, Städte, Grenzen, Wort- und Logikrätsel. Du spielst direkt im Browser, auf dem Handy oder am Computer.`],
     ["Kostet es etwas oder brauche ich ein Konto?", "Nein. Alle Spiele sind kostenlos und ohne Werbung, ein Konto ist nicht nötig. Mit einem Konto erscheinen deine Ergebnisse in der Online-Rangliste und du kannst andere Spieler zum Duell fordern."],
     ["Welche Spiele gibt es jeden Tag neu?", "5 Pins, Geo-Gruppen, Buchstaben-Atlas, Ortsspuren, Geo-Klammern, Seltene Funde, Größer als gedacht und das Flaggen-Rubbellos. Um Mitternacht (UTC) gibt es neue Aufgaben, und alle Spieler bekommen dieselben."],
     ["Womit fange ich am besten an?", "Mit dem Flaggen-Quiz oder „Auf der Karte finden“ auf der Stufe Leicht. Im Übungsmodus gibt es keine Punkte und keine Leben, dafür zu jeder Antwort die Lösung."],
     ["Eignet sich GeoNerds für Schule und Unterricht?", "Ja. Die Spiele laufen ohne Installation und ohne Anmeldung, die meisten haben mehrere Schwierigkeitsstufen, und nach jeder Antwort siehst du die Lösung."],
   ] : [
-    ["What is GeoNerds?", `GeoNerds is a free website with ${GAMES.length} geography games: flags, maps, capitals, cities, borders, word puzzles and logic. You play in the browser, on your phone or computer.`],
+    ["What is GeoNerds?", `GeoNerds is a free website with ${PERMANENT_GAMES.length} geography games: flags, maps, capitals, cities, borders, word puzzles and logic. You play in the browser, on your phone or computer.`],
     ["Is it free, and do I need an account?", "Every game is free and has no ads, and you don't need an account. With one, your results appear on the online leaderboard and you can challenge other players to a duel."],
     ["Which games are new every day?", "Five Pins, Geo Groups, Letter Atlas, Place Trails, Geo Brackets, Rare Finds, Bigger Than You Think and Flag Scratch. New boards arrive at midnight UTC and are the same for every player."],
     ["Where should I start?", "Try Flag Quiz or Find on Map on Easy. Practice mode has no points and no lives, and shows the solution to every question."],

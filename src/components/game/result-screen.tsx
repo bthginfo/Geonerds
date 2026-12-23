@@ -17,8 +17,8 @@ import { getCountryByCca3, countryName } from "@/data/countries";
 import { SupportLink } from "@/components/support-cta";
 import { formatNumber, formatTime } from "@/lib/utils";
 import { ChallengeResultPanel, type ChallengeResultState } from "@/components/challenges/challenge-result";
-import { GAMES, getGame, type GameConfig } from "@/games/registry";
-import { GAME_CATEGORIES } from "@/games/categories";
+import { PERMANENT_GAMES, getGame, type GameConfig } from "@/games/registry";
+import { categoryOf } from "@/games/categories";
 import { GameArt } from "@/components/home/game-art";
 
 export function ResultScreen({
@@ -230,10 +230,10 @@ export function ResultScreen({
 function UpNext({ gameId, seed }: { gameId: string; seed: number }) {
   const { t, locale } = useT();
   const pathname = usePathname();
-  const own = GAME_CATEGORIES.find((category) => category.games.some((id) => id === gameId));
+  const own = categoryOf(gameId);
   const pick = (ids: readonly string[], offset: number) => ids.length ? ids[(Math.abs(Math.floor(seed / 1000)) + offset) % ids.length] : undefined;
   const sameTheme = pick((own?.games ?? []).filter((id) => id !== gameId), 0);
-  const elsewhere = pick(GAMES.map((game) => game.id).filter((id) => id !== gameId && !own?.games.some((entry) => entry === id)), 7);
+  const elsewhere = pick(PERMANENT_GAMES.map((game) => game.id).filter((id) => id !== gameId && !own?.games.some((entry) => entry === id)), 7);
   const games = [sameTheme, elsewhere].map((id) => (id ? getGame(id) : undefined)).filter((game): game is GameConfig => Boolean(game));
   if (!games.length) return null;
   return (
