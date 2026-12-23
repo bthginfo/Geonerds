@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTheme } from "next-themes";
-import { ArrowLeft, Languages, Palette, Volume2, Database, Vibrate, Loader2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Languages, Palette, Volume2, Database, Vibrate, Loader2, ShieldCheck, Snowflake } from "lucide-react";
 import { AccountPanel } from "@/components/account/account-panel";
 import { useT } from "@/i18n/I18nProvider";
 import { useSettings } from "@/store/settings";
@@ -19,7 +19,7 @@ export default function SettingsPage() {
   const consent = useConsent((state) => state.choice);
   const setConsent = useConsent((state) => state.setChoice);
   const { t, locale } = useT();
-  const { setLocale, sound, setSound, haptics, setHaptics } = useSettings();
+  const { setLocale, sound, setSound, haptics, setHaptics, festive, setFestive } = useSettings();
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -56,6 +56,7 @@ export default function SettingsPage() {
       <div className="geo-surface divide-y divide-border">
         <Section icon={<Languages className="h-5 w-5" />} title={t("settings.language")}><Segmented label={t("settings.language")} value={locale} options={[{ value: "en", label: "English" }, { value: "de", label: "Deutsch" }]} onChange={(value) => setLocale(value as Locale)} /></Section>
         <Section icon={<Palette className="h-5 w-5" />} title={t("settings.theme")} description={de ? "„System“ folgt dem Modus deines Geräts." : "System follows your device’s appearance."}><Segmented label={t("settings.theme")} value={mounted ? theme ?? "system" : "system"} options={[{ value: "light", label: t("settings.theme.light") }, { value: "dark", label: t("settings.theme.dark") }, { value: "system", label: t("settings.theme.system") }]} onChange={setTheme} /></Section>
+        <Section icon={<Snowflake className="h-5 w-5" />} title={de ? "Festliche Deko" : "Festive decorations"} description={de ? "Schnee, Lichter und Feuerwerk rund um Weihnachten und Silvester." : "Snow, lights and fireworks around Christmas and New Year."}><Switch label={de ? "Festliche Deko" : "Festive decorations"} checked={festive} onChange={setFestive} /></Section>
       </div>
     </section>
     <section className="mt-7" aria-labelledby="settings-feedback-title">

@@ -44,6 +44,10 @@ const MAX_SCORE: Record<string, Rule> = {
   "sky-courier": (c, _, m, run) => 528 * m * c + 10 * m * (1 + run.durationMs / 6000),
   "world-empire": (c, _, m) => 90 * m * c + 560 * m,
   "speed-duel": (c, miss) => 150 * c + 500 * Math.floor((c + miss) / 3),
+  "sleigh-drop": (c, _, m) => 150 * m * c,
+  "advent-doors": (c) => 150 * c,
+  "midnight-chase": (c, _, m) => 150 * m * c,
+  "flag-fireworks": (c, _, m) => 200 * m * c,
   // Loose: long combo chains could pay more per piece, but not over a whole run.
   "atlas-blast": (c, miss, m) => m * (600 * (c + miss) + 90 * c),
 };
@@ -52,6 +56,7 @@ const MAX_SCORE: Record<string, Rule> = {
 const MAX_TOTAL: Record<string, number> = {
   ranking: 50, "flag-scratch": 5, "rare-finds": 5, "five-pins": 5, "size-up": 6, "city-finder": 40, jigsaw: 72, connections: 6, grid: 9, minesweeper: 4,
   "geo-groups": 4, "letter-atlas": 1, "place-trails": 8, "geo-brackets": 12,
+  "sleigh-drop": 12, "advent-doors": 24, "midnight-chase": 12, "flag-fireworks": 12,
 };
 /**
  * Average time per right answer below which a run of five or more is no longer
@@ -62,6 +67,7 @@ const MIN_MS: Record<string, number> = {
   flags: 900, capitals: 1200, outline: 1000, origin: 1200, "map-click": 1000, colorflag: 1000, nameall: 1000, "flag-mosaic": 1000, "flag-pie": 1500,
   "atlas-match": 1400, "city-finder": 1500, "geo-brackets": 3000, "higher-lower": 1500, "place-trails": 2000, "rare-finds": 3000, "speed-duel": 2000,
   connections: 1500, draw: 3000, grid: 3000, millionaire: 2000, neighbors: 2500, pin: 2500, route: 1300, "sky-courier": 300, waters: 1500,
+  "sleigh-drop": 1500, "advent-doors": 1500, "midnight-chase": 900, "flag-fireworks": 1500,
 };
 
 /** Null when the result is possible for a person playing this game. Expects a well-formed run. */

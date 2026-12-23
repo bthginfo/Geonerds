@@ -37,14 +37,21 @@ import {
   Castle,
   Swords,
   Building2,
+  Gift,
+  DoorOpen,
+  Clock12,
+  PartyPopper,
   type LucideIcon,
 } from "lucide-react";
 import type { AnswerMode, GameId } from "@/lib/types";
+import type { Season } from "@/lib/season";
 
 export interface GameConfig {
   id: GameId;
   /** UTC launch timestamp for a one-calendar-month placement in New games. Updates do not reset it. */
   featuredSince?: string;
+  /** Only listed during this season. Its page, scores and duels keep working all year. */
+  season?: Season;
   icon: LucideIcon;
   /** Tailwind gradient classes for the game's accent. */
   gradient: string;
@@ -420,7 +427,47 @@ export const GAMES: GameConfig[] = [
     supportsTimed: false,
     setupNoteKey: "atlasblast.setupNote",
   },
+  {
+    id: "sleigh-drop",
+    season: "holiday",
+    icon: Gift,
+    gradient: "from-emerald-700 via-teal-700 to-red-600",
+    supportsDifficulty: true,
+    supportsTimed: false,
+    setupNoteKey: "sleighdrop.setupNote",
+  },
+  {
+    id: "advent-doors",
+    season: "holiday",
+    icon: DoorOpen,
+    gradient: "from-red-700 via-rose-600 to-amber-500",
+    supportsDifficulty: false,
+    countOptions: [24, 12],
+    supportsTimed: false,
+    setupNoteKey: "adventdoors.setupNote",
+  },
+  {
+    id: "midnight-chase",
+    season: "newyear",
+    icon: Clock12,
+    gradient: "from-indigo-900 via-violet-800 to-amber-500",
+    supportsDifficulty: true,
+    supportsTimed: false,
+    setupNoteKey: "midnightchase.setupNote",
+  },
+  {
+    id: "flag-fireworks",
+    season: "newyear",
+    icon: PartyPopper,
+    gradient: "from-slate-900 via-fuchsia-800 to-orange-500",
+    supportsDifficulty: true,
+    supportsTimed: false,
+    setupNoteKey: "flagfireworks.setupNote",
+  },
 ];
+
+/** The catalogue without seasonal guests. */
+export const PERMANENT_GAMES: GameConfig[] = GAMES.filter((game) => !game.season);
 
 export const GAME_MAP: Partial<Record<GameId, GameConfig>> = Object.fromEntries(
   GAMES.map((g) => [g.id, g])

@@ -1,7 +1,8 @@
-import { Flag, Shapes, Network, Globe2, Puzzle, Sparkles, type LucideIcon } from "lucide-react";
+import { Flag, Shapes, Network, Globe2, PartyPopper, Puzzle, Snowflake, Sparkles, type LucideIcon } from "lucide-react";
 import type { GameId, Locale } from "@/lib/types";
 import { GAMES, type GameConfig } from "./registry";
 import { isFeaturedGame } from "./featured";
+import type { Season } from "@/lib/season";
 
 export interface GameCategory {
   id: string;
@@ -50,17 +51,40 @@ export const GAME_CATEGORIES: GameCategory[] = [
   },
 ];
 
+export const SEASON_CATEGORIES: Record<Season, GameCategory> = {
+  holiday: {
+    id: "season",
+    name: { de: "Feiertagsspiele", en: "Holiday games" },
+    description: { de: "Geschenke, Türchen und Bräuche aus aller Welt. Nur bis zum 30. Dezember.", en: "Presents, doors and customs from around the world. Only until December 30." },
+    icon: Snowflake,
+    games: ["sleigh-drop", "advent-doors"],
+  },
+  newyear: {
+    id: "season",
+    name: { de: "Silvesterspiele", en: "New Year games" },
+    description: { de: "Mitternacht, Zeitzonen und Feuerwerk. Nur bis zum 2. Januar.", en: "Midnight, time zones and fireworks. Only until January 2." },
+    icon: PartyPopper,
+    games: ["midnight-chase", "flag-fireworks"],
+  },
+};
+
+/** The theme a game belongs to, seasonal or not. */
+export function categoryOf(id: string): GameCategory | undefined {
+  return [...GAME_CATEGORIES, ...Object.values(SEASON_CATEGORIES)].find((group) => group.games.some((entry) => entry === id));
+}
+
 /** Every game keeps a permanent category; a live feature temporarily takes its place. */
-export function getGameCategories(now: number | null, registry: readonly Pick<GameConfig, "id" | "featuredSince">[] = GAMES): GameCategory[] {
+export function getGameCategories(now: number | null, registry: readonly Pick<GameConfig, "id" | "featuredSince">[] = GAMES, season: Season | null = null): GameCategory[] {
   const catalogued = new Set(GAME_CATEGORIES.flatMap((group) => group.games));
   const featured = [...new Set(registry.filter((game) => catalogued.has(game.id) && isFeaturedGame(game, now)).map((game) => game.id))];
   const featuredIds = new Set(featured);
   const regular = GAME_CATEGORIES.map((group) => ({ ...group, games: group.games.filter((id) => !featuredIds.has(id)) })).filter((group) => group.games.length > 0);
-  return featured.length ? [{
+  const themed = season ? [SEASON_CATEGORIES[season]] : [];
+  return featured.length ? [...themed, {
     id: "new",
     name: { de: "Neue Spiele", en: "New games" },
     description: { de: "Frische Perspektiven, inspiriert von unserer Community.", en: "Fresh perspectives, inspired by our community." },
     icon: Sparkles,
     games: featured,
-  }, ...regular] : regular;
+  }, ...regular] : [...themed, ...regular];
 }

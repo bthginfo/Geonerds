@@ -75,7 +75,11 @@ export type GameId =
   | "sky-courier"
   | "size-up"
   | "world-empire"
-  | "speed-duel";
+  | "speed-duel"
+  | "sleigh-drop"
+  | "advent-doors"
+  | "midnight-chase"
+  | "flag-fireworks";
 
 export type Difficulty = "easy" | "medium" | "hard";
 

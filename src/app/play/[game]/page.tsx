@@ -71,6 +71,10 @@ const FlagScratchGame = dynamic(() => import("@/games/flag-scratch/flag-scratch-
 
 const FivePinsGame = dynamic(() => import("@/games/five-pins/five-pins-game").then((m) => m.FivePinsGame), { loading: ColorFlagLoading });
 const SkyCourierGame = dynamic(() => import("@/games/sky-courier/sky-courier-game").then((m) => m.SkyCourierGame), { loading: ColorFlagLoading });
+const SleighDropGame = dynamic(() => import("@/games/sleigh-drop/sleigh-drop-game").then((m) => m.SleighDropGame), { loading: ColorFlagLoading });
+const AdventDoorsGame = dynamic(() => import("@/games/advent-doors/advent-doors-game").then((m) => m.AdventDoorsGame), { loading: ColorFlagLoading });
+const MidnightChaseGame = dynamic(() => import("@/games/midnight-chase/midnight-chase-game").then((m) => m.MidnightChaseGame), { loading: ColorFlagLoading });
+const FlagFireworksGame = dynamic(() => import("@/games/flag-fireworks/flag-fireworks-game").then((m) => m.FlagFireworksGame), { loading: ColorFlagLoading });
 const SizeUpGame = dynamic(() => import("@/games/size-up/size-up-game").then((m) => m.SizeUpGame), { loading: ColorFlagLoading });
 const WorldEmpireGame = dynamic(() => import("@/games/world-empire/world-empire-game").then((m) => m.WorldEmpireGame), { loading: ColorFlagLoading });
 const SpeedDuelGame = dynamic(() => import("@/games/speed-duel/speed-duel-game").then((m) => m.SpeedDuelGame), { loading: ColorFlagLoading });
@@ -111,6 +115,10 @@ const COMPONENTS: Partial<Record<GameId, (h: PlayHandlers) => React.ReactNode>> 
   "flag-scratch": (h) => <FlagScratchGame {...h} />,
   "five-pins": (h) => <FivePinsGame {...h} />,
   "sky-courier": (h) => <SkyCourierGame {...h} />,
+  "sleigh-drop": (h) => <SleighDropGame {...h} />,
+  "advent-doors": (h) => <AdventDoorsGame {...h} />,
+  "midnight-chase": (h) => <MidnightChaseGame {...h} />,
+  "flag-fireworks": (h) => <FlagFireworksGame {...h} />,
   "size-up": (h) => <SizeUpGame {...h} />,
   "world-empire": (h) => <WorldEmpireGame {...h} />,
   "speed-duel": (h) => <SpeedDuelGame {...h} />,

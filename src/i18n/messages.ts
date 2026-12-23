@@ -12,6 +12,10 @@ import { CITY_FINDER_MESSAGES } from "@/games/city-finder/messages";
 import { FLAG_SCRATCH_MESSAGES } from "@/games/flag-scratch/messages";
 import { FIVE_PINS_MESSAGES } from "@/games/five-pins/messages";
 import { SKY_COURIER_MESSAGES } from "@/games/sky-courier/messages";
+import { SLEIGH_DROP_MESSAGES } from "@/games/sleigh-drop/messages";
+import { ADVENT_DOORS_MESSAGES } from "@/games/advent-doors/messages";
+import { MIDNIGHT_CHASE_MESSAGES } from "@/games/midnight-chase/messages";
+import { FLAG_FIREWORKS_MESSAGES } from "@/games/flag-fireworks/messages";
 import { SIZE_UP_MESSAGES } from "@/games/size-up/messages";
 import { WORLD_EMPIRE_MESSAGES } from "@/games/world-empire/messages";
 import { SPEED_DUEL_MESSAGES } from "@/games/speed-duel/messages";
@@ -33,6 +37,10 @@ export const messages: Record<Locale, Dict> = {
     ...FLAG_SCRATCH_MESSAGES.en,
     ...FIVE_PINS_MESSAGES.en,
     ...SKY_COURIER_MESSAGES.en,
+    ...SLEIGH_DROP_MESSAGES.en,
+    ...ADVENT_DOORS_MESSAGES.en,
+    ...MIDNIGHT_CHASE_MESSAGES.en,
+    ...FLAG_FIREWORKS_MESSAGES.en,
     ...SIZE_UP_MESSAGES.en,
     ...WORLD_EMPIRE_MESSAGES.en,
     ...SPEED_DUEL_MESSAGES.en,
@@ -810,6 +818,10 @@ export const messages: Record<Locale, Dict> = {
     ...FLAG_SCRATCH_MESSAGES.de,
     ...FIVE_PINS_MESSAGES.de,
     ...SKY_COURIER_MESSAGES.de,
+    ...SLEIGH_DROP_MESSAGES.de,
+    ...ADVENT_DOORS_MESSAGES.de,
+    ...MIDNIGHT_CHASE_MESSAGES.de,
+    ...FLAG_FIREWORKS_MESSAGES.de,
     ...SIZE_UP_MESSAGES.de,
     ...WORLD_EMPIRE_MESSAGES.de,
     ...SPEED_DUEL_MESSAGES.de,

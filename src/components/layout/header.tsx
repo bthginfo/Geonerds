@@ -31,7 +31,7 @@ export function Header() {
       <div className="mx-auto flex min-h-17 w-full max-w-6xl items-center justify-between gap-2 px-3 sm:px-5">
         <Link href="/" aria-label={t("app.name")} className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl font-bold tracking-tight">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.svg" alt="" width={36} height={36} className="h-9 w-9 rounded-xl" />
+          <span className="relative"><img src="/logo.svg" alt="" width={36} height={36} className="h-9 w-9 rounded-xl" /><span aria-hidden="true" className="geo-hat" /></span>
           <span className="hidden text-lg sm:inline">{t("app.name")}</span>
         </Link>
 
@@ -61,6 +61,7 @@ export function Header() {
         </div>
       </div>
       </div>
+      <div aria-hidden="true" className="geo-lights" />
     </header>
   );
 }
