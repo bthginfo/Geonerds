@@ -97,7 +97,7 @@ export function SleighDropGame(handlers: PlayHandlers) {
       next.draw(sim, still ? 0 : dt, close, handlers.difficulty !== "hard");
     };
     frame = requestAnimationFrame(loop);
-    if (process.env.NODE_ENV !== "production" || new URLSearchParams(window.location.search).has("autotest")) (window as unknown as { __sleigh?: SleighSim }).__sleigh = sim;
+    if (process.env.NODE_ENV !== "production") (window as unknown as { __sleigh?: SleighSim }).__sleigh = sim;
     return () => { cancelAnimationFrame(frame); window.clearTimeout(ending); observer.disconnect(); painter.current = null; };
   }, [sim, reduced, handlers.difficulty]);
 

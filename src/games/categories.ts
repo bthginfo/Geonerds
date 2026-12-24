@@ -16,8 +16,8 @@ export interface GameCategory {
 export const GAME_CATEGORIES: GameCategory[] = [
   {
     id: "flags",
-    name: { de: "Flaggen & Farben", en: "Flags & colors" },
-    description: { de: "Erkenne die Welt an ihren Farben, Mustern und Symbolen.", en: "Read the world through its colors, patterns and symbols." },
+    name: { de: "Flaggen & Farben", en: "Flags & colours" },
+    description: { de: "Erkenne die Welt an ihren Farben, Mustern und Symbolen.", en: "Read the world through its colours, patterns and symbols." },
     icon: Flag,
     games: ["flags", "flag-scratch", "colorflag", "flag-pie", "flag-mosaic", "atlas-match"],
   },

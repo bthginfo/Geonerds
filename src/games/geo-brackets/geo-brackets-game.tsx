@@ -122,7 +122,7 @@ function BracketsBoard({ handlers, puzzle }: { handlers: PlayHandlers; puzzle: B
   function shareFor(nextStates: States, points: number) {
     const name = t("games.geo-brackets.name");
     const level = t(`difficulty.${difficulty}`);
-    const header = daily ? `GeoNerds ${name} #${dailyPuzzleNumber(dealtAt)} (${level})` : `GeoNerds ${name} · ${t("geobrackets.shareEndless")} (${level})`;
+    const header = daily ? `GeoNerds ${name} #${dailyPuzzleNumber(dealtAt)} (${level})` : `GeoNerds ${name}, ${t("geobrackets.shareEndless")} (${level})`;
     return [header, t("geobrackets.sharePoints", { score: formatNumber(points, locale) }), shareGrid(puzzle, nextStates), "geo-nerds.com"].join("\n");
   }
 

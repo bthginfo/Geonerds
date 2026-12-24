@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSettings } from "@/store/settings";
 import { usePathname } from "next/navigation";
 import { basePath } from "@/i18n/locale-path";
+import { isGameScreen } from "@/lib/game-path";
 import { Coffee } from "lucide-react";
 import { useT } from "@/i18n/I18nProvider";
 
@@ -13,7 +14,7 @@ export function Footer() {
   const { t, locale } = useT();
   const pathname = basePath(usePathname());
   // Keep games chrome-free.
-  if (pathname.startsWith("/play/")) return null;
+  if (isGameScreen(pathname)) return null;
 
   return (
     <footer className="site-chrome geo-nav-spacer mt-auto border-t border-border/60">

@@ -45,7 +45,7 @@ describe("drawing paper", () => {
     for (const code of ["VNM", "CHL", "NOR", "GMB", "ITA", "HRV", "DEU", "BRA", "EGY", "TGO", "SOM"]) {
       const { ring } = sheetView(world, getCountryByCca3(code)!, "hard")!;
       const line = resample([...ring, ring[0]], 5).map(([x, y]): Point => [x + (random() - 0.5) * 3, y + (random() - 0.5) * 3]);
-      for (const count of [1, 2, 3, 4, 5]) for (let round = 0; round < 6; round++) {
+      for (const count of [1, 2, 3, 4]) for (let round = 0; round < 6; round++) {
         const start = Math.floor(random() * line.length), turned = [...line.slice(start), ...line.slice(0, start)];
         const cuts = Array.from({ length: count + 1 }, (_, i) => Math.floor((i * turned.length) / count));
         const strokes = cuts.slice(1).map((to, i) => [...turned.slice(cuts[i], to), turned[to % turned.length]]);

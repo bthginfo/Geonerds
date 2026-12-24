@@ -36,7 +36,7 @@ export function ChallengeStart({ config, challenge, busy, blocked, error, onStar
       <p className="flex items-start gap-3 rounded-2xl bg-amber-100 p-4 text-[15px] font-medium leading-relaxed text-amber-950 dark:bg-amber-400/15 dark:text-amber-50"><TriangleAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />{de ? "Du hast genau einen Versuch. Bleib auf der Seite, bis dein Ergebnis gespeichert ist." : "You have exactly one attempt. Stay on the page until your result is saved."}</p>
       <ChallengeRules bot={bot} />
       {error && <p role="alert" className="rounded-2xl bg-danger/10 p-4 text-sm leading-relaxed text-danger">{challengeError(error, locale)}</p>}
-      <Modal open={help} onClose={() => setHelp(false)} title={t(`games.${config.id}.name`)}>
+      <Modal game={config.id} open={help} onClose={() => setHelp(false)} title={t(`games.${config.id}.name`)}>
         <GameHelpContent gameId={config.id} />
         <Button className="mt-4 w-full" onClick={() => setHelp(false)}>{t("common.gotIt")}</Button>
       </Modal>

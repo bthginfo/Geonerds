@@ -1,11 +1,15 @@
 import type { Country, Difficulty, Locale } from "@/lib/types";
 import raw from "./countries.json";
 
-// The upstream snapshot incorrectly lists a land border across the Palk Strait.
-// Apply corrections in the single shared dataset used by every game and the Dex.
-export const COUNTRIES: Country[] = (raw as unknown as Country[]).map((country) =>
-  country.cca3 === "LKA" ? { ...country, borders: [] } : country,
-);
+// Corrections to the upstream snapshot, made here once for every game and the Dex.
+const CORRECTIONS: Record<string, Partial<Country>> = {
+  /** No land border runs across the Palk Strait. */
+  LKA: { borders: [] },
+  /** The snapshot names no currency for Micronesia. */
+  FSM: { currencies: ["United States dollar"] },
+};
+
+export const COUNTRIES: Country[] = (raw as unknown as Country[]).map((country) => (country.cca3 in CORRECTIONS ? { ...country, ...CORRECTIONS[country.cca3] } : country));
 
 const byCca3Map = new Map(COUNTRIES.map((c) => [c.cca3, c]));
 const byCcn3Map = new Map(COUNTRIES.filter((c) => c.ccn3).map((c) => [String(c.ccn3), c]));

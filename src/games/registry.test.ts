@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { GAMES, getGame } from "./registry";
 import { RETIRED_GAME_IDS } from "./retired";
@@ -24,7 +25,20 @@ describe("game registry", () => {
         for (const key of [`games.${game.id}.name`, `games.${game.id}.short`, `howto.${game.id}`]) {
           expect(translate(locale, key), `${locale} ${key}`).not.toBe(key);
         }
-        if (game.setupNoteKey) expect(translate(locale, game.setupNoteKey), `${locale} ${game.setupNoteKey}`).not.toBe(game.setupNoteKey);
+        for (const key of [game.setupNoteKey, game.timedHintKey]) if (key) expect(translate(locale, key), `${locale} ${key}`).not.toBe(key);
+      }
+    }
+  });
+
+  it("explains every game with one plain paragraph and short, labelled rules", () => {
+    for (const game of GAMES) {
+      const [en, de] = (["en", "de"] as const).map((locale) => translate(locale, `howto.${game.id}`).split("\n"));
+      expect(en.length, game.id).toBeGreaterThan(1);
+      expect(de.length, `${game.id}: as many rules in German as in English`).toBe(en.length);
+      for (const lines of [en, de]) {
+        // The start page shows the paragraph alone, in a few lines on a phone.
+        expect(lines[0].length, `${game.id}: ${lines[0]}`).toBeLessThanOrEqual(192);
+        for (const rule of lines.slice(1)) expect(rule, game.id).toMatch(/^[^:]{2,12}: \S/);
       }
     }
   });
@@ -39,6 +53,12 @@ describe("game registry", () => {
     }
     for (const locale of ["en", "de"] as const) {
       for (const key of ["puzzle.variantLabel", "scope.daily", "scope.endless"]) expect(translate(locale, key)).not.toBe(key);
+    }
+  });
+
+  it("has a cover in both sizes for every game and both series", () => {
+    for (const id of [...GAMES.map((game) => game.id), "daily", "weekly"]) {
+      for (const width of [480, 960]) expect(existsSync(`public/covers/${id}-${width}.webp`), `${id} ${width}`).toBe(true);
     }
   });
 

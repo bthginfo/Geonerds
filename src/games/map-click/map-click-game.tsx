@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw, SkipForward } from "lucide-react";
 import type { Country } from "@/lib/types";
 import type { PlayHandlers } from "@/components/game/game-shell";
-import { WorldMap, type MapDot, type MapRegion } from "@/components/map/world-map";
+import { WorldMap, type MapDot } from "@/components/map/world-map";
 import { REGION_VIEW } from "@/components/map/regions";
 import { FlagImage } from "@/components/flag-image";
 import { GameTopBar, ProgressBar, ScorePill, StreakPill, RoundPill, TimerPill } from "@/components/game/hud";

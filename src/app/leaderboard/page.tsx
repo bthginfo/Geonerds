@@ -76,7 +76,7 @@ function LeaderboardContent() {
 
   const describe = (game: string | null, difficulty: string | null, ms: number | null) => {
     const name = game ? t(`games.${game}.name`) : "";
-    const rest = [difficulty && t(`difficulty.${difficulty}`), ms !== null && formatTime(ms)].filter(Boolean).join(", ");
+    const rest = [difficulty && t(`difficulty.${difficulty}`), ms !== null && formatTime(ms, locale)].filter(Boolean).join(", ");
     // Some names end with a question mark, which does not take a comma.
     return name ? `${name}${name.endsWith("?") ? " " : ", "}${rest}` : rest;
   };
@@ -117,7 +117,7 @@ function LeaderboardContent() {
                   key={filter} podium={false} label={de ? "Deine besten Runden" : "Your best runs"}
                   entries={mine.map((run, index) => ({
                     key: run.id, rank: index + 1, name: t(`games.${run.gameId}.name`), game: run.gameId, value: formatNumber(run.score, locale),
-                    detail: `${describe(null, run.difficulty, null)}, ${run.correct}/${run.total}, ${formatTime(run.durationMs)}`,
+                    detail: `${describe(null, run.difficulty, null)}, ${run.correct}/${run.total}, ${formatTime(run.durationMs, locale)}`,
                   }))}
                 />
                 <p className="mt-5 flex flex-wrap items-center justify-between gap-x-4 text-sm text-muted-foreground">

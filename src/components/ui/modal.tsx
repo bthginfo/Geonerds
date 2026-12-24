@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/I18nProvider";
+import { gameStyle } from "@/games/look";
 
 interface ModalProps {
   open: boolean;
@@ -13,12 +14,14 @@ interface ModalProps {
   title?: string;
   children: React.ReactNode;
   className?: string;
+  /** A dialog lives at the end of the page. With the game's id it keeps the game's own colour. */
+  game?: string;
 }
 
 const activeDialogs: HTMLElement[] = [];
 let unlockedBodyOverflow = "";
 
-export function Modal({ open, onClose, title, children, className }: ModalProps) {
+export function Modal({ open, onClose, title, children, className, game }: ModalProps) {
   const { locale } = useT();
   const reducedMotion = useReducedMotion();
   const [mounted, setMounted] = React.useState(false);
@@ -84,7 +87,8 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-5"
+          className={cn("fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-5", game && "game-scope")}
+          style={game ? gameStyle(game) : undefined}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}

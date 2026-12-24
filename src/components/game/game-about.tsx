@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
+import { HowToText } from "@/components/game/how-to-text";
 import { CoverArt } from "@/components/home/game-art";
 import { getGame } from "@/games/registry";
 import { gameAbout, gameJsonLd } from "@/lib/game-seo";
@@ -19,7 +20,7 @@ export function GameAbout({ id, locale }: { id: string; locale: Locale }) {
     <section lang={locale} className="game-about mx-auto w-full max-w-5xl px-4 pb-12 pt-4 lg:px-5" aria-labelledby="game-about-title">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(gameJsonLd(game, locale)).replace(/</g, "\\u003c") }} />
       <h2 id="game-about-title" className="geo-section-title">{de ? `So funktioniert ${about.name}` : `How ${about.name} works`}</h2>
-      <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted-foreground">{about.howTo}</p>
+      <HowToText text={about.howTo} className="mt-2 max-w-3xl" />
       <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[15px]">
         {about.facts.map((fact) => <li key={fact} className="flex items-start gap-2"><Check className="mt-1 h-4 w-4 shrink-0 text-success" aria-hidden />{fact}</li>)}
       </ul>

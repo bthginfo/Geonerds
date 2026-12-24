@@ -70,7 +70,7 @@ export function AdminScores() {
             return (
               <li key={row.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 text-sm">
                 <div className="min-w-0 flex-1 basis-56">
-                  <p className="break-words font-semibold">{row.name} · {game}: <span className="tabular-nums">{formatNumber(row.score, locale)}</span></p>
+                  <p className="break-words font-semibold">{row.name}, {game}: <span className="tabular-nums">{formatNumber(row.score, locale)}</span></p>
                   <p className="text-xs text-muted-foreground">{de ? `${row.correct} von ${row.total} richtig` : `${row.correct} of ${row.total} right`}, {formatNumber(Math.round(row.durationMs / 1000), locale)} s{row.difficulty ? `, ${t(`difficulty.${row.difficulty}`)}` : ""}, {new Date(row.createdAt).toLocaleString(de ? "de-DE" : "en-US", { dateStyle: "short", timeStyle: "short" })}</p>
                   {row.reason && <p className="mt-0.5 text-xs font-medium">{REASONS[row.reason]?.[lang] ?? row.reason}</p>}
                 </div>

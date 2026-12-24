@@ -639,6 +639,8 @@ function biome(points, sea, metres) {
   // Olives grow where it stays mild, spruces in the mountains; eternal ice below 47 degrees is left to the snow line.
   if (kind === "i" && A < 47.6) return metres > 3400 && A < 42 ? "r" : "b";
   if (kind === "m" && (metres > 1000 || lat > (lng < 16 ? 44.6 : 43))) return lat < 41 ? "p" : metres > 1000 ? "b" : "f";
+  // Iceland and Greenland are green in the satellite picture, but almost without trees.
+  if (kind === "b" && lat > 59 && lng > -60 && lng < -12) return "u";
   if (kind === "f" && A > 24 && metres > (A > 36 ? 950 : 2000)) return "b";
   if (kind === "p" && europe) return metres > 950 ? "b" : "f";
   return kind;

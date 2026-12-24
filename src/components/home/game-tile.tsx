@@ -31,13 +31,6 @@ function Marks({ meta, className }: { meta: GameTileMeta; className?: string }) 
   );
 }
 
-/** One line about a game: its tagline where it has one. */
-function useLine(id: string): string {
-  const { t } = useT();
-  const line = t(`games.${id}.tagline`);
-  return line.startsWith("games.") ? t(`games.${id}.short`) : line;
-}
-
 /** The picture is the tile, name and line stand below it. Where the tile is wide, they move onto the picture. */
 export function GameTile({ game, meta = {}, className, sizes, eager }: { game: GameConfig; meta?: GameTileMeta; className?: string; sizes?: string; eager?: boolean }) {
   const { t, locale } = useT();
@@ -96,7 +89,6 @@ export function GameFeature({ game, meta = {}, className, sizes = "(min-width: 1
 /** One line: small picture, name, state. For lists. */
 export function GameRow({ game, meta = {}, className }: { game: GameConfig; meta?: GameTileMeta; className?: string }) {
   const { t, locale } = useT();
-  const line = useLine(game.id);
   const pathname = usePathname();
   const de = locale === "de";
   return (
@@ -104,8 +96,8 @@ export function GameRow({ game, meta = {}, className }: { game: GameConfig; meta
       <GameArt game={game} sizes="96px" className="h-13 w-21 shrink-0 rounded-xl" />
       <span className="min-w-0 flex-1">
         <span className="block font-display text-base font-bold leading-tight group-hover:text-primary">{t(`games.${game.id}.name`)}</span>
-        <span className="mt-0.5 flex items-center gap-2.5 text-xs font-medium text-muted-foreground">
-          <span className={cn("truncate", meta.solvedToday && "font-semibold text-success")}>{meta.solvedToday ? (de ? "Heute gelöst" : "Solved today") : line}</span>
+        <span className="mt-0.5 flex items-center gap-2.5 text-[13px] leading-[1.25] text-muted-foreground">
+          <span className={cn("line-clamp-2", meta.solvedToday && "font-semibold text-success")}>{meta.solvedToday ? (de ? "Heute gelöst" : "Solved today") : t(`games.${game.id}.short`)}</span>
           {!!meta.streak && <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold tabular-nums text-orange-700 dark:text-orange-300"><Flame className="h-3.5 w-3.5" aria-hidden />{meta.streak}</span>}
         </span>
       </span>

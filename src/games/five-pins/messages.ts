@@ -4,9 +4,7 @@ export const FIVE_PINS_MESSAGES: Record<Locale, Record<string, string>> = {
   en: {
     "games.five-pins.name": "Five Pins",
     "games.five-pins.short": "Five places a day on a globe without borders.",
-    "games.five-pins.desc": "Spin a satellite globe without borders or labels and pin five cities, landmarks and natural wonders.",
-    "games.five-pins.tagline": "One globe. No borders. Five pins.",
-    "howto.five-pins": "You get five places, from famous to hard to find. The globe shows only land and water: no borders, no names. Drag to spin it, pinch or scroll to zoom, then tap the spot. You can move your pin as often as you like before you confirm. Each pin scores 0 to 100 points by distance: 500 km off still earns 78, 2,000 km earns 35. Pin 4 counts double and pin 5 triple, so 800 is a perfect round. Keyboard: arrow keys turn the globe, + and - zoom, Enter pins the centre and confirms on the second press. The daily round is the same for everyone. Endless deals five new places each time.",
+    "howto.five-pins": "You get five places, from famous to hard to find, and a globe that shows only land and water. Turn it, zoom in and tap the spot. Until you confirm, you can move your pin.\nPoints: 100 for a bullseye, 78 at 500 km and 35 at 2,000 km. Pin 4 counts double and pin 5 triple, so a perfect round has 800.\nDaily: The same five places for everybody, new every day. Endless deals new ones every time.\nKeyboard: Arrow keys turn the globe, + and - zoom. Enter sets the pin in the centre, a second Enter confirms.",
     "fivepins.setupNote": "Five places on a globe without borders or labels. The closer your pin, the more points: up to 800 per round.",
     "fivepins.globeLabel": "3D globe without borders. Arrow keys turn it, plus and minus zoom, Enter drops a pin in the centre.",
     "fivepins.kind.city": "City",
@@ -43,9 +41,7 @@ export const FIVE_PINS_MESSAGES: Record<Locale, Record<string, string>> = {
   de: {
     "games.five-pins.name": "5 Pins",
     "games.five-pins.short": "Fünf Orte am Tag auf einem Globus ohne Grenzen.",
-    "games.five-pins.desc": "Dreh einen Satelliten-Globus ohne Grenzen und Namen und markiere fünf Städte, Bauwerke und Naturwunder.",
-    "games.five-pins.tagline": "Ein Globus. Keine Grenzen. Fünf Pins.",
-    "howto.five-pins": "Du bekommst fünf Orte, von berühmt bis knifflig. Der Globus zeigt nur Land und Wasser: keine Grenzen, keine Namen. Zieh, um ihn zu drehen, zoome mit zwei Fingern oder dem Mausrad und tipp auf die Stelle. Bis du bestätigst, kannst du deinen Pin beliebig oft versetzen. Jeder Pin bringt je nach Entfernung 0 bis 100 Punkte: Bei 500 km Abstand sind es noch 78, bei 2.000 km 35. Pin 4 zählt doppelt, Pin 5 dreifach, eine perfekte Runde hat also 800 Punkte. Tastatur: Pfeiltasten drehen den Globus, + und - zoomen, Enter setzt den Pin in die Mitte und bestätigt beim zweiten Druck. Die Tagesrunde ist für alle gleich. Endlos bringt jedes Mal fünf neue Orte.",
+    "howto.five-pins": "Du bekommst fünf Orte, von berühmt bis knifflig, und einen Globus, der nur Land und Wasser zeigt. Dreh ihn, zoome und tipp auf die Stelle. Bis du bestätigst, kannst du deinen Pin versetzen.\nPunkte: 100 für einen Volltreffer, 78 bei 500 km Abstand, 35 bei 2.000 km. Pin 4 zählt doppelt und Pin 5 dreifach, eine perfekte Runde hat also 800.\nTäglich: Für alle dieselben fünf Orte, jeden Tag neu. Endlos bringt jedes Mal neue.\nTastatur: Pfeiltasten drehen den Globus, + und - zoomen. Enter setzt den Pin in die Mitte, noch einmal Enter bestätigt.",
     "fivepins.setupNote": "Fünf Orte auf einem Globus ohne Grenzen und Namen. Je näher dein Pin, desto mehr Punkte: bis zu 800 pro Runde.",
     "fivepins.globeLabel": "3D-Globus ohne Grenzen. Pfeiltasten drehen ihn, Plus und Minus zoomen, Enter setzt einen Pin in die Mitte.",
     "fivepins.kind.city": "Stadt",

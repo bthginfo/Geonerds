@@ -27,7 +27,7 @@ Deploys cleanly to Vercel.
 | **Who Am I?** | Combine neighbour, language, currency and regional clues. |
 | **Where's That From?** | Match foods, animals, inventions and traditions to their origin. |
 | **Name All** | List every country that matches a rotating geographic theme. |
-| **Color the Flag** | Reconstruct national flags from their real colour palette. |
+| **Colour the Flag** | Reconstruct national flags from their real colour palette. |
 | **Geo-Nerd Millionaire** | Climb through progressively harder geography questions with limited lives. |
 | **Geo Groups** | Sort 16 countries into four hidden geographic groups (daily board + endless). |
 | **Letter Atlas** | Guess the hidden country letter by letter; every guess also shows distance and direction. |

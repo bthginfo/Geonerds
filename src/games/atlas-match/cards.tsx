@@ -96,7 +96,7 @@ export function CardTable({ board, open, solved, gone, slip, showAll, easy, loca
   const gap = room && room.width > 520 ? 12 : 8;
   const grid = room && bestGrid(board.cards.length, room.width, room.height, gap);
   return (
-    <div ref={ref} className="relative min-h-56 w-full flex-1 lg:h-[min(66dvh,36rem)] lg:flex-none">
+    <div ref={ref} className="relative min-h-56 w-full flex-1 sm:max-lg:landscape:min-h-48 lg:h-[min(66dvh,36rem)] lg:flex-none">
       {grid && (
         <div role="group" aria-label={de ? "Karten" : "Cards"} className="absolute inset-0 grid content-center justify-center" style={{ gap, gridTemplateColumns: `repeat(${grid.columns}, ${grid.width}px)`, gridAutoRows: `${grid.height}px` }}>
           {board.cards.map((card, place) => {

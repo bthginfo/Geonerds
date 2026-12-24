@@ -72,24 +72,24 @@ export const DEX_POOL: Country[] = [...COUNTRIES];
 
 const CONTINENT_BLURB: Record<string, { en: string; de: string }> = {
   Europe: {
-    en: "The second-smallest continent by area, yet home to dozens of countries packed tightly together — a patchwork of languages, currencies and centuries-old borders.",
-    de: "Der nach Fläche zweitkleinste Kontinent – und doch Heimat von Dutzenden eng beieinanderliegenden Ländern: ein Flickenteppich aus Sprachen, Währungen und jahrhundertealten Grenzen.",
+    en: "The second-smallest continent by area, yet home to dozens of countries packed tightly together: a patchwork of languages, currencies and centuries-old borders.",
+    de: "Der nach Fläche zweitkleinste Kontinent, und doch Heimat von Dutzenden eng beieinanderliegenden Ländern: ein Flickenteppich aus Sprachen, Währungen und jahrhundertealten Grenzen.",
   },
   Asia: {
     en: "The largest and most populous continent, stretching from the Arabian Peninsula to the Pacific and holding well over half of all people on Earth.",
-    de: "Der größte und bevölkerungsreichste Kontinent – von der Arabischen Halbinsel bis zum Pazifik – und Heimat von weit mehr als der Hälfte aller Menschen.",
+    de: "Der größte und bevölkerungsreichste Kontinent, von der Arabischen Halbinsel bis zum Pazifik, und Heimat von weit mehr als der Hälfte aller Menschen.",
   },
   Africa: {
     en: "The second-largest continent and the cradle of humankind, with more countries than any other and an astonishing range of climates and cultures.",
-    de: "Der zweitgrößte Kontinent und die Wiege der Menschheit – mit mehr Ländern als jeder andere und einer erstaunlichen Vielfalt an Klimazonen und Kulturen.",
+    de: "Der zweitgrößte Kontinent und die Wiege der Menschheit, mit mehr Ländern als jeder andere und einer erstaunlichen Vielfalt an Klimazonen und Kulturen.",
   },
   Americas: {
     en: "Two linked continents running almost pole to pole, from Arctic tundra through tropical rainforest to Patagonian ice.",
-    de: "Zwei verbundene Kontinente, die fast von Pol zu Pol reichen – von arktischer Tundra über tropischen Regenwald bis zum Eis Patagoniens.",
+    de: "Zwei verbundene Kontinente, die fast von Pol zu Pol reichen: von arktischer Tundra über tropischen Regenwald bis zum Eis Patagoniens.",
   },
   Oceania: {
-    en: "A vast scattering of islands across the Pacific, with most of its land — and people — concentrated in Australia.",
-    de: "Eine weite Streuung von Inseln über den Pazifik, deren Land – und Bevölkerung – sich größtenteils in Australien konzentriert.",
+    en: "A vast scattering of islands across the Pacific, with most of its land and people concentrated in Australia.",
+    de: "Eine weite Streuung von Inseln über den Pazifik, deren Landfläche und Bevölkerung sich größtenteils in Australien befinden.",
   },
 };
 

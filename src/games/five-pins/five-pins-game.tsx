@@ -215,7 +215,7 @@ export function FivePinsGame(handlers: PlayHandlers) {
       </div>
 
       <div className="relative z-30 pt-[env(safe-area-inset-top,0px)]">
-        <GameTopBar title={t("games.five-pins.name")} onExit={complete ? finish : handlers.onExit} leave={{ done: complete ? 0 : rounds.length, total: places.length, practice: handlers.practice, challenge: handlers.challenge }}>
+        <GameTopBar title={t("games.five-pins.name")} onExit={complete ? finish : handlers.onExit} leave={complete ? undefined : { done: rounds.length, total: places.length, practice: handlers.practice, challenge: handlers.challenge }}>
           <RoundPill current={index + 1} total={places.length} />
           {!handlers.practice && <ScorePill value={total} />}
         </GameTopBar>

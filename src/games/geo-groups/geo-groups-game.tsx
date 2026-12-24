@@ -183,7 +183,7 @@ export function GeoGroupsGame(handlers: PlayHandlers) {
     const name = t("games.geo-groups.name");
     const header = daily
       ? `GeoNerds ${name} #${puzzleNumber} (${difficultyLabel})`
-      : `GeoNerds ${name} · ${t("geogroups.shareEndless")} (${difficultyLabel})`;
+      : `GeoNerds ${name}, ${t("geogroups.shareEndless")} (${difficultyLabel})`;
     const share = [header, ...shareRows(board, final.guesses), "geo-nerds.com"].join("\n");
     if (daily && !practice) writeDailyRecord(GAME_ID, difficulty, { solved: won, score, share, at: Date.now() }, dealtAt);
     decided.current = { won, found: final.found, mistakes: final.mistakes, score, share, streak: daily && !practice ? dailyStreak(GAME_ID, dealtAt) : 0 };

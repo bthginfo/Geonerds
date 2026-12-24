@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import data from "@/data/country-cities.json";
 import { cityLngLat, type CityData } from "./logic";
-import { distanceToRegionKm, parseRegions, pointInPolygon, regionAt, regionBonus, regionName, regionOfCity, REGION_BONUS, type RegionSet } from "./regions";
+import { clearlyOutside, distanceToRegionKm, parseRegions, pointInPolygon, regionAt, regionBonus, regionName, regionOfCity, REGION_BONUS, type RegionSet } from "./regions";
 
 const CITY_DATA = data as unknown as CityData;
 const DIR = resolve(process.cwd(), "public/geo/regions");
@@ -16,6 +16,23 @@ function regionsOf(cca3: string): RegionSet {
   }
   return set;
 }
+
+describe("a pin outside the country", () => {
+  // One degree is about 111 km here.
+  const island = [[[10, 0], [11, 0], [11, 1], [10, 1], [10, 0]]];
+
+  it("is named only when it is clearly outside, so that a harbour town is not", () => {
+    expect(clearlyOutside([10.5, 0.5], [island], 8)).toBe(false);
+    expect(clearlyOutside([10, -0.05], [island], 8)).toBe(false);
+    expect(clearlyOutside([10, -0.5], [island], 8)).toBe(true);
+  });
+
+  it("works across the date line", () => {
+    const fiji = [[[179, 0], [-179, 0], [-179, 1], [179, 1], [179, 0]]];
+    expect(clearlyOutside([-179.02, 1.03], [fiji], 8)).toBe(false);
+    expect(clearlyOutside([-170, 0.5], [fiji], 8)).toBe(true);
+  });
+});
 
 describe("point in polygon", () => {
   const square = [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]];

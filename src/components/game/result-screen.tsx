@@ -177,7 +177,7 @@ export function ResultScreen({ result, isRecord, before = null, practice = false
               <dl className="mt-5 grid grid-cols-3 gap-2">
                 <Stat label={de ? "Richtig" : "Correct"} value={`${result.correct}/${result.total}`} />
                 <Stat label={de ? "Beste Serie" : "Best streak"} value={String(result.bestStreak)} />
-                <Stat label={t("common.time")} value={formatTime(result.durationMs)} />
+                <Stat label={t("common.time")} value={formatTime(result.durationMs, locale)} />
               </dl>
             )}
 

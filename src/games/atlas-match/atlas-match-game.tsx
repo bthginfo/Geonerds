@@ -14,7 +14,7 @@ import { countryName, poolForDifficulty } from "@/data/countries";
 import { capitalLabel } from "@/games/aliases";
 import { GameLoadState } from "@/games/load-state";
 import { useArrowGrid } from "@/games/nameall/arrow-grid";
-import { useWide } from "@/games/nameall/board";
+import { useWide } from "@/games/nameall/use-wide";
 import { useGameTimeouts } from "@/games/use-game-timeouts";
 import { useT } from "@/i18n/I18nProvider";
 import { getFlagPolicyNote } from "@/lib/flag-policy";
@@ -185,7 +185,7 @@ export function AtlasMatchGame({ difficulty, roundCount, practice, seed, recent,
       <MotionConfig reducedMotion="user">
         <div className="play-stage sm:max-lg:landscape:max-w-[56rem]! sm:max-lg:landscape:flex-row! sm:max-lg:landscape:gap-6">
           <div className="flex min-h-0 flex-1 flex-col">
-            <div className="mb-2.5 flex min-h-11 items-center justify-between gap-3 lg:mb-4">
+            <div className="mb-2.5 flex min-h-11 items-center justify-between gap-3 lg:mb-4 lg:h-16">
               <div className="min-w-0">
                 <h2 ref={heading} tabIndex={-1} className="font-display text-[22px] font-bold leading-tight outline-none lg:text-4xl">{easy ? (de ? "Flaggen und Länder" : "Flags and countries") : de ? "Flaggen und Hauptstädte" : "Flags and capitals"}</h2>
                 {boards.length > 1 && <p className="text-[13px] text-muted-foreground lg:text-base">{de ? `Feld ${at + 1} von ${boards.length}` : `Board ${at + 1} of ${boards.length}`}</p>}
@@ -200,7 +200,7 @@ export function AtlasMatchGame({ difficulty, roundCount, practice, seed, recent,
               ? <PairSheet board={board} order={gone} slips={table.slips} practice={practice} locale={locale} />
               : <CardTable key={board.id} board={board} open={table.open} solved={table.solved} gone={gone} slip={news.kind === "miss" && !!news.slip} showAll={peeked === "now"} easy={easy} locale={locale} onTurn={turn} />}
           </div>
-          <div className="flex min-w-0 flex-col gap-3 pt-3 sm:max-lg:landscape:w-[19rem] sm:max-lg:landscape:justify-end lg:min-h-[min(66dvh,36rem)] lg:flex-col-reverse lg:justify-end lg:self-end lg:gap-4 lg:pt-0">
+          <div className="flex min-w-0 flex-col gap-3 pt-3 sm:max-lg:landscape:w-[19rem] sm:max-lg:landscape:justify-end lg:min-h-[calc(min(66dvh,36rem)+5rem)] lg:flex-col-reverse lg:justify-end lg:gap-4 lg:pt-20">
             {done ? (
               <AnswerDock good title={mistakes ? (de ? "Feld geschafft!" : "Board cleared!") : de ? "Gutes Gedächtnis!" : "Great memory!"} points={score - run.current.before} last={last} onNext={next} nextLabel={last ? undefined : de ? "Nächstes Feld" : "Next board"}>
                 <dl className="grid grid-cols-3 gap-2 text-center lg:gap-3">

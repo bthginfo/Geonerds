@@ -217,7 +217,7 @@ export function SizeUpGame(handlers: PlayHandlers) {
 
   return (
     <div className="flex flex-1 flex-col">
-      <GameTopBar title={t("games.size-up.name")} onExit={complete ? finish : onExit} leave={{ done: complete ? 0 : outcomes.length, total: rounds.length, practice, challenge }}>
+      <GameTopBar title={t("games.size-up.name")} onExit={complete ? finish : onExit} leave={complete ? undefined : { done: outcomes.length, total: rounds.length, practice, challenge }}>
         {!practice && <StreakPill value={streak} />}
         <RoundPill current={Math.min(index + 1, rounds.length)} total={rounds.length} />
         {!practice && <ScorePill value={score} />}

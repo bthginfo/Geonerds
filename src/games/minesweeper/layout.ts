@@ -57,7 +57,7 @@ export function placeNodes(view: RegionView, codes: readonly string[], coin: num
     const label = labels.get(code) ?? { width: 0, height: 0 };
     return { at: [homes[index][0], homes[index][1] + label.height / 2] as Spot, width: Math.max(coin + 4, label.width), height: coin + label.height + 2, down: label.height / 2 };
   });
-  const placed = placeLabels(boxes, view.width, view.height, 4);
+  const placed = placeLabels(boxes, view.width, view.height, coin > 50 ? 14 : 7);
   return codes.map((code, index) => {
     const at: Spot = [placed[index][0], placed[index][1] - boxes[index].down];
     return { code, at, home: homes[index], away: Math.hypot(at[0] - homes[index][0], at[1] - homes[index][1]) > coin * 0.42 };

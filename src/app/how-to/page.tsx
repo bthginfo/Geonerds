@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ChevronDown, Play } from "lucide-react";
+import { HowToText } from "@/components/game/how-to-text";
 import { CoverArt } from "@/components/home/game-art";
 import { PageHead } from "@/components/layout/page-head";
 import { getGameCategories } from "@/games/categories";
@@ -35,7 +36,7 @@ export default function HowToPage() {
                     <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
                   </summary>
                   <div className="px-4 pb-4 pt-1">
-                    <p className="text-[15px] leading-relaxed">{t(`howto.${id}`)}</p>
+                    <HowToText text={t(`howto.${id}`)} />
                     <Link href={`/play/${id}`} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"><Play className="h-4 w-4 fill-current" aria-hidden />{t("common.play")}<span className="sr-only">: {t(`games.${id}.name`)}</span></Link>
                   </div>
                 </details>

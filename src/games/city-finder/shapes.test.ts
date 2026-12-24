@@ -5,7 +5,7 @@ import data from "@/data/country-cities.json";
 import { haversineKm } from "@/lib/utils";
 import type { CityData } from "./logic";
 import {
-  FRAME_LADDER_KM, drawFrameKm, drawableCities, drawingValid, shapeIoU, shapePoints, shapeShare,
+  FRAME_LADDER_KM, drawFrameKm, drawableCities, drawingValid, ringsKm, shapeIoU, shapePoints, shapeShare, withMidpoints,
   type CityShape, type Px,
 } from "./shapes";
 
@@ -43,6 +43,20 @@ describe("shape scoring", () => {
     expect(drawingValid(square(0, 0, 40).concat(square(0, 0, 40)))).toBe(true);
     expect(drawingValid([[0, 0], [50, 0], [50, 2], [0, 2], [0, 1], [1, 1]])).toBe(false);
     expect(drawingValid([[0, 0], [40, 40]])).toBe(false);
+  });
+
+  it("takes three corners set with the keyboard as a shape", () => {
+    const corners: Px[] = [[0, 0], [60, 0], [30, 50]];
+    expect(drawingValid(corners)).toBe(false);
+    expect(drawingValid(withMidpoints(corners))).toBe(true);
+    expect(withMidpoints(corners.slice(0, 2))).toHaveLength(2);
+    expect(withMidpoints(square(0, 0, 40).concat(square(0, 0, 40)))).toHaveLength(8);
+  });
+
+  it("draws two or three round distance rings inside every frame", () => {
+    expect(FRAME_LADDER_KM.map((km) => [km, ...ringsKm(km)])).toEqual([
+      [24, 5, 10], [40, 10, 20], [64, 10, 20, 30], [100, 20, 40], [160, 25, 50, 75], [240, 50, 100],
+    ]);
   });
 
   it("frames the city with a fixed ladder size that holds the whole shape", () => {

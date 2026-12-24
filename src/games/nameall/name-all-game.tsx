@@ -19,10 +19,11 @@ import { DIFFICULTY_MULTIPLIER } from "@/lib/scoring";
 import { sound } from "@/lib/sound";
 import { cn, shuffle } from "@/lib/utils";
 import { useArrowGrid } from "./arrow-grid";
-import { BOARD_HEIGHT, boardHeight, CountRing, PickBoard, SetBoard, Shelf, useWide } from "./board";
+import { BOARD_HEIGHT, boardHeight, CountRing, PickBoard, SetBoard, Shelf } from "./board";
 import { themeNote, whyNot } from "./notes";
 import { decoys, defensible, generateThemes, RANKINGS, themeKey } from "./themes";
 import { completedName, readName } from "./typing";
+import { useWide } from "./use-wide";
 
 const STEP_POINTS = 40;
 const WRONG_PENALTY = 20;

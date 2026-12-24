@@ -1,6 +1,6 @@
 ---
 name: GeoNerds
-description: "Restrained iOS-inspired geography play, with structural glass and readable content."
+description: "A calm, iOS-inspired frame around loud, tactile geography games."
 colors:
   primary: "oklch(0.535 0.21 258)"
   primary-foreground: "oklch(1 0 0)"
@@ -28,32 +28,46 @@ colors:
   dark-glass: "oklch(0.235 0.015 255 / 0.87)"
 typography:
   display:
-    fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.875rem"
+    fontFamily: "Barlow Semi Condensed, Geist, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "3.6rem"
     fontWeight: 700
-    lineHeight: 1.2
-    letterSpacing: "-0.025em"
+    lineHeight: 1.02
+    letterSpacing: "normal"
   headline:
-    fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.5rem"
+    fontFamily: "Barlow Semi Condensed, Geist, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "2.25rem"
     fontWeight: 700
-    lineHeight: 1.333333
-    letterSpacing: "-0.025em"
+    lineHeight: 1
+    letterSpacing: "normal"
+  section:
+    fontFamily: "Barlow Semi Condensed, Geist, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.4rem"
+    fontWeight: 700
+    lineHeight: 1.15
+    letterSpacing: "-0.005em"
   body:
     fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "0.875rem"
+    fontSize: "0.9375rem"
     fontWeight: 400
     lineHeight: 1.625
   label:
     fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "0.875rem"
+    fontSize: "0.9375rem"
     fontWeight: 600
+    lineHeight: 1.25
+  caption:
+    fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.8125rem"
+    fontWeight: 500
     lineHeight: 1.375
 rounded:
   control: "12px"
   segment: "10px"
   segmented-group: "13px"
   surface: "16px"
+  answer: "16px"
+  dock: "24px"
+  hero: "32px"
   floating-nav: "22px"
   sheet-top: "24px"
   pill: "9999px"
@@ -121,154 +135,134 @@ components:
     backgroundColor: "{colors.card}"
     textColor: "{colors.foreground}"
     rounded: "{rounded.surface}"
+  answer-tile:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.foreground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.answer}"
+    padding: "8px 12px"
+  answer-dock:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.foreground}"
+    rounded: "{rounded.dock}"
+    padding: "12px 16px"
 ---
 
 # Design System: GeoNerds
 
 ## Overview
 
-**Creative North Star: "Restrained iOS / Liquid Glass"**
+**Creative north star: a calm frame around loud games.**
 
-GeoNerds uses a quiet, cool-neutral interface for choosing and playing geography games. Familiar controls, clear task hierarchy and accurate state feedback carry the experience. This is a web interface inspired by iOS, not a claim of native Apple behavior or certification.
+The frame (navigation, settings, lists, results) stays restrained and iOS-inspired: cool neutral grounds, familiar controls, glass only on floating chrome. The boldness is spent in one place, inside the games and on their covers: real maps, real flags, terrain, night skies, a balloon over the Alps. Every picture comes from geography. Nothing is decorated for its own sake.
 
-Glass is structural: it distinguishes sticky navigation and game toolbars from opaque game content. The existing GeoNerds name, globe logo, real flags, geographic geometry and sourced imagery retain their identity; no decorative raster was added for this redesign. The user-pinned direction takes precedence over generic stylistic preferences.
+This is a web interface inspired by iOS, not a claim of native Apple behaviour. The GeoNerds name and the globe logo with sunglasses stay as they are.
 
-**Key Characteristics:**
+What makes it recognisable:
 
-- Cool light and dark grounds with blue actions and semantic feedback colors.
-- Opaque grouped content; translucent floating chrome with an opaque fallback.
-- Compact Geist hierarchy, rounded controls and wrapping task status.
-- Short state transitions, safe-area-aware navigation and reduced-motion support.
+- Headlines set like road signs, in Barlow Semi Condensed.
+- One accent hue per game, from its tile to its result.
+- A globe on the home page that asks a question at once.
+- Paper-cut covers, all from the same light.
+- One way to answer, one way to explain an answer, one way to end a run.
 
-This is a source-derived record of the finished implementation, not an accessibility or whole-app verification certificate. Verification limits are recorded in `docs/geo-ux-overhaul-2026-11.md`.
+## Colour
 
-## Colors
+The front matter holds the light values and their dark counterparts. Components read the custom properties in `src/app/globals.css`. Choose foreground and background from the same theme; white text is not right on every accent in dark mode.
 
-Cool near-neutral layers let the flags, maps and questions supply the subject's color. Frontmatter records the default light values and their explicit dark counterparts; live components use the corresponding CSS custom properties from `src/app/globals.css`. Sidecar tonal strips are synthesized previews, not additional production tokens.
-
-### Primary
-
-- **Clear Action Blue:** primary buttons, selected filters, active navigation and score emphasis.
-- **Action Ink:** the paired foreground on filled blue controls; its dark-theme counterpart is intentionally dark.
-
-### Secondary
-
-- **Correct Green:** correct answers, positive state and success controls.
-- **Error Red:** incorrect answers and destructive controls.
-- **Attention Amber:** warning state. Feedback must remain understandable through text or icons.
-
-### Neutral
-
-- **Cool Ground:** the page background.
-- **Reading Ink:** main text and content foreground.
-- **Solid Surface:** opaque cards, question containers and fields.
-- **Inset Neutral:** grouped settings and secondary controls.
-- **Quiet Ink:** supporting copy and inactive controls.
-- **Quiet Separator:** borders and list dividers.
-- **Structural Glass:** translucent navigation material; not a question-area background.
-
-**The State Pairing Rule.** Select foreground and background from the same theme; do not assume white text is correct on every accent in dark mode.
+- **Action blue** is the accent of the frame: primary buttons, active navigation, links.
+- **Game hue.** `src/games/look.ts` gives every game one OKLCH hue. An element with the class `game-scope` and `gameStyle(id)` turns `--primary`, `--primary-foreground` and `--ring` into that hue, with fixed lightness and chroma per theme. Hues between 15 and 40 and between 140 and 165 are not given out: red and green mean wrong and right.
+- **Right, wrong, warning** always come with an icon or words, never colour alone.
+- **Maps** share one set of tokens in every game: `--map-sea`, `--map-sea-deep`, `--map-land`, `--map-border`, `--map-line`. Terrain games (Country Golf, Balloon Voyage) paint real elevation instead.
+- **Knowledge.** `--dex-discovered`, `-researched`, `-unlocked` and `-mastered` show how well a country is known: the more ink, the more knowledge, and gold for mastered.
+- **Medals** are bronze, silver and gold, with a different edge for each.
+- **Night.** Games that play at night (Midnight Chase, Flag Fireworks, the Geo-Nerd show, Sleigh Drop) keep their dark sky in both themes (`night-ground`).
 
 ## Typography
 
-**Display Font:** Geist, with a UI-sans/system fallback.
+- **Barlow Semi Condensed** (600, 700; `font-display`, `--font-signs`) for headlines, game names, questions, scores and labels on maps. It is narrow, so long country names fit, and it looks like the signs people know from the road.
+- **Geist** for everything that is read rather than recognised: body text, buttons, tiles, settings.
+- Sizes: home title `display`, page titles `headline` (3rem from 640px), sections `section`, body 15 to 16px, short texts under a tile 13px. Nothing below 12px except the labels of the bottom navigation and the "New" mark (11px).
+- Numbers that change use tabular figures.
 
-**Body Font:** Geist, with the same fallback.
-
-Geist and Geist Mono are loaded by the root layout. The UI uses the sans face for headings and controls; game scores primarily use tabular numerals rather than a decorative display face.
-
-### Hierarchy
-
-- **Display:** the home title; the `display` token is the observed home heading, not an oversized marketing hero.
-- **Headline:** setup game titles, using the `headline` token.
-- **Section:** compact bold headings (typically 1.25rem), separated by space rather than ornamental labels.
-- **Body:** supporting explanations use the relaxed `body` token; game prompts may be larger according to their task.
-- **Label:** semibold controls use the `label` token. Library titles use a compact intermediate size (15px); summaries use 13px.
-- **Caption:** supporting counts and HUD labels commonly use 12px. Bottom-navigation labels and the small Classic badge are 10px exceptions, not the default text scale.
-
-**The Task Hierarchy Rule.** The game name, question and next action must outrank metadata; preserve text wrapping instead of shrinking the entire interface.
+Text wraps instead of being cut off. Names in answer tiles may take two lines.
 
 ## Layout
 
-The shared page container is full-width with a ceiling (1152px), centered with padding (28px 20px 40px). Below 640px, padding becomes (20px 16px 32px). Reused spacing steps are recorded in the frontmatter; the implementation is a compact 4px-based rhythm with occasional component-specific gaps.
+- Page container: 1152px, padding 28px 20px 40px, below 640px 20px 16px 32px. Legal and reading pages are narrower.
+- Desktop navigation from 1024px, below that a floating bar at the lower edge with safe-area padding. Game routes hide header, footer and bar. The page of a retired game keeps them.
+- A game fills the screen exactly (`100dvh`), without scrolling. `play-stage` puts picture above answers on phones and beside them from 1024px. `map-stage` gives the map all the room there is and moves the rest to its side.
+- Nothing jumps. An answer, a hint or a longer name never changes the size of the picture, map or board.
+- Pages never scroll sideways. Shelves scroll inside their own container.
 
-Home becomes a main library plus a side column (280px) at 1024px. Below that, the side column follows the library. Filters scroll horizontally while their buttons retain their hit area. Setup uses a centered narrow column (576px); the game HUD uses a wider ceiling (768px) and allows status pills to wrap onto a new line.
+## Home
 
-Desktop navigation appears from 1024px. Smaller screens use a floating bottom bar with safe-area-aware padding. Game routes hide the global header and bottom navigation and use dedicated exit/help controls. The responsive help dialog is a bottom sheet on small screens and a centered panel from 640px, with a height ceiling (90dvh).
+1. **Hero.** One line of headline, the daily puzzle and a random game, then the globe with a lit country and four answers. On a phone all of this stands above the navigation. Level and introduction follow. In the holiday and New Year weeks only its colours and small ornaments change (`data-season`); Settings can turn the ornaments off.
+2. **Keep playing** (or a good start for new players), **Today** with one large puzzle and the others beside it, seasonal and new games, what is popular this week.
+3. **Duels, collection, leaderboard, field journal.**
+4. **All games** with search and a topic filter that stays below the header. Tiles form a mosaic whose rows are always full; where a tile is wide, name and line move onto the picture.
 
-## Elevation & Depth
+Tiles are picture first: no card around them, name and one short line (at most 58 characters) below. Lift on hover, press on touch.
 
-Content rests on solid tonal layers without decorative card shadows. Floating chrome combines blur (24px), saturation (1.6), a low ambient shadow and an inset highlight. Under reduced-transparency preference or absent backdrop-filter support, the material becomes opaque.
+## Covers
 
-### Shadow Vocabulary
+Every game, the daily and the weekly run have a cover of their own, rendered by `scripts/build-covers.mjs` from a scene in `scripts/covers/scenes/` (Country Golf and Balloon Voyage paint theirs with the game's own renderer, `cover.ts`). They look like cut paper and small models: strong single colour, one motif, light from the upper left, real country shapes and flags. No text except where the motif is a sign or letters. Two sizes, `-480.webp` and `-960.webp`; raise `COVER_VERSION` in `src/components/home/game-art.tsx` when a live cover changes. Covers are decorative for screen readers.
 
-- **Light chrome:** `0 8px 28px oklch(0.25 0.025 255 / 0.09)`.
-- **Dark chrome:** `0 10px 32px oklch(0.08 0.015 255 / 0.3)`.
-- **Selected segment:** `0 2px 5px oklch(0.2 0.02 255 / 0.09)`.
+## A run
 
-**The Chrome-Only Glass Rule.** Keep translucent material on floating navigation and toolbars; keep questions, maps and answer content on opaque reading surfaces.
+**Before.** The setup page shows the cover, one paragraph on what to do, then the choices as segmented controls. The last choice is remembered per game. Start is always in view. Daily puzzles come first where a game has them.
 
-## Shapes
+**During.** The bar holds leave, name, status and help, in the same order in every game: progress, time, lives, streak, score. Leaving asks before points are lost. Choice answers are the same tiles everywhere (`answers.tsx`), two by two on phones, a list with key numbers beside a large picture on desktops.
 
-Soft rectangles define control and content families. Controls use the `control` radius; cards use `surface`; the floating navigation and mobile sheet have their own larger silhouettes. Segmented groups and their selected children have nested radii. Pills are reserved for filters and compact status, not every container.
+**After an answer.** The answer dock rises from the lower edge: right or wrong, the right answer with its flag, a small globe that turns there, one fact worth knowing, and the way on. A wrong answer waits for the player. "Quick continue" in Settings moves on by itself after right answers only.
 
-Borders are quiet separators and state indicators, not an outline around every card. Actual flags and country geometry remain content, never fabricated decorative map shapes.
+**At the end.** The result leads with the map of the run where it has places, then headline, stars, score against the own best, level, and three figures. "Play again" is the main action, practising the mistakes the second. Below come the text to share, badges, new countries, every answer and three games to try next.
 
 ## Components
 
-### Buttons
+- **Buttons:** 44px minimum, 52px for the main action, 12px radius. Primary, danger and success brighten on hover; all press to 0.98.
+- **Segmented control:** inset track, solid selected segment, 180ms.
+- **Switch:** one component (`ui/switch.tsx`) for settings, setup and help.
+- **Fields:** solid, 44px, visible focus.
+- **Modal:** bottom sheet on phones, centred panel from 640px, at most 90dvh, focus kept inside, Escape closes, focus returns.
+- **Player card:** night-blue paper with the lines of a globe, for profiles.
+- **How to play:** one format for all games (`how-to-text.tsx`). The first line says what to do. Every further line is `Label: rule`, with a label of at most 12 characters.
 
-Tactile and restrained. The shared button supports primary, secondary, ghost, outline, danger and success variants. Default controls have a minimum height (44px); icon controls are square (44px). Large buttons have a minimum height (52px), and the setup start action overrides it to (56px) with wrapping text.
+## Glass, depth and shape
 
-Primary, danger and success hover by brightness (1.1); secondary and ghost use tonal background changes. Pressing scales the shared button (0.98). Transitions are short (150ms), and reduced motion removes its transform. Disabled controls are dimmed (0.45) and do not receive pointer input. Focus uses a visible ring; semantic danger/success buttons use theme-specific text colors beyond their default frontmatter pairing.
+Glass (blur 24px, saturation 1.6) belongs to header, navigation, game bar and controls floating on a map. Questions and answers stand on solid ground. With reduced transparency, or where blur is missing, glass becomes solid.
 
-### Chips
+Shadows separate things that move or float: tiles, dock, pieces being dragged. Lists and settings have none. Radii follow size: 10px inside segments, 12px controls, 16px tiles and cards, 24px dock and sheets, 32px hero. Pills are for filters and status.
 
-Home filter chips are filled blue when selected and quiet text otherwise. Their visible pill has a minimum height (32px), inside a button with a minimum hit height (44px). Selection is also exposed through `aria-pressed`.
+## Motion
 
-### Cards / Containers
+- Answers to an action are quick: 140 to 220ms.
+- One staged moment per screen at most: the globe turning, a drawing sliding onto the map, the score counting up.
+- Nothing moves on scroll, and nothing pulses for attention except a piece the player has to act on.
+- With reduced motion, everything jumps to its end state and stays understandable.
 
-Opaque and softly grouped. The shared Card provides surface color and radius but no fixed padding or shadow; the consuming surface supplies spacing. Library groups use quiet dividers between full-width rows. Rows change tone on hover and press without lifting the whole card.
+## Words
 
-### Inputs / Fields
+- Sentence case, plain verbs, one idea per sentence. No labels in capitals above headings, no strings joined with dots, no arrows on links, no dashes as a pause.
+- "Duel" and "Duell", not "challenge". The series keep their names (Daily Challenge, Weekly Challenge).
+- A round ("Runde") is one question. A run is what gets a score.
+- Say what happened and what to do next. Errors do not apologise.
+- German and English are written separately, not translated word by word.
+- Promise only what is measured. No total number of Adastra photographs.
 
-The shared field treatment uses a solid surface, a fine input border, a minimum height (44px), padding (10px 12px), readable text (1rem / 1.4), and a primary-colored focus border. Home search is a distinct inset variant with a height (48px), room for search/clear controls and a visible focus ring.
+## Accessibility
 
-### Navigation
+- Touch and keyboard reach everything. Dragging always has a second way: tap and tap, or arrow keys.
+- Number keys pick answers, Enter goes on, Escape leaves a dialog. Focus is always visible.
+- Screen readers get the question, the result and the state of a board in words. What only repeats it visually is hidden from them.
+- Zoom is never blocked. Reduced motion and reduced transparency are honoured.
 
-Sticky glass header and floating mobile bar share blue active states with a subtle blue tint. Text labels accompany Lucide SVG icons in bottom navigation. Current routes use `aria-current`; the header provides a keyboard skip link. Preserve the globe logo rather than substituting a generic icon.
+This document describes the implementation. It is no certificate for contrast or for every browser.
+The sidecar `.impeccable/design.json` was generated on 17 November 2026 and shows the state before this version.
 
-### Segmented Settings, HUD and Help
+## Don'ts
 
-Segmented settings use an inset track, opaque selected segments and short transitions (180ms ease-out). Setup exposes a useful quick-start path before its expandable advanced settings. HUD statistics use compact pills, tabular numerals and wrapping rather than forcing a single narrow line.
-
-The help modal has exit, focus containment, Escape dismissal and focus restoration in source. Its panel motion is brief (200ms) and disabled when reduced motion is requested. Preserve explanatory answer feedback and an explicit next action where the game implements them; do not mistake automatic dismissal for the shared pattern.
-
-## Do's and Don'ts
-
-### Do:
-
-- **Do** use the existing theme variables and pair foregrounds with their matching surfaces.
-- **Do** keep task content opaque and reserve glass for navigation or toolbars.
-- **Do** preserve meaningful labels, visible keyboard focus, wrapping text and safe-area spacing.
-- **Do** retain authentic GeoNerds identity, flags, geographic outlines and source credits.
-- **Do** honor reduced-motion and reduced-transparency preferences.
-
-### Don't:
-
-- **Don't** turn every content card into a blurred glass panel.
-- **Don't** replace the pinned restrained direction with decorative auroras or page entrance choreography.
-- **Don't** encode correct, incorrect, selected or training state through color alone.
-- **Don't** treat this document as proof of measured contrast, browser completeness or flawless native iOS behavior.
-
-Not canonized: task-specific uppercase advanced-setting labels, very small navigation/badge captions, and route-specific legacy styling are not promoted into reusable visual rules. Existing companion-product palettes remain scoped to their own routes. No unmeasured contrast or untested route behavior is legitimized by this record.
-
-## Game identity on Home (26 November 2026)
-
-The overhaul keeps the tokens, Geist hierarchy, glass-only-for-chrome rule and accessibility commitments above, and adds colour identity per game:
-
-- **Hero** (`.geo-hero`): one saturated blue–violet banner with a line-drawn globe; white primary action (*Play today's puzzle*) and a translucent secondary (*Surprise me*). It is the only large gradient on the page.
-- **Game tiles** (`GameTile`, `GameArt`, `.geo-tile`): opaque cards whose cover uses the registry `gradient`, a faint graticule and a motif drawn from the game itself (real flags, a 4×4 group grid, letter tiles, block pieces) or the game icon. Covers are decorative (`aria-hidden`); name and short description carry the meaning. Status chips (*New*, *Daily*, *Solved today*, rank) sit on the cover; personal best and streak sit below the text.
-- **Shelves** (`.geo-shelf`): swipe rows with scroll snap on phones, grids from `sm` upward.
-- **Setup**: the same cover art heads the setup card; settings use one segmented-control language, and the Start button stays sticky at the bottom on long setups.
-- **In game**: the top bar is one row (exit, title, status pills, help); choice answers carry number badges that match keys 1–9 on pointer devices.
+- No glass behind reading text, no gradient as decoration, no aurora backgrounds.
+- No identical card grids where size could show what matters.
+- No picture that only looks like geography. Use the real outline, the real flag, the real place, and name the source.
+- No layout that depends on German or English being short.

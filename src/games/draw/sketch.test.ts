@@ -42,6 +42,16 @@ describe("drawing a line in strokes", () => {
     expect(areaOf(draw(west, line([116, 338], [111, 180]), line([111, 176], [116, 22])).points)).toBeGreaterThan(4300);
   });
 
+  it("opens a half finished narrow country again when the line goes on", () => {
+    const south = line([100, 180], [108, 340], [116, 180]);
+    expect(draw(south).closed).toBe(true);
+    for (const north of [[line([100, 180], [108, 20], [116, 180])], [line([116, 180], [108, 20], [100, 180])], [line([100, 178], [106, 20]), line([116, 178], [108, 20])]]) {
+      const whole = draw(south, ...north), [[, top], [, bottom]] = boxOf(whole.points);
+      expect(whole.closed).toBe(true);
+      expect(bottom - top).toBeGreaterThan(312);
+    }
+  });
+
   it("corrects a part that is drawn over", () => {
     const square = draw(line(A, B, C, D, A));
     const bulge = addStroke(square, line([255, 100], [330, 160], [262, 220]));
@@ -60,13 +70,15 @@ describe("drawing a line in strokes", () => {
     const small = addStroke(square, line([110, 110], [210, 110], [210, 210], [110, 210], [110, 112]));
     expect(small.closed).toBe(true);
     expect(areaOf(small.points)).toBeCloseTo(10000, -3);
+    // A long line that is no outline of its own never throws the shape away.
+    const [[left], [right]] = boxOf(addStroke(square, line([300, 20], [300, 340], [340, 340])).points);
+    expect([left, right]).toEqual([60, 340]);
   });
 
-  it("shows bridges between strokes until the shape is closed", () => {
-    const { strokes, bridges } = partsOf(draw(line(A, B), line([260, 120], C, D)));
+  it("shows the strokes of an open line and the bridges between them", () => {
+    const { strokes, bridges } = partsOf(draw(line(A, B), line([260, 120], C, D)).points);
     expect(strokes).toHaveLength(2);
     expect(bridges).toHaveLength(2);
-    expect(partsOf(draw(line(A, B, C, D, A))).bridges).toHaveLength(0);
     expect(penPath(strokes[0])).toMatch(/^M[\d.,-]+Q.*Z$/);
   });
 });

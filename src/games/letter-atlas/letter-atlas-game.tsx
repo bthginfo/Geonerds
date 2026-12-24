@@ -224,8 +224,8 @@ export function LetterAtlasGame(handlers: PlayHandlers) {
   function buildShare(finalRows: GuessRow[], won: boolean) {
     const game = t(`games.${GAME_ID}.name`);
     const level = t(`difficulty.${difficulty}`);
-    const header = daily ? `GeoNerds ${game} #${dailyPuzzleNumber(dealtAt)} (${level})` : `GeoNerds ${game} · ${t("letteratlas.endless")} (${level})`;
-    const tally = `${won ? finalRows.length : "X"}/${tries}${hints ? ` · 💡${hints}` : ""}`;
+    const header = daily ? `GeoNerds ${game} #${dailyPuzzleNumber(dealtAt)} (${level})` : `GeoNerds ${game}, ${t("letteratlas.endless")} (${level})`;
+    const tally = `${won ? finalRows.length : "X"}/${tries}${hints ? ` 💡${hints}` : ""}`;
     return [header, tally, ...finalRows.map((row) => shareRow(row, (km) => formatNumber(km, locale))), "geo-nerds.com"].join("\n");
   }
 

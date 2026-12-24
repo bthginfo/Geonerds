@@ -11,9 +11,9 @@ export function chainLayout(stations: number, width: number, height: number): Ch
   const fit = (cols: number) => Math.abs(Math.log(width / cols / (height / Math.ceil(stations / cols)) / 1.15));
   const cols = fit(3) <= fit(4) ? 3 : 4;
   const rows = Math.ceil(stations / cols);
-  const cell = { width: width / cols, height: Math.min(height / rows, 190) };
+  const cell = { width: width / cols, height: Math.min(height / rows, 210) };
   const top = (height - cell.height * rows) / 2;
-  const flagWidth = Math.round(Math.max(40, Math.min(92, cell.width * 0.54, (cell.height - 34) * 0.95)));
+  const flagWidth = Math.round(Math.max(40, Math.min(112, cell.width * 0.54, (cell.height - 34) * 0.95)));
   const flag = { width: flagWidth, height: Math.round(flagWidth * 0.7) };
   const points = Array.from({ length: stations }, (_, index) => {
     const row = Math.floor(index / cols), along = index % cols, col = row % 2 ? cols - 1 - along : along;

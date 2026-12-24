@@ -4,10 +4,8 @@ export const PLACE_TRAILS_MESSAGES: Record<Locale, Record<string, string>> = {
   en: {
     "games.place-trails.name": "Place Trails",
     "games.place-trails.short": "Find place names that fill the whole grid.",
-    "games.place-trails.desc": "Every letter in the grid belongs to one hidden place. Read the theme, trace the trails and fill the board.",
-    "games.place-trails.tagline": "Every letter leads somewhere.",
-    "howto.place-trails": "Find every place that fits the theme. Each letter of the grid belongs to exactly one hidden place, and each place is a trail of touching letters that can bend in any direction, diagonals included. Drag across the letters, or tap them one by one; a complete name counts at once, and Check tells you what is wrong with any other. With a keyboard, move with the arrow keys, add a letter with Space or Enter, press Enter on the last letter to check and Escape to clear. Each place scores 150 points × difficulty. A hint outlines one place and costs 100 × difficulty; tap it again and its first letter is marked for free. Finishing without hints adds a bonus of 300 × difficulty. The daily board is the same for everyone on a UTC day and difficulty. The letters follow your language, so the English and German grids look different but hide the same places. Endless deals a new board every run.",
-    "placetrails.setupNote": "Daily: one theme per UTC day and difficulty. The grid uses the names in your language, so the English and German boards differ.",
+    "howto.place-trails": "Find all places that fit the theme. Each one is a trail of touching letters that may bend in any direction, diagonals included. Every letter belongs to exactly one place.\nControl: Drag across the letters or tap them one by one. A complete name counts at once.\nHint: It outlines a place and costs 100 points. Tap it again and you see its first letter for free.\nPoints: 150 per place and 300 extra without any hint. Higher levels multiply it all.\nLanguage: The letters follow your language, so the English and German boards look different but hide the same places.\nKeyboard: Arrow keys move, Space adds a letter, Enter checks and Escape clears.",
+    "placetrails.setupNote": "The harder, the larger the board and the more places are hidden in it.",
 
     "placetrails.theme.region": "Countries of {region}",
     "placetrails.theme.neighbors": "Neighbours of {country}",
@@ -99,15 +97,13 @@ export const PLACE_TRAILS_MESSAGES: Record<Locale, Record<string, string>> = {
     "placetrails.missedNames": "Still hidden: {names}.",
     "placetrails.streakDays": "Your daily streak: {n} days.",
     "placetrails.share.daily": "GeoNerds {name} #{n} ({difficulty})",
-    "placetrails.share.endless": "GeoNerds {name} · Endless ({difficulty})",
+    "placetrails.share.endless": "GeoNerds {name}, Endless ({difficulty})",
   },
   de: {
     "games.place-trails.name": "Ortsspuren",
     "games.place-trails.short": "Finde Ortsnamen, die das ganze Feld füllen.",
-    "games.place-trails.desc": "Jeder Buchstabe im Feld gehört zu einem versteckten Ort. Lies das Thema, zeichne die Spuren nach und fülle das Feld.",
-    "games.place-trails.tagline": "Jeder Buchstabe führt zu einem Ort.",
-    "howto.place-trails": "Finde alle Orte, die zum Thema passen. Jeder Buchstabe im Feld gehört zu genau einem versteckten Ort, und jeder Ort ist eine Spur aus benachbarten Buchstaben, die in jede Richtung abknicken kann, auch diagonal. Ziehe über die Buchstaben oder tippe sie nacheinander an; ein vollständiger Name zählt sofort, bei allem anderen sagt dir „Prüfen“, was nicht passt. Mit der Tastatur bewegst du dich mit den Pfeiltasten, fügst mit Leertaste oder Enter einen Buchstaben hinzu, prüfst mit Enter auf dem letzten Buchstaben und leerst die Auswahl mit Escape. Jeder Ort bringt 150 Punkte × Schwierigkeit. Ein Tipp umrandet einen Ort und kostet 100 × Schwierigkeit; tippst du noch einmal darauf, wird kostenlos der Anfangsbuchstabe markiert. Wer ohne Tipp fertig wird, erhält 300 × Schwierigkeit als Bonus. Das Tagesrätsel ist an einem UTC-Tag je Schwierigkeit für alle gleich. Die Buchstaben folgen deiner Sprache, deshalb sehen das deutsche und das englische Feld unterschiedlich aus, verstecken aber dieselben Orte. Endlos legt bei jedem Lauf ein neues Feld aus.",
-    "placetrails.setupNote": "Tagesrätsel: ein Thema pro UTC-Tag und Schwierigkeit. Das Feld nutzt die Namen in deiner Sprache, deshalb unterscheiden sich das deutsche und das englische Feld.",
+    "howto.place-trails": "Finde alle Orte, die zum Thema passen. Jeder ist eine Spur aus benachbarten Buchstaben, die in jede Richtung abknicken darf, auch diagonal. Jeder Buchstabe gehört zu genau einem Ort.\nSteuerung: Ziehe über die Buchstaben oder tippe sie nacheinander an. Ein vollständiger Name zählt sofort.\nTipp: Er umrandet einen Ort und kostet 100 Punkte. Tippst du noch einmal darauf, siehst du kostenlos den Anfangsbuchstaben.\nPunkte: 150 pro Ort und 300 obendrauf, wenn du keinen Tipp brauchst. Höhere Stufen vervielfachen alles.\nSprache: Die Buchstaben folgen deiner Sprache. Das deutsche und das englische Feld sehen anders aus, verstecken aber dieselben Orte.\nTastatur: Die Pfeiltasten bewegen, Leertaste nimmt einen Buchstaben, Enter prüft, Escape leert.",
+    "placetrails.setupNote": "Je schwerer, desto größer das Feld und desto mehr Orte stecken darin.",
 
     "placetrails.theme.region": "Länder {region}",
     "placetrails.theme.neighbors": "Nachbarländer {country}",
@@ -213,6 +209,6 @@ export const PLACE_TRAILS_MESSAGES: Record<Locale, Record<string, string>> = {
     "placetrails.missedNames": "Noch versteckt waren {names}.",
     "placetrails.streakDays": "Deine Tagesserie: {n} Tage.",
     "placetrails.share.daily": "GeoNerds {name} #{n} ({difficulty})",
-    "placetrails.share.endless": "GeoNerds {name} · Endlos ({difficulty})",
+    "placetrails.share.endless": "GeoNerds {name}, Endlos ({difficulty})",
   },
 };

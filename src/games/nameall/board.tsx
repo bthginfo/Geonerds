@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { motion } from "framer-motion";
 import { Check, X } from "lucide-react";
 import { tileClass } from "@/components/game/answers";
@@ -8,10 +8,6 @@ import ratios from "@/data/flag-ratios.json";
 import type { Locale } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { themeNote, whyNot } from "./notes";
-
-const subscribe = (notify: () => void) => { const query = window.matchMedia("(min-width: 1024px)"); query.addEventListener("change", notify); return () => query.removeEventListener("change", notify); };
-/** Two columns: the collected countries get a panel of their own. */
-export const useWide = () => useSyncExternalStore(subscribe, () => window.matchMedia("(min-width: 1024px)").matches, () => false);
 
 const RATIOS: Record<string, number | undefined> = ratios;
 const country = (code: string) => getCountryByCca3(code)!;

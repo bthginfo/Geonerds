@@ -10,6 +10,7 @@ import { useT } from "@/i18n/I18nProvider";
 import { useSettings } from "@/store/settings";
 import { useConsent } from "@/store/consent";
 import { Button } from "@/components/ui/button";
+import { SwitchTrack } from "@/components/ui/switch";
 import { Modal } from "@/components/ui/modal";
 import { scoreStore } from "@/lib/leaderboard/local";
 import type { Locale } from "@/lib/types";
@@ -87,5 +88,5 @@ function Segmented({ label, value, options, onChange }: { label: string; value: 
 }
 
 function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
-  return <button type="button" role="switch" aria-label={label} aria-checked={checked} onClick={() => onChange(!checked)} className="flex min-h-11 min-w-14 items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span className={cn("inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors", checked ? "bg-primary" : "bg-input")}><span className={cn("inline-block h-6 w-6 rounded-full bg-white shadow-sm transition-transform duration-200 motion-reduce:transition-none", checked ? "translate-x-5" : "translate-x-0")} /></span></button>;
+  return <button type="button" role="switch" aria-label={label} aria-checked={checked} onClick={() => onChange(!checked)} className="flex min-h-11 min-w-14 items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><SwitchTrack on={checked} /></button>;
 }

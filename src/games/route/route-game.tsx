@@ -18,6 +18,7 @@ import { generateRouteRounds, ccn3Neighbors } from "./graph";
 import { matchAnswer } from "@/lib/fuzzy";
 import { DIFFICULTY_MULTIPLIER } from "@/lib/scoring";
 import { sound } from "@/lib/sound";
+import type { Country } from "@/lib/types";
 import { sample, shuffle, cn } from "@/lib/utils";
 import { useT } from "@/i18n/I18nProvider";
 import { GameLoadState } from "@/games/load-state";
@@ -54,7 +55,9 @@ export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, pr
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [timeLeft, setTimeLeft] = useState(budget);
-  const [feedback, setFeedback] = useState("");
+  /** What the last step meant; shown on the map, so that nothing below it moves. */
+  const [note, setNote] = useState<{ id: number; tone: "wrong" | "detour" | "moved"; text: string } | null>(null);
+  const say = (tone: "wrong" | "detour" | "moved", text: string) => setNote((old) => ({ id: (old?.id ?? 0) + 1, tone, text }));
   /** Options already ruled out at this step. */
   const [tried, setTried] = useState<ReadonlySet<string>>(NONE_FOUND);
   const { schedule, clearTimers } = useGameTimeouts();
@@ -147,7 +150,7 @@ export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, pr
     attemptsRef.current += 1;
     correctRef.current += 1;
     const country = getCountryByCcn3(ccn3);
-    if (country) setFeedback(t("refresh.route.moved", { country: countryName(country, locale) }));
+    if (country) say("moved", de ? `Weiter nach ${countryName(country, locale)}.` : `On to ${countryName(country, locale)}.`);
     if (country) hitsRef.current.push(country.cca3);
     const earned = Math.round(STEP_POINTS * DIFFICULTY_MULTIPLIER[difficulty]);
     scoreRef.current += earned;
@@ -161,12 +164,13 @@ export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, pr
     if (ccn3 === bId) arrive(slips === 0);
   }
 
-  function wrong() {
+  function wrong(country: Country) {
+    const here = getCountryByCcn3(current), names = [here ? countryName(here, locale) : "", countryName(country, locale)] as const;
     sound.wrong();
     attemptsRef.current += 1;
     setStreak(0);
     setSlips((count) => count + 1);
-    setFeedback(t("refresh.route.wrong"));
+    say("wrong", de ? `${names[1]} grenzt nicht an ${names[0]}.` : `${names[1]} does not border ${names[0]}.`);
     if (practice) return;
     scoreRef.current = Math.max(0, scoreRef.current - WRONG_PENALTY);
     setScore((s) => Math.max(0, s - WRONG_PENALTY));
@@ -178,9 +182,7 @@ export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, pr
     const country = getCountryByCcn3(ccn3);
     const name = country ? countryName(country, locale) : "";
     sound.tick();
-    setFeedback(locale === "de"
-      ? `${name} grenzt an, bringt dich aber nicht näher ans Ziel. Kein Abzug – versuch ein anderes Land.`
-      : `${name} is a neighbour, but it takes you no closer. No penalty – try another country.`);
+    say("detour", de ? `${name} grenzt an, ist aber ein Umweg. Kein Abzug.` : `${name} is a neighbour, but a detour. No penalty.`);
   }
 
   function pickStep(ccn3: string) {
@@ -189,7 +191,7 @@ export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, pr
     if (!nextSteps.includes(ccn3) && ccn3Neighbors(current).has(ccn3)) { detour(ccn3); return; }
     if (nextSteps.includes(ccn3)) advance(ccn3);
     else {
-      wrong();
+      wrong(getCountryByCcn3(ccn3)!);
       setFlash(ccn3);
       schedule(() => setFlash((f) => (f === ccn3 ? null : f)), 400);
     }
@@ -204,10 +206,13 @@ export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, pr
     const hit = nextSteps.find(matches);
     const other = hit ? undefined : [...ccn3Neighbors(current)].find(matches);
     setInput("");
-    if (hit) advance(hit);
-    else if (other) detour(other);
+    if (hit) { advance(hit); return; }
+    if (other) { detour(other); return; }
+    // Only a real country costs points, a slip of the keyboard does not.
+    const named = COUNTRIES.find((c) => c.ccn3 && matchAnswer(input, countryAccepted(c)).status === "correct");
+    if (!named) { sound.tick(); say("detour", de ? "Kein Land mit diesem Namen gefunden. Kein Abzug." : "No country with that name. No penalty."); }
     else {
-      wrong();
+      wrong(named);
       setShake(true);
       schedule(() => setShake(false), 400);
     }
@@ -220,7 +225,7 @@ export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, pr
     // Reveal a correct next step without points (so you never get stuck).
     sound.tick();
     setStreak(0);
-    setFeedback(t("refresh.route.hinted"));
+    say("moved", de ? "Der nächste Schritt ist gezeigt, ohne Punkte." : "The next step is shown, without points.");
     const np = [...path, nextSteps[0]];
     setPath(np);
     setSlips((count) => count + 1);
@@ -240,7 +245,7 @@ export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, pr
     setPath([String(rounds[ni].a.ccn3)]);
     setDone(false);
     setInput("");
-    setFeedback("");
+    setNote(null);
     setFlash(null);
     setShake(false);
     setSlips(0);
@@ -274,10 +279,10 @@ export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, pr
 
       <div className="map-stage">
         <div className="area-head">
-          <h2 key={idx} className="prompt-in mx-auto flex max-w-xl items-center justify-center gap-3 font-display text-lg font-bold leading-tight sm:text-xl lg:justify-start lg:text-2xl">
-            <span className="flex min-w-0 flex-1 items-center justify-end gap-2 lg:flex-none"><FlagImage code={round.a.flag} alt="" className="w-9 shrink-0 rounded-[4px]" /><span className="min-w-0">{countryName(round.a, locale)}</span></span>
-            <ArrowRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-label={de ? "nach" : "to"} />
-            <span className="flex min-w-0 flex-1 items-center gap-2 lg:flex-none"><FlagImage code={round.b.flag} alt="" className="w-9 shrink-0 rounded-[4px]" /><span className="min-w-0">{countryName(round.b, locale)}</span></span>
+          <h2 key={idx} className="prompt-in mx-auto flex max-w-xl items-center justify-center gap-3 font-display text-lg font-bold leading-tight sm:text-xl lg:flex-col lg:items-start lg:gap-1 lg:text-2xl">
+            <span className="flex min-w-0 flex-1 items-center justify-end gap-2 lg:gap-3"><FlagImage code={round.a.flag} alt="" className="w-9 shrink-0 rounded-[4px] lg:w-11" /><span className="min-w-0 hyphens-auto break-words">{countryName(round.a, locale)}</span></span>
+            <ArrowRight className="h-5 w-5 shrink-0 text-muted-foreground lg:ml-3 lg:rotate-90" aria-label={de ? "nach" : "to"} />
+            <span className="flex min-w-0 flex-1 items-center gap-2 lg:gap-3"><FlagImage code={round.b.flag} alt="" className="w-9 shrink-0 rounded-[4px] lg:w-11" /><span className="min-w-0 hyphens-auto break-words">{countryName(round.b, locale)}</span></span>
           </h2>
         </div>
 
@@ -287,6 +292,9 @@ export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, pr
           <span className="absolute left-3 top-3 z-10 rounded-full bg-card/90 px-3 py-1 text-sm font-semibold shadow-md backdrop-blur">
             {done ? t("route.steps", { n: path.length - 1 }) : stepsLeft === 1 ? (de ? "Noch 1 Schritt" : "1 step to go") : de ? `Noch ${stepsLeft} Schritte` : `${stepsLeft} steps to go`}
           </span>
+          <div role="status" aria-live="polite" className="pointer-events-none absolute bottom-3 left-3 right-16 z-10 flex">
+            {note && !done && <span key={note.id} className={note.tone === "moved" ? "sr-only" : cn("rounded-2xl px-3.5 py-2 text-sm font-semibold leading-snug shadow-lg", note.tone === "wrong" ? "animate-shake bg-rose-700 text-white" : "dock-in bg-card text-foreground")}>{note.text}{note.tone === "wrong" && !practice && <span className="block text-[13px] font-medium text-white/90">{de ? `${WRONG_PENALTY} Punkte Abzug` : `${WRONG_PENALTY} points off`}</span>}</span>}
+          </div>
         </div>
 
         <div className="area-panel">
@@ -310,7 +318,6 @@ export function RouteGame({ difficulty, mode, roundCount, timed, scope, seed, pr
                 <div className="mb-2.5 flex min-h-11 items-center gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="font-display text-lg font-bold leading-tight lg:text-xl">{de ? "Welcher Nachbar von " : "Which neighbour of "}{countryName(currentCountry, locale)}{de ? " kommt jetzt?" : " comes next?"}</p>
-                    <p role="status" aria-live="polite" className="text-[13px] leading-snug text-muted-foreground">{feedback}</p>
                   </div>
                   <Button variant="secondary" size="icon" className="shrink-0 rounded-2xl" onClick={hint} title={t("route.hint")} aria-label={t("route.hint")}><Lightbulb className="h-5 w-5" aria-hidden /></Button>
                 </div>

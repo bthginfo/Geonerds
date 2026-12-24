@@ -10,12 +10,14 @@ import { useT } from "@/i18n/I18nProvider";
 import { localizedHref } from "@/i18n/locale-path";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
+import { SwitchRow } from "@/components/ui/switch";
 import { GameArt } from "@/components/home/game-art";
 import { AdastraSetupPhoto } from "@/components/community/adastra-feature";
 import { cn, formatNumber } from "@/lib/utils";
 import { gameStyle } from "@/games/look";
 import { readDailyRecord, type DailyRecord } from "@/games/puzzle-kit";
 import { GameHelpContent } from "./game-help";
+import { howToParts } from "./how-to-text";
 import { isPuzzle, type SetupValues } from "./setup-memory";
 
 const DIFFICULTIES: Difficulty[] = ["easy", "medium", "hard"];
@@ -108,7 +110,7 @@ export function SetupScreen({ config, values, onChange, best, streak, firstTime,
             )}
             {firstTime && (
               <button type="button" onClick={() => setHelp(true)} className="mt-4 block w-full rounded-2xl bg-primary/8 px-4 py-3 text-left text-sm leading-relaxed ring-1 ring-inset ring-primary/15 transition-colors hover:bg-primary/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:hidden">
-                <span className="line-clamp-3">{t(`howto.${id}`)}</span>
+                <span className="line-clamp-4">{howToParts(t(`howto.${id}`)).lead}</span>
                 <span className="mt-1 block font-semibold text-primary">{de ? "Ganze Anleitung" : "Full instructions"}</span>
               </button>
             )}
@@ -149,7 +151,7 @@ export function SetupScreen({ config, values, onChange, best, streak, firstTime,
                 <div className="geo-segmented grid grid-cols-2 gap-1">{config.modes.map((m) => <button key={m} type="button" aria-pressed={mode === m} onClick={() => onChange({ mode: m })} className={SEGMENT}>{t(`mode.${m}`)}</button>)}</div>
               </Row>
             )}
-            {config.countOptions && (
+            {config.countOptions && !(config.timerSetsLength && timed) && (
               <Row label={t("setup.rounds")}>
                 <div className="geo-segmented grid gap-1" style={{ gridTemplateColumns: `repeat(${config.countOptions.length}, minmax(0, 1fr))` }}>
                   {config.countOptions.map((n) => <button key={n} type="button" aria-pressed={roundCount === n} onClick={() => onChange({ roundCount: n })} className={SEGMENT}>{n === 0 ? t(id === "adastra" ? "adastra.allPhotos" : "setup.all") : n}</button>)}
@@ -157,13 +159,10 @@ export function SetupScreen({ config, values, onChange, best, streak, firstTime,
               </Row>
             )}
             {config.supportsTimed && (
-              <button type="button" role="switch" aria-checked={timed} onClick={() => onChange({ timed: !timed })} className="flex w-full items-center justify-between gap-3 rounded-2xl bg-muted/70 px-4 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-                <span><span className="block text-sm font-semibold">{t("setup.timed")}</span><span className="block text-xs text-muted-foreground">{t("setup.timed.desc")}</span></span>
-                <span className={cn("inline-flex h-7 w-12 shrink-0 items-center rounded-full px-0.5 transition-colors", timed ? "bg-primary" : "bg-input")}><span className={cn("inline-block h-6 w-6 rounded-full bg-white shadow transition-transform duration-200", timed ? "translate-x-5" : "translate-x-0")} /></span>
-              </button>
+              <SwitchRow label={t("setup.timed")} hint={t(config.timedHintKey ?? "setup.timed.desc")} on={timed} onChange={(on) => onChange({ timed: on })} className="rounded-2xl bg-muted/70" />
             )}
             {id === "adastra" && <details><summary className="min-h-11 cursor-pointer py-3 text-sm font-medium text-primary">{de ? "Bildvorschau ansehen" : "See photo preview"}</summary><AdastraSetupPhoto /></details>}
-      <Modal open={help} onClose={() => setHelp(false)} title={t(`games.${id}.name`)}>
+      <Modal game={id} open={help} onClose={() => setHelp(false)} title={t(`games.${id}.name`)}>
         <GameHelpContent gameId={id} />
         <Button className="mt-4 w-full" onClick={() => setHelp(false)}>{t("common.gotIt")}</Button>
       </Modal>

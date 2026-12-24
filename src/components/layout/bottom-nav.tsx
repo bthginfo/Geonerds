@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { basePath } from "@/i18n/locale-path";
+import { isGameScreen } from "@/lib/game-path";
 import { House, CalendarDays, Trophy, Swords, UserRound } from "lucide-react";
 import { useT } from "@/i18n/I18nProvider";
 import { cn } from "@/lib/utils";
@@ -18,7 +19,7 @@ const ITEMS = [
 export function BottomNav() {
   const { t, locale } = useT();
   const pathname = basePath(usePathname());
-  if (pathname.startsWith("/play/")) return null;
+  if (isGameScreen(pathname)) return null;
 
   return (
     <div className="site-chrome pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(12px,env(safe-area-inset-bottom))] lg:hidden">

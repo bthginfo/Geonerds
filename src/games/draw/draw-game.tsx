@@ -49,17 +49,22 @@ export function DrawGame({ difficulty, roundCount, practice, seed, recent, chall
     const pool = drawable(world, poolForDifficulty(difficulty, { requireGeometry: true }));
     return pickFresh(pool, codeOf, roundCount || pool.length, createSeededRandom(`${base}:draw`), recent);
   }, [world, difficulty, roundCount, base, recent]);
-  const targets = usePracticeRounds(dealt, codeOf);
+  const rounds = usePracticeRounds(dealt, codeOf);
+  // The detailed map takes a moment to arrive, so the run opens with a country that does without.
+  const targets = useMemo(() => {
+    const first = world ? rounds.findIndex((country) => !needsDetail(world, country)) : 0;
+    return first > 0 ? [rounds[first], ...rounds.filter((_, index) => index !== first)] : rounds;
+  }, [world, rounds]);
   const detail = useMemo(() => !!world && targets.some((country) => needsDetail(world, country)), [world, targets]);
   const { world: fine, failed: coarseOnly } = useWorld("10m", detail);
-  const ready = !!world && (!detail || !!fine || coarseOnly);
+  const ready = (country: Country | undefined) => !!world && (!country || !needsDetail(world, country) || !!fine || coarseOnly);
 
   const [idx, setIdx] = useState(0);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [settled, setSettled] = useState(0);
   const run = useRef({ started: 0, score: 0, streak: 0, best: 0, correct: 0, finished: false, review: [] as ReviewItem[], hits: [] as string[] });
-  useEffect(() => { if (ready && !run.current.started) run.current.started = Date.now(); }, [ready]);
+  useEffect(() => { if (world && !run.current.started) run.current.started = Date.now(); }, [world]);
 
   const target = targets[idx] as Country | undefined;
   const [sheets] = useState(() => new Map<string, SheetView | null>());
@@ -67,7 +72,7 @@ export function DrawGame({ difficulty, roundCount, practice, seed, recent, chall
     if (!sheets.has(country.cca3)) sheets.set(country.cca3, sheetView(world!, country, difficulty, fine));
     return sheets.get(country.cca3);
   };
-  const sheet = ready && target ? sheetOf(target) : null;
+  const sheet = target && ready(target) ? sheetOf(target) : null;
 
   function finish() {
     const { current: state } = run;
@@ -95,11 +100,11 @@ export function DrawGame({ difficulty, roundCount, practice, seed, recent, chall
     });
     // The next sheet is ready before the player asks for it.
     const next = targets[idx + 1];
-    if (next) setTimeout(() => { if (!run.current.finished) sheetOf(next); }, REVEAL.dock + 250);
+    if (next && ready(next)) setTimeout(() => { if (!run.current.finished) sheetOf(next); }, REVEAL.dock + 250);
     return points;
   }
 
-  if (failed || !ready || !target || !sheet) return <GameLoadState onExit={onExit} failed={failed} empty={ready && !targets.length} />;
+  if (!target || !sheet) return <GameLoadState onExit={onExit} failed={failed} empty={!!world && !targets.length} />;
   return (
     <div className="flex flex-1 flex-col">
       <GameTopBar title={t("games.draw.name")} onExit={onExit} leave={{ done: settled, total: targets.length, practice, challenge, onFinish: finish }}>
@@ -239,11 +244,11 @@ function DrawRound({ sheet, difficulty, first, last, streak, onSettled, onShown,
   const good = !!result && result.overlap !== null && result.overlap >= GOOD, match = Math.round((result?.overlap ?? 0) * 100);
   return (
     <div className="play-stage gap-y-2.5 max-lg:h-[calc(100dvh-3.6rem)] lg:!grid-cols-[minmax(0,1.32fr)_minmax(21rem,1fr)] lg:grid-rows-[auto_auto] lg:!content-center lg:!gap-y-6">
-      <header className="flex items-center gap-3 lg:col-start-2 lg:row-start-1 lg:self-end">
+      <header className="flex min-h-9 items-center gap-3 lg:min-h-12 lg:col-start-2 lg:row-start-1 lg:self-end">
         <FlagImage code={country.flag} className="prompt-in w-13 shrink-0 shadow-md lg:w-24" />
-        <h2 className="min-w-0 flex-1 text-balance font-display text-[27px] font-bold leading-none lg:text-[42px]">{name}</h2>
+        <h2 className={cn("min-w-0 flex-1 text-balance font-display font-bold", name.length > 20 ? "text-[22px] lg:text-[34px]" : "text-[27px] lg:text-[42px]", "leading-none lg:leading-none")}>{name}</h2>
         {/* Room for the result from the start: the name must not break anew when it appears. */}
-        <p aria-hidden className={cn("w-[5.1rem] shrink-0 text-right font-display text-[34px] font-bold leading-none tabular-nums lg:w-28 lg:text-[46px]", (percent ?? 0) >= GOOD * 100 ? "text-success" : "text-foreground")}>{percent !== null && <span className="tile-pop inline-block">{percent} %</span>}</p>
+        <p aria-hidden className={cn("w-[5.1rem] shrink-0 text-right font-display text-[34px] font-bold leading-none tabular-nums lg:w-28 lg:text-[46px]", (percent ?? 0) >= GOOD * 100 ? "text-success" : "text-foreground")}>{percent !== null && <span className="tile-pop inline-block">{de ? `${percent}\u00a0%` : `${percent}%`}</span>}</p>
       </header>
 
       <div className="play-picture lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:!h-[min(calc(100dvh-8.5rem),36rem)]">
@@ -271,7 +276,7 @@ function DrawRound({ sheet, difficulty, first, last, streak, onSettled, onShown,
             points={result.points} streak={streak} last={last} className="self-end"
             onNext={() => { if (gone.current) return; gone.current = true; onNext(); }}
           >
-            <p><span className="font-semibold text-foreground">{remarkText(result, de)}</span> {de ? `Von Nord nach Süd sind es rund ${rounded(sheet.northSouthKm, locale)} km.` : `It is about ${rounded(sheet.northSouthKm, locale)} km from north to south.`}</p>
+            <p><span className="font-semibold text-foreground">{remarkText(result, de)}</span> {de ? `Von Nord nach Süd sind es rund ${rounded(sheet.northSouthKm, locale)}.` : `It is about ${rounded(sheet.northSouthKm, locale)} from north to south.`}</p>
           </AnswerDock>
         )}
       </div>
@@ -279,7 +284,8 @@ function DrawRound({ sheet, difficulty, first, last, streak, onSettled, onShown,
   );
 }
 
-const rounded = (km: number, locale: string) => new Intl.NumberFormat(locale, { maximumSignificantDigits: 2 }).format(km);
+/** The unit stays on the same line as the number. */
+const rounded = (km: number, locale: string) => `${new Intl.NumberFormat(locale, { maximumSignificantDigits: 2 }).format(km)}\u00a0km`;
 
 function remarkText({ overlap, remark }: Result, de: boolean): string {
   if (overlap === null) return de ? "Merk dir die Form für das nächste Mal." : "Remember the shape for next time.";

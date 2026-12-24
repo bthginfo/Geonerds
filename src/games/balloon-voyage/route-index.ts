@@ -2,7 +2,7 @@
 export interface RouteEntry { id: string; from: { en: string; de?: string }; to: { en: string; de?: string }; km: number; seconds: number; /** Countries in the order of the flight (cca3). */ legs: string[]; tour?: boolean }
 
 /** Part of the address of every data file, so that no cache hands out an old route. */
-export const DATA_VERSION = "08d32a56";
+export const DATA_VERSION = "a871adf5";
 
 export const ROUTE_INDEX: RouteEntry[] = [
   {"id":"lisbon-istanbul","from":{"en":"Lisbon","de":"Lissabon"},"to":{"en":"Istanbul"},"km":3610,"seconds":80,"legs":["PRT","ESP","FRA","ITA","SVN","HUN","ROU","BGR","TUR"]},

@@ -452,7 +452,7 @@ export function WorldMap({
 
       <div role="status" aria-live="polite" className="pointer-events-none absolute inset-x-3 top-6 z-10 flex justify-center">
         {zoomedIn > 0 && <span className="rounded-lg bg-foreground px-3 py-1.5 text-xs font-semibold text-background shadow-md">
-          {locale === "de" ? "Herangezoomt – jetzt genau antippen" : "Zoomed in – now tap the exact spot"}
+          {locale === "de" ? "Herangezoomt. Tippe jetzt genau hin." : "Zoomed in. Now tap the exact spot."}
         </span>}
       </div>
 

@@ -4,9 +4,7 @@ export const WORLD_EMPIRE_MESSAGES: Record<Locale, Record<string, string>> = {
   en: {
     "games.world-empire.name": "World Empire",
     "games.world-empire.short": "Conquer the map, question by question.",
-    "games.world-empire.desc": "A geography conquest campaign on a real map, with rival empires, gold and saved progress.",
-    "games.world-empire.tagline": "One country today. The continent tomorrow.",
-    "howto.world-empire": "Pick a map and a home country, then claim neighbours by land or short sea routes. Each country asks one to three questions in a row about its flag, capital, outline, borders or surroundings; the number on the map tells you how many. One mistake and it holds, and it asks for one more answer for the next two turns. After your moves the rivals take theirs. When they challenge one of your countries, one right answer keeps it; a wrong one costs the country and a heart. Your home country can't be taken, but without hearts your empire falls. Countries pay gold every turn, and a complete region pays extra. Spend it on hearts, 50:50s, shields and scouts. You win by holding the marked share of the map or by outlasting every rival. A rival who gets there first ends the campaign. Points: 30 per right answer, 20 to 60 per claimed country and 500 for a victory, times 1.5 on Medium and 2 on Hard. Your campaign is saved in this browser, so you can stop at any time. Keys 1 to 4 answer, Enter continues.",
+    "howto.world-empire": "Choose a map and a home country, then claim neighbours by land or short sea routes. Each country asks one to three questions. The number on the map tells you how many.\nMistakes: One wrong answer and the country holds. For the next two turns it asks for one answer more.\nRivals: After your moves the rivals take theirs. If they want one of your countries, a right answer keeps it. A wrong one costs the country and a heart. Your home country is safe, but without hearts your empire falls.\nGold: Your countries pay gold every turn, and a complete region pays extra. It buys hearts, 50:50s, shields and scouts.\nWinning: Hold the marked share of the map before a rival does, or outlast them all.\nPoints: 30 per right answer, 20 to 60 per country and 500 for a victory, times 1.5 on Medium and 2 on Hard.\nSaving: The campaign is saved in this browser, so you can stop at any time.\nKeyboard: 1 to 4 answer, Enter continues.",
     "worldempire.setupNote": "You choose the map and home country next. Campaigns are saved in this browser; difficulty sets how bold the rivals are and how close the wrong answers get.",
 
     "worldempire.mapName.europe": "Europe",
@@ -197,14 +195,12 @@ export const WORLD_EMPIRE_MESSAGES: Record<Locale, Record<string, string>> = {
     "worldempire.r.notBorders": "Not a neighbour of {country}",
     "worldempire.r.location": "On the map near {country}",
     "worldempire.end.line": "Turn {turn}, {held} of {goal} countries",
-    "worldempire.end.score": "{n} countries claimed, {defended} defended",
+    "worldempire.end.score": "Countries claimed: {n}, defended: {defended}",
   },
   de: {
     "games.world-empire.name": "Weltreich",
     "games.world-empire.short": "Erobere die Karte, Frage für Frage.",
-    "games.world-empire.desc": "Ein Eroberungsfeldzug auf echter Karte, mit rivalisierenden Reichen, Gold und gespeichertem Spielstand.",
-    "games.world-empire.tagline": "Heute ein Land. Morgen der Kontinent.",
-    "howto.world-empire": "Wähle eine Karte und ein Heimatland und erobere dann Nachbarn über Land oder kurze Seewege. Jedes Land stellt ein bis drei Fragen hintereinander: zu Flagge, Hauptstadt, Umriss, Grenzen oder Umgebung. Wie viele es sind, zeigt die Zahl auf der Karte. Bei einem Fehler hält das Land stand und verlangt zwei Runden lang eine Antwort mehr. Nach deinen Zügen sind die Rivalen dran. Fordern sie eines deiner Länder heraus, behältst du es mit einer richtigen Antwort; eine falsche kostet das Land und ein Herz. Dein Heimatland kann dir niemand nehmen, aber ohne Herzen zerfällt dein Reich. Länder bringen jede Runde Gold, eine vollständige Region bringt zusätzlich etwas ein. Davon kaufst du Herzen, 50:50-Joker, Schilde und Kundschafter. Du gewinnst, wenn du den markierten Teil der Karte hältst oder alle Rivalen überdauerst. Schafft ein Rivale das zuerst, ist der Feldzug vorbei. Punkte: 30 pro richtiger Antwort, 20 bis 60 pro erobertem Land und 500 für den Sieg, auf Mittel mal 1,5 und auf Schwer mal 2. Der Feldzug wird in diesem Browser gespeichert, du kannst also jederzeit aufhören. Mit 1 bis 4 antwortest du, mit Enter geht es weiter.",
+    "howto.world-empire": "Wähle eine Karte und ein Heimatland und erobere dann Nachbarn über Land oder kurze Seewege. Jedes Land stellt ein bis drei Fragen. Wie viele es sind, zeigt die Zahl auf der Karte.\nFehler: Bei einer falschen Antwort hält das Land stand. Zwei Runden lang verlangt es dann eine Antwort mehr.\nRivalen: Nach deinen Zügen sind die Rivalen dran. Wollen sie eines deiner Länder, behältst du es mit einer richtigen Antwort. Eine falsche kostet das Land und ein Herz. Dein Heimatland ist sicher, aber ohne Herzen zerfällt dein Reich.\nGold: Deine Länder bringen jede Runde Gold, eine vollständige Region bringt mehr. Davon kaufst du Herzen, 50:50-Joker, Schilde und Kundschafter.\nSieg: Halte den markierten Teil der Karte, bevor es ein Rivale tut, oder überdauere sie alle.\nPunkte: 30 pro richtiger Antwort, 20 bis 60 pro Land und 500 für den Sieg, auf Mittel mal 1,5 und auf Schwer mal 2.\nSpeichern: Der Feldzug wird in diesem Browser gespeichert, du kannst also jederzeit aufhören.\nTastatur: 1 bis 4 antworten, Enter geht weiter.",
     "worldempire.setupNote": "Karte und Heimatland wählst du im nächsten Schritt. Feldzüge werden in diesem Browser gespeichert. Die Schwierigkeit bestimmt, wie mutig die Rivalen sind und wie nah die falschen Antworten liegen.",
 
     "worldempire.mapName.europe": "Europa",
@@ -395,6 +391,6 @@ export const WORLD_EMPIRE_MESSAGES: Record<Locale, Record<string, string>> = {
     "worldempire.r.notBorders": "Kein Nachbar von {country}",
     "worldempire.r.location": "Auf der Karte bei {country}",
     "worldempire.end.line": "Runde {turn}, {held} von {goal} Ländern",
-    "worldempire.end.score": "{n} Länder gewonnen, {defended} verteidigt",
+    "worldempire.end.score": "Länder gewonnen: {n}, verteidigt: {defended}",
   },
 };

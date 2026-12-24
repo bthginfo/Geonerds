@@ -28,7 +28,7 @@ function Scoreboard({ challenge }: { challenge: GeoChallenge }) {
   ];
   const rows: [string, (attempt: typeof own) => string][] = [
     [de ? "Richtig" : "Correct", (attempt) => `${attempt.correct} ${de ? "von" : "of"} ${attempt.total}`],
-    [de ? "Zeit" : "Time", (attempt) => formatTime(attempt.durationMs)],
+    [de ? "Zeit" : "Time", (attempt) => formatTime(attempt.durationMs, locale)],
   ];
   return (
     <table className="mt-4 w-full table-fixed text-center">

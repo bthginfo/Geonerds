@@ -67,10 +67,12 @@ function LiveDuel() {
   const { t, locale } = useT();
   const de = locale === "de";
   return (
-    <section aria-labelledby="live-duel" className="game-scope relative isolate flex min-h-64 flex-col justify-end overflow-hidden rounded-[28px] text-white" style={gameStyle("speed-duel")}>
-      <CoverArt id="speed-duel" gradient="from-orange-500 via-rose-500 to-fuchsia-600" sizes="(min-width: 1152px) 1112px, 96vw" className="!absolute inset-0 -z-10" />
-      <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-black/90 via-black/55 to-black/5 sm:bg-gradient-to-r sm:via-black/45 sm:to-transparent" />
-      <div className="p-5 sm:max-w-lg sm:p-8">
+    <section aria-labelledby="live-duel" className="game-scope relative isolate overflow-hidden rounded-[28px] bg-[#0d2136] text-white sm:flex sm:min-h-80 sm:items-center" style={gameStyle("speed-duel")}>
+      <div className="relative aspect-[2/1] sm:absolute sm:inset-y-0 sm:right-0 sm:-z-10 sm:aspect-auto sm:w-[62%]">
+        <CoverArt eager id="speed-duel" gradient="from-orange-500 via-rose-500 to-fuchsia-600" sizes="(min-width: 640px) 690px, 96vw" className="!absolute inset-0 [&>img]:object-[50%_22%]" />
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#0d2136] to-transparent sm:inset-y-0 sm:left-0 sm:h-auto sm:w-1/2 sm:bg-gradient-to-r" />
+      </div>
+      <div className="p-5 pt-0 sm:w-[46%] sm:max-w-lg sm:py-8 sm:pl-8 sm:pr-0">
         <h2 id="live-duel" className="font-display text-3xl font-bold leading-none sm:text-4xl">{t("games.speed-duel.name")}</h2>
         <p className="mt-2 text-[15px] leading-relaxed text-white/90 sm:text-base">{de ? "Live gegen echte Menschen, mit Freunden über einen Raumcode oder gegen GeoBot. Dauert etwa eine Minute, ohne Konto." : "Live against real people, with friends through a room code, or against GeoBot. Takes about a minute, no account needed."}</p>
         <Link href="/play/speed-duel" className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-2xl bg-white px-6 font-semibold text-slate-950 hover:bg-white/90"><Zap className="h-4 w-4 fill-current" aria-hidden />{de ? "Gegner finden" : "Find an opponent"}</Link>

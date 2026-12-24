@@ -222,7 +222,7 @@ export function RareFindsGame(handlers: PlayHandlers) {
     const total = practice ? 0 : all.reduce((sum, entry) => sum + entry.points, 0);
     const name = t("games.rare-finds.name");
     const dealt = new Date(startedAt);
-    const share = buildShareText(daily ? `GeoNerds ${name} #${dailyPuzzleNumber(dealt)}` : `GeoNerds ${name} · ${t(challenge ? "rarefinds.kickerChallenge" : "rarefinds.shareEndless")}`, all);
+    const share = buildShareText(daily ? `GeoNerds ${name} #${dailyPuzzleNumber(dealt)}` : `GeoNerds ${name}, ${t(challenge ? "rarefinds.kickerChallenge" : "rarefinds.shareEndless")}`, all);
     if (live) writeDailyRecord(RARE_GAME_ID, RARE_DIFFICULTY, { solved: true, score: total, share, at: Date.now() }, dealt);
     decided.current = { results: all, score: total, share, streak: live ? dailyStreak(RARE_GAME_ID, dealt) : 0, endedAt: Date.now() };
   }

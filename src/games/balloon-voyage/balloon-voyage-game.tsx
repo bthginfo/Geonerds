@@ -9,7 +9,6 @@ import type { PlayHandlers } from "@/components/game/game-shell";
 import { GameTopBar, LivesPill, RoundPill, ScorePill, StreakPill } from "@/components/game/hud";
 import { Button } from "@/components/ui/button";
 import { countryName, getCountryByCca3 } from "@/data/countries";
-import { DailyGate } from "@/games/daily-gate";
 import { dailyPuzzleNumber, isDailyVariant, puzzleSeed, writeDailyRecord } from "@/games/puzzle-kit";
 import { useCommitOnLeave } from "@/games/use-commit-on-leave";
 import { useT } from "@/i18n/I18nProvider";
@@ -58,10 +57,6 @@ const readBest = () => { try { return Number(localStorage.getItem(BEST_KEY)) || 
 const roundKm = (km: number) => (km > 200 ? Math.round(km / 20) * 20 : km > 30 ? Math.round(km / 5) * 5 : Math.max(1, Math.round(km)));
 
 export function BalloonVoyageGame(handlers: PlayHandlers) {
-  return <DailyGate gameId={GAME_ID} handlers={handlers}>{(active) => <Voyage {...active} />}</DailyGate>;
-}
-
-function Voyage(handlers: PlayHandlers) {
   const { t, locale } = useT();
   const reduced = useReducedMotion() ?? false;
   const { difficulty, practice, challenge } = handlers;
@@ -192,7 +187,8 @@ function Voyage(handlers: PlayHandlers) {
     let coast: number[][] | null = null;
     void loadCoasts().then((data) => { coast = data; }).catch(() => undefined);
     const test = { sim, course, painter, auto: false, speed: 1, choose: undefined as Parameters<typeof autopilot>[1] };
-    if (process.env.NODE_ENV !== "production" || new URLSearchParams(window.location.search).has("autotest")) (window as unknown as { __balloon?: typeof test }).__balloon = test;
+    // Only while developing: the autopilot must not fly into the leaderboard.
+    if (process.env.NODE_ENV !== "production") (window as unknown as { __balloon?: typeof test }).__balloon = test;
 
     let frame = 0, last = 0, tick = 0, shown = "";
     const loop = (time: number) => {
@@ -291,7 +287,7 @@ function Voyage(handlers: PlayHandlers) {
           <GameTopBar title={t("games.balloon-voyage.name")} onExit={handlers.onExit} leave={{ done: hud.marks, total: hud.earlier + gates.length, practice, challenge, onFinish: () => end.current() }}>
             {!chained && gates.length > 0 && <RoundPill current={Math.min(hud.marks + 1, gates.length)} total={gates.length} />}
             {!practice && <LivesPill lives={hud.lives} max={MAX_LIVES} />}
-            <StreakPill value={hud.streak} />
+            <span className="hidden min-[440px]:contents"><StreakPill value={hud.streak} /></span>
             {!practice && <ScorePill value={hud.score} />}
             {playing && <button type="button" aria-label={t(paused ? "balloonvoyage.resume" : "balloonvoyage.pause")} onClick={() => setPaused((on) => !on)} className="order-6 grid h-11 w-11 place-items-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">{paused ? <Play className="h-5 w-5" aria-hidden /> : <Pause className="h-5 w-5" aria-hidden />}</button>}
           </GameTopBar>
@@ -319,7 +315,6 @@ function Voyage(handlers: PlayHandlers) {
               </div>
               <div className="border-t-2 border-dashed border-[#22264a]/20 px-5 pb-3 pt-2.5">
                 <p className="flex items-center gap-2.5 text-[15px] font-bold leading-snug"><HoldMark still={reduced} />{t(coarse ? "balloonvoyage.hold" : "balloonvoyage.holdKeys")}</p>
-                {hud.earlier === 0 && <p className="mt-2 text-[10.5px] leading-snug text-[#22264a]/65">{t("balloonvoyage.credits")}</p>}
               </div>
             </motion.section>
           )}
@@ -342,8 +337,8 @@ function Voyage(handlers: PlayHandlers) {
         <div className={cn("flex items-center rounded-full bg-[#171c42]/75 pr-4 text-[#fbf5e9] shadow-lg shadow-black/20 transition-opacity duration-300", !info && "opacity-0")}>
           <canvas ref={globe} aria-hidden className="-my-1 h-16 w-16 shrink-0 sm:h-20 sm:w-20" />
           <div className="min-w-0 flex-1 px-2.5 leading-tight">
-            <p className="truncate text-[15px] font-bold" role="status">{info && (info.water ? t("balloonvoyage.sea", { country: nameOf(info.code) }) : nameOf(info.code))}</p>
-            {info && <p className="mt-0.5 flex items-center gap-1 truncate text-[13px] font-medium text-[#fbf5e9]/85"><Navigation className="h-3 w-3 shrink-0 fill-current" style={{ rotate: `${info.way * 45 - 45}deg` }} aria-hidden /><span className="truncate tabular-nums">{t("balloonvoyage.course", { way: t(`balloonvoyage.way.${info.way}`) })}<span className="hidden sm:inline">, {info.last ? t("balloonvoyage.toCity", { city: to, km: formatNumber(info.left, locale) }) : t("balloonvoyage.toBorder", { km: formatNumber(info.left, locale) })}</span></span></p>}
+            <p className="truncate text-[15px] font-bold" role="status">{info && (info.water ? t("balloonvoyage.sea") : nameOf(info.code))}</p>
+            {info && <p className="mt-0.5 flex items-center gap-1 truncate text-[13px] font-medium text-[#fbf5e9]/85"><Navigation className="h-3 w-3 shrink-0 fill-current" style={{ rotate: `${info.way * 45 - 45}deg` }} aria-hidden /><span className="truncate tabular-nums">{info.water ? t("balloonvoyage.leaving", { country: nameOf(info.code) }) : t("balloonvoyage.course", { way: t(`balloonvoyage.way.${info.way}`) })}{stage !== "arrived" && <span className="hidden sm:inline">, {info.last ? t("balloonvoyage.toCity", { city: to, km: formatNumber(info.left, locale) }) : t("balloonvoyage.toBorder", { km: formatNumber(info.left, locale) })}</span>}</span></p>}
           </div>
           <p className="shrink-0 text-right leading-none"><span className="font-display text-[1.35rem] font-bold tabular-nums"><span ref={counter}>0</span> km</span><span className="mt-0.5 block text-xs font-medium text-[#fbf5e9]/80">{t("balloonvoyage.flown")}</span></p>
         </div>
@@ -359,7 +354,7 @@ function Voyage(handlers: PlayHandlers) {
             {flight ? <>
               <h2 className="font-display text-2xl font-bold">{t("balloonvoyage.paused")}</h2>
               <Button autoFocus size="lg" className="mt-4 w-full" onClick={() => setPaused(false)}><Play className="h-5 w-5" aria-hidden />{t("balloonvoyage.resume")}</Button>
-              <p className="mt-4 text-left text-[11px] leading-snug text-[#22264a]/70">{t("balloonvoyage.credits")}</p>
+              <p className="mt-4 text-left text-xs leading-snug text-[#22264a]/75">{t("balloonvoyage.credits")}</p>
             </> : failed ? <><p className="text-[15px]">{t("balloonvoyage.failed")}</p><Button className="mt-4 w-full" onClick={() => { setFailed(false); setAttempt((n) => n + 1); }}>{t("balloonvoyage.retry")}</Button></>
               : <p className="flex items-center justify-center gap-2 text-[15px] font-semibold"><Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden />{t("balloonvoyage.loading")}</p>}
           </div>

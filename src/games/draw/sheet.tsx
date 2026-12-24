@@ -77,9 +77,9 @@ export function DrawingSheet({ sheet, difficulty, capital, sketch, live, cursor,
   result: "drawn" | "shown" | null;
 } & React.HTMLAttributes<HTMLDivElement>) {
   const id = useId(), still = useReducedMotion();
-  const { strokes, bridges } = partsOf(sketch);
+  const { strokes, bridges } = partsOf(sketch.closed ? [] : sketch.points);
   const early = difficulty === "easy", drawn = result === "drawn" && sketch.points.length > 2;
-  const place = drawn ? fitOnto(sheet.box, boxOf(sketch.points)) : null;
+  const place = drawn ? fitOnto(sheet.box, boxOf(sketch.points)) : null, width = 4.4 / Math.max(1, place?.scale ?? 1);
   const fitted = place ? shapePath(sketch.points.map(([x, y]) => [x * place.scale + place.x, y * place.scale + place.y])) : "";
   const [[x0, y0], [x1, y1]] = sheet.box, home = new Set([String(sheet.country.ccn3)]);
   const appear = (delay: number, duration = 0.45) => ({ initial: { opacity: 0 }, animate: { opacity: 1 }, transition: still ? { duration: 0 } : { delay, duration } });
@@ -119,7 +119,11 @@ export function DrawingSheet({ sheet, difficulty, capital, sketch, live, cursor,
       >
         <path d={shapePath(sketch.points)} className={cn("fill-primary transition-[fill-opacity]", result ? "[fill-opacity:0]" : sketch.closed ? "[fill-opacity:.16]" : "[fill-opacity:.06]")} />
         {!result && bridges.map(([a, b], i) => <path key={i} d={`M${a}L${b}`} className="stroke-primary" strokeWidth={1.6} strokeDasharray="1 6" strokeLinecap="round" fill="none" />)}
-        <g className={cn("fill-primary transition-opacity duration-500", drawn && "motion-safe:delay-1000 [opacity:.0]")}>{strokes.map((stroke, i) => <path key={i} d={penPath(stroke, 4.4 / Math.max(1, place?.scale ?? 1))} />)}</g>
+        <g className={cn("fill-primary transition-opacity duration-500", drawn && "opacity-0 motion-safe:delay-1000")}>
+          {strokes.map((stroke, i) => <path key={i} d={penPath(stroke, width)} />)}
+          {/* Once the shape is closed, the line has no ends any more. */}
+          {sketch.closed && <path d={shapePath(sketch.points)} fill="none" className="stroke-primary" strokeWidth={width} strokeLinejoin="round" />}
+        </g>
         <path ref={live} className="fill-primary" />
         {cursor && <g transform={`translate(${cursor.at})`}><circle r={9} fill="none" strokeWidth={2} className="stroke-foreground" /><circle r={cursor.down ? 5 : 1.8} className="fill-foreground" /></g>}
       </svg>

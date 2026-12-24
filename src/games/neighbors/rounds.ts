@@ -58,13 +58,11 @@ export function shownNeighbours(country: Country): Country[] {
   return neighboursOf(country).sort((a, b) => a.difficulty - b.difficulty || b.population - a.population).slice(0, 6);
 }
 
-/** Micronesia pays in US dollars; the country data lists no currency for it. */
-const currencyOf = (country: Country) => country.currencies[0] ?? "United States dollar";
 const close = (a: number, b: number) => Math.max(a, b) / Math.min(a, b) <= 1.3;
 
 /** How many countries a clue leaves open: the more, the vaguer it is. */
 export function spread(clue: ClueId, answer: Country): number {
-  const languages = officialLanguages(answer).slice(0, 3), unit = simplifyCurrency(currencyOf(answer));
+  const languages = officialLanguages(answer).slice(0, 3), unit = simplifyCurrency(answer.currencies[0]);
   const matches: Record<ClueId, (country: Country) => boolean> = {
     region: (country) => country.region === answer.region,
     coast: (country) => country.landlocked === answer.landlocked,
@@ -109,7 +107,8 @@ function duelRound(answer: Country, pool: readonly Country[], difficulty: Diffic
   if (answer.area > 0) clues.push("area");
   if (!isLegacyGeoSeed(seed)) clues = shuffle(clues, random);
   if (answer.languages.length > 0) clues.push("language");
-  if (answer.currencies.length > 0) clues.push("currency");
+  // Micronesia had no currency in the data yet when the open invitations were dealt.
+  if (answer.currencies.length > 0 && answer.cca3 !== "FSM") clues.push("currency");
   if (neighboursOf(answer).length > 0) clues.push("neighbours");
   if (answer.capital) clues.push("capital");
   const others = pool.filter((country) => country !== answer), near = others.filter((country) => country.region === answer.region);
@@ -150,7 +149,7 @@ export function clueText(clue: ClueId, answer: Country, locale: Locale): string 
     case "population": return formatMetric(answer.population, "population", locale);
     case "area": return formatMetric(answer.area, "area", locale);
     case "language": return officialLanguages(answer).slice(0, 3).map((name) => languageLabel(name, locale)).join(", ");
-    case "currency": return currencyLabel(currencyOf(answer), locale);
+    case "currency": return currencyLabel(answer.currencies[0], locale);
     case "neighbours": { const list = shownNeighbours(answer), more = answer.borders.length - list.length; return list.map((country) => countryName(country, locale)).join(", ") + (more > 0 ? (de ? ` und ${more} mehr` : ` and ${more} more`) : ""); }
     case "capital": return answer.capital ? capitalLabel(answer, locale) : "–";
   }

@@ -278,7 +278,8 @@ for (const language of LANGUAGES) {
 
 const CURRENCIES: { id: string; value: string; rating: 1 | 2 | 3 | 4; uncertain: string[] }[] = [
   { id: "euro", value: "Euro", rating: 2, uncertain: ["ZWE"] },
-  // Liberia, Micronesia and the Bahamas also circulate the US dollar without the dataset listing it as sole tender.
+  // Liberia and the Bahamas also circulate the US dollar without the dataset listing it as sole tender.
+  // Micronesia stays out so that the daily boards already dealt remain as they are.
   { id: "usd", value: "United States dollar", rating: 3, uncertain: ["ZWE", "FSM", "LBR", "BHS"] },
   { id: "xof", value: "West African CFA franc", rating: 3, uncertain: [] },
   { id: "xaf", value: "Central African CFA franc", rating: 4, uncertain: [] },

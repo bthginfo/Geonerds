@@ -10,7 +10,6 @@ import type { PlayHandlers } from "@/components/game/game-shell";
 import { GameTopBar, ProgressBar, RoundPill, ScorePill, StreakPill } from "@/components/game/hud";
 import { Button } from "@/components/ui/button";
 import { countryName, getCountryByCca3 } from "@/data/countries";
-import { DailyGate } from "@/games/daily-gate";
 import { dailyPuzzleNumber, isDailyVariant, puzzleSeed, writeDailyRecord } from "@/games/puzzle-kit";
 import { useCommitOnLeave } from "@/games/use-commit-on-leave";
 import { useT } from "@/i18n/I18nProvider";
@@ -45,11 +44,7 @@ function Strokes({ n, par }: { n: number; par: number }) {
   );
 }
 
-export function CountryGolfGame(handlers: PlayHandlers) {
-  return <DailyGate gameId={GAME_ID} handlers={handlers}>{(active) => <GolfRun {...active} />}</DailyGate>;
-}
-
-function GolfRun({ difficulty, variant, practice, seed: givenSeed, recent, challenge, onFinish, onExit }: PlayHandlers) {
+export function CountryGolfGame({ difficulty, variant, practice, seed: givenSeed, recent, challenge, onFinish, onExit }: PlayHandlers) {
   const { t, locale } = useT();
   const still = Boolean(useReducedMotion());
   const level: Knowledge = practice ? "easy" : difficulty;
@@ -225,7 +220,7 @@ function GolfRun({ difficulty, variant, practice, seed: givenSeed, recent, chall
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onKey);
     window.addEventListener("blur", release);
-    if (process.env.NODE_ENV !== "production" || new URLSearchParams(window.location.search).has("autotest")) (window as unknown as { __golf?: unknown }).__golf = { stage, tees };
+    if (process.env.NODE_ENV !== "production") (window as unknown as { __golf?: unknown }).__golf = { stage, tees };
     return () => {
       document.body.style.overflow = overflow;
       window.removeEventListener("keydown", onKey);

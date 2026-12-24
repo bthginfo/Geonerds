@@ -3,6 +3,7 @@
 import { useT } from "@/i18n/I18nProvider";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { useGameInfo } from "./game-help";
 
 export interface LeaveInfo {
   /** Questions answered so far. */
@@ -20,9 +21,10 @@ export interface LeaveInfo {
 export function LeaveSheet({ open, onStay, onLeave, info }: { open: boolean; onStay: () => void; onLeave: () => void; info: LeaveInfo }) {
   const { locale } = useT();
   const de = locale === "de";
+  const game = useGameInfo()?.gameId;
   const keep = info.onFinish && !info.challenge && !info.practice;
   return (
-    <Modal open={open} onClose={onStay} title={de ? "Spiel beenden?" : "End this game?"}>
+    <Modal {...(game && { game })} open={open} onClose={onStay} title={de ? "Spiel beenden?" : "End this game?"}>
       <p className="text-sm leading-relaxed text-muted-foreground">
         {info.challenge
           ? (de ? "Ein Duell hat nur einen Versuch. Wenn du jetzt gehst, ist er weg." : "A duel has only one attempt. If you leave now, it is gone.")

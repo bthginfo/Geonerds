@@ -72,7 +72,7 @@ export function SetupPanel({ mapId, home, save, practice, onMap, onHome, onRando
         </div>
       )}
 
-      <Modal open={choosing} onClose={() => setChoosing(false)} title={t("worldempire.setup.home")}>
+      <Modal game="world-empire" open={choosing} onClose={() => setChoosing(false)} title={t("worldempire.setup.home")}>
         <label className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-background px-3 focus-within:outline-2 focus-within:outline-primary">
           <Search className="h-4 w-4 text-muted-foreground" aria-hidden />
           <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("worldempire.setup.search")} aria-label={t("worldempire.setup.search")} className="min-w-0 flex-1 bg-transparent py-2 text-base !outline-none" />
@@ -88,7 +88,7 @@ export function SetupPanel({ mapId, home, save, practice, onMap, onHome, onRando
           {!list.length && <li className="p-3 text-sm text-muted-foreground">{t("worldempire.setup.none")}</li>}
         </ul>
       </Modal>
-      <Modal open={confirming} onClose={() => setConfirming(false)} title={t("worldempire.setup.replaceTitle")}>
+      <Modal game="world-empire" open={confirming} onClose={() => setConfirming(false)} title={t("worldempire.setup.replaceTitle")}>
         <p className="text-[15px] leading-relaxed">{t("worldempire.setup.replaceText", { held, turn: slot?.turn ?? 1 })}</p>
         <div className="mt-5 flex flex-col gap-2">
           <Button variant="danger" onClick={() => { setConfirming(false); setFresh(mapId); }}>{t("worldempire.setup.replaceYes")}</Button>

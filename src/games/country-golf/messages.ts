@@ -3,10 +3,8 @@ import type { Locale } from "@/lib/types";
 export const COUNTRY_GOLF_MESSAGES: Record<Locale, Record<string, string>> = {
   en: {
     "games.country-golf.name": "Country Golf",
-    "games.country-golf.short": "Mini golf on the real shapes and mountains of the world: putt from one city to the next.",
-    "games.country-golf.desc": "Every country is a course. Real mountains bend your putt, the coast is a water hazard and borders are fences. The hole is a real city, so it pays to know where it lies.",
-    "games.country-golf.tagline": "Real countries, real mountains.",
-    "howto.country-golf": "Drag back anywhere on the screen and let go: the ball rolls the other way, and the further you pull, the harder the stroke. Every hole is a real city. Mountains pull the ball downhill, borders bounce it back, and the sea or a big lake costs a penalty stroke. On Easy the flag is up from the start, on Medium it appears after your first stroke, on Hard you only learn how far away the city is and in which direction. You play nine holes in nine countries, and fewer strokes mean more points.",
+    "games.country-golf.short": "Mini golf on real countries, city by city.",
+    "howto.country-golf": "Drag back anywhere on the screen and let go: the ball rolls the other way, and the further you pull, the harder the stroke. Every hole is a real city.\nCourse: Mountains pull the ball downhill and borders bounce it back. The sea or a big lake costs a penalty stroke.\nLevels: On Easy the flag is up from the start. On Medium it appears after your first stroke. On Hard you only learn how far away the city is and in which direction, until you are close.\nPoints: Par, the strokes good play needs, brings 200 points. One stroke less brings 260 and a hole-in-one 300, all times the level. Over par it is 100 at most, and after 8 strokes the ball is picked up.\nDaily: The same nine holes for everybody on each level. Endless deals new ones every time.\nKeyboard: Left and right arrow keys aim, up and down set the power, and Shift makes it finer. Space or Enter strikes.",
     "countrygolf.setupNote": "The ground follows real elevation data: GMTED2010 and SRTM courtesy of the U.S. Geological Survey, ETOPO1 from the U.S. National Oceanic and Atmospheric Administration, provided as Terrain Tiles by Mapzen.",
     "countrygolf.view": "Golf course {country}, from {from} to {to}",
     "countrygolf.hole": "Hole {n}",
@@ -51,10 +49,8 @@ export const COUNTRY_GOLF_MESSAGES: Record<Locale, Record<string, string>> = {
   },
   de: {
     "games.country-golf.name": "Länder-Golf",
-    "games.country-golf.short": "Minigolf auf echten Länderformen mit echten Bergen: Spiel den Ball von Stadt zu Stadt.",
-    "games.country-golf.desc": "Jedes Land ist eine Bahn. Echte Gebirge lenken deinen Ball ab, die Küste ist ein Wasserhindernis und Grenzen sind Zäune. Das Loch ist eine echte Stadt, also hilft es zu wissen, wo sie liegt.",
-    "games.country-golf.tagline": "Echte Länder, echte Berge.",
-    "howto.country-golf": "Zieh irgendwo auf dem Bildschirm zurück und lass los: Der Ball rollt in die andere Richtung, und je weiter du ziehst, desto kräftiger ist der Schlag. Jedes Loch ist eine echte Stadt. Berge lenken den Ball bergab, an Grenzen prallt er ab, und das Meer oder ein großer See kostet einen Strafschlag. Auf Leicht steht die Fahne von Anfang an, auf Mittel erscheint sie nach dem ersten Schlag, auf Schwer erfährst du nur Entfernung und Richtung. Du spielst neun Löcher in neun Ländern, und weniger Schläge bringen mehr Punkte.",
+    "games.country-golf.short": "Minigolf auf echten Ländern, Stadt für Stadt.",
+    "howto.country-golf": "Zieh irgendwo auf dem Bildschirm zurück und lass los: Der Ball rollt in die andere Richtung, und je weiter du ziehst, desto kräftiger ist der Schlag. Jedes Loch ist eine echte Stadt.\nBahn: Berge lenken den Ball bergab, an Grenzen prallt er ab. Das Meer oder ein großer See kostet einen Strafschlag.\nStufen: Auf Leicht steht die Fahne von Anfang an. Auf Mittel erscheint sie nach dem ersten Schlag. Auf Schwer erfährst du nur Entfernung und Richtung, bis du nah dran bist.\nPunkte: Par, also die Schlagzahl für gutes Spiel, bringt 200 Punkte. Ein Schlag weniger bringt 260 und ein Hole-in-one 300, jeweils mal Stufe. Über Par sind es höchstens 100, und nach 8 Schlägen wird der Ball aufgehoben.\nTäglich: Auf jeder Stufe für alle dieselben neun Löcher. Endlos bringt jedes Mal neue.\nTastatur: Pfeiltasten nach links und rechts zielen, nach oben und unten ändern sie die Kraft, mit Umschalt geht es feiner. Leertaste oder Enter schlägt.",
     "countrygolf.setupNote": "Das Gelände folgt echten Höhendaten: GMTED2010 und SRTM vom U.S. Geological Survey, ETOPO1 von der U.S. National Oceanic and Atmospheric Administration, bereitgestellt als Terrain Tiles von Mapzen.",
     "countrygolf.view": "Golfbahn {country}, von {from} nach {to}",
     "countrygolf.hole": "Loch {n}",

@@ -5,7 +5,7 @@ import { feature } from "topojson-client";
 import { getCountryByCca3 } from "@/data/countries";
 import data from "@/data/country-cities.json";
 import { cityLngLat, type CityData } from "./logic";
-import { fitAroundControls, fitCountryProjection, frameWidthKm, playRegionPoints } from "./projection";
+import { fitCountryProjection, frameWidthKm, playRegionPoints } from "./projection";
 import { buildMapPaths } from "./map-paths";
 
 const CITY_DATA = data as unknown as CityData;
@@ -86,12 +86,25 @@ describe("city-finder projection fit", () => {
     expect(frame.kind).toBe("mercator");
   });
 
-  it("keeps the zoom buttons off the country on the cheaper side", () => {
-    const points = playRegionPoints(geometryOf("AUT"), CITY_DATA.countries.AUT.map(cityLngLat));
-    // A wide country on a portrait phone: the buttons go in a row below it.
-    expect(fitAroundControls(points, 358, 480, 58).controls).toBe("bottom");
-    const chile = playRegionPoints(geometryOf("CHL"), CITY_DATA.countries.CHL.map(cityLngLat));
-    expect(fitAroundControls(chile, 728, 460, 58).controls).toBe("right");
+  it("keeps the country above the row of buttons at the lower edge", () => {
+    for (const cca3 of ["AUT", "CHL", "DEU", "RUS"]) {
+      const frame = fitCountryProjection(playRegionPoints(geometryOf(cca3), CITY_DATA.countries[cca3].map(cityLngLat)), 390, 530, 0.05, { bottom: 72 });
+      expect(frame.box[1][1], cca3).toBeLessThanOrEqual(530 - 72 + 0.5);
+    }
+  });
+
+  it("draws land beyond the canvas when the view may leave it", () => {
+    const all = features as unknown as Parameters<typeof buildMapPaths>[0];
+    const points = playRegionPoints(geometryOf("DEU"), CITY_DATA.countries.DEU.map(cityLngLat));
+    const bleed = { x: 60, top: 40, bottom: 50 };
+    const tight = buildMapPaths(all, "276", fitCountryProjection(points, 390, 530), 390, 530);
+    const wide = buildMapPaths(all, "276", fitCountryProjection(points, 390, 530, 0.06, {}, bleed), 390, 530, bleed);
+    // The country itself lies inside the canvas and must not move.
+    expect(wide.country).toBe(tight.country);
+    expect(wide.neighbors.length).toBeGreaterThanOrEqual(tight.neighbors.length);
+    expect(wide.neighbors.join("")).toMatch(/M-62,|L-62,/);
+    expect(wide.neighborIds).toContain("616"); // Poland
+    expect(wide.neighborIds).toHaveLength(wide.neighbors.length);
   });
 
   it("draws the country and its neighbours as finite paths", () => {

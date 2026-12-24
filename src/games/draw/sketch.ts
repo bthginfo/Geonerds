@@ -146,7 +146,7 @@ export function addStroke(sketch: Sketch, raw: readonly Point[]): Sketch {
   const { points, closed } = sketch, stroke = resample(raw);
   if (!points.length) return settle(stroke);
   if (!closed) {
-    const { strokes } = partsOf(sketch);
+    const { strokes } = partsOf(points);
     for (const [i, run] of strokes.entries()) {
       const again = redrawn(run, stroke);
       if (again) return settle(strokes.flatMap((entry, j) => (i === j ? again : entry)));
@@ -166,15 +166,15 @@ export function addStroke(sketch: Sketch, raw: readonly Point[]): Sketch {
   return { closed, points: awayFrom(there, stroke) <= awayFrom(back, stroke) ? [...stroke, ...back.slice(1, -1)] : [...there.slice(1, -1), ...backwards(stroke)] };
 }
 
-/** The strokes as drawn, and the gaps the game bridges with straight lines. */
-export function partsOf({ points, closed }: Sketch): { strokes: Point[][]; bridges: [Point, Point][] } {
+/** The strokes of an open line as drawn, and the gaps the game bridges with straight lines. */
+export function partsOf(points: readonly Point[]): { strokes: Point[][]; bridges: [Point, Point][] } {
   const strokes: Point[][] = [], bridges: [Point, Point][] = [];
   points.forEach((point, i) => {
     if (i && apart(points[i - 1], point) <= JUMP) strokes[strokes.length - 1].push(point);
     else { if (i) bridges.push([points[i - 1], point]); strokes.push([point]); }
   });
   if (points.length > 2) bridges.push([points[points.length - 1], points[0]]);
-  return { strokes, bridges: closed ? bridges.filter(([a, b]) => apart(a, b) > GAP) : bridges };
+  return { strokes, bridges };
 }
 
 const tenth = (value: number) => Math.round(value * 10) / 10;

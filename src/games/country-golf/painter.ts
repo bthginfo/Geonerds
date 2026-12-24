@@ -500,7 +500,7 @@ export class GolfPainter {
   // ── Names ───────────────────────────────────────────────────────────
 
   private nameNeighbours(c: CanvasRenderingContext2D, at: (p: Point) => Point) {
-    const { course } = this;
+    const { course } = this, taken = [...this.labels];
     c.save();
     c.font = `600 12px ${this.options.font}`;
     c.textAlign = "center";
@@ -510,9 +510,11 @@ export class GolfPainter {
       const text = this.options.countryName(cca3), p = at({ x, y }), half = this.textWidth(text, c.font) / 2;
       if (p.x < 0 || p.x > this.width || p.y < this.insets.top + 8 || p.y > this.height - 14) continue;
       // A little to the side is fine; cut off or across the course is not.
-      const spot = [0, 14, -14, 28, -28, 42, -42].map((d) => p.x + d).find((sx) => sx - half > 6 && sx + half < this.width - 6 && this.labels.every((t) => sx + half < t[0] || sx - half > t[2] || p.y + 7 < t[1] || p.y - 7 > t[3])
-        && [-1, -0.5, 0, 0.5, 1].every((k) => groundAt(course!, x + (sx + k * (half + 3) - p.x) / this.camera.zoom, y) === WATER));
-      if (spot !== undefined) c.fillText(text, spot, p.y);
+      const spot = [0, 14, -14, 28, -28, 42, -42].map((d) => p.x + d).find((sx) => sx - half > 6 && sx + half < this.width - 6 && taken.every((t) => sx + half < t[0] || sx - half > t[2] || p.y + 7 < t[1] || p.y - 7 > t[3])
+        && [-9, 0, 6].every((dy) => [-1, -0.5, 0, 0.5, 1].every((k) => groundAt(course!, x + (sx + k * (half + 5) - p.x) / this.camera.zoom, y + dy / this.camera.zoom) === WATER)));
+      if (spot === undefined) continue;
+      c.fillText(text, spot, p.y);
+      taken.push([spot - half - 4, p.y - 8, spot + half + 4, p.y + 8]);
     }
     c.restore();
   }

@@ -25,7 +25,7 @@ export function GameTopBar({
   title: string;
   onExit?: () => void;
   children?: React.ReactNode;
-  /** A run in progress: ask before its points are thrown away. */
+  /** A run in progress: ask before its points are thrown away. A duel is asked about from the start, for it has one attempt. */
   leave?: LeaveInfo;
 }) {
   const { locale } = useT();
@@ -38,7 +38,7 @@ export function GameTopBar({
     <div className="geo-glass sticky top-0 z-30" role="region" aria-label={title}>
       <div className="mx-auto flex min-h-14 w-full max-w-5xl items-center gap-1 px-1.5 py-1.5 sm:gap-2 sm:px-3">
         {onExit ? (
-          <button type="button" onClick={() => { if (leave && leave.done > 0) setAsking(true); else onExit(); }} aria-label={exitLabel} className={exitClass}>
+          <button type="button" onClick={() => { if (leave && (leave.done > 0 || leave.challenge)) setAsking(true); else onExit(); }} aria-label={exitLabel} className={exitClass}>
             <X className="h-5 w-5" aria-hidden />
           </button>
         ) : (
@@ -118,11 +118,11 @@ export function TimerPill({ ms, danger }: { ms: number; danger?: boolean }) {
   const { locale } = useT();
   return (
     <div
-      aria-label={`${locale === "de" ? "Verbleibende Zeit" : "Time remaining"}: ${formatTime(ms)}`}
+      aria-label={`${locale === "de" ? "Verbleibende Zeit" : "Time remaining"}: ${formatTime(ms, locale)}`}
       className={cn(CHIP, "order-4 min-w-[4.2rem] justify-center", danger ? "bg-danger text-white dark:text-red-950" : "bg-muted text-foreground")}
     >
       <Clock className="h-3.5 w-3.5" aria-hidden />
-      {formatTime(ms)}
+      {formatTime(ms, locale)}
     </div>
   );
 }

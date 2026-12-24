@@ -26,6 +26,6 @@ export function GET() {
     lines.push("");
   }
   lines.push("## More", "", `- [Daily Challenge](${SITE_URL}/daily): eight mixed questions, the same for everyone`, `- [Weekly Challenge](${SITE_URL}/weekly): twenty harder questions`, `- [Duels](${SITE_URL}/challenges): play the same questions against another player or a bot`, `- [How to play](${SITE_URL}/how-to): rules and scoring for every game`, `- [German home page](${SITE_URL}/de)`, "");
-  lines.push("## Data sources", "", "- Borders, cities and urban areas: Natural Earth (public domain)", "- Country facts: mledoze/countries, population and GDP from the World Bank", "- Night photographs from orbit: NASA Johnson Space Center", "");
+  lines.push("## Data sources", "", "- Borders, cities and urban areas: Natural Earth (public domain)", "- Country facts: mledoze/countries, population and GDP from the World Bank", "- Night photographs from orbit: NASA Johnson Space Center", "- Elevation: ETOPO1 (NOAA), GMTED2010 and SRTM (courtesy of the U.S. Geological Survey), as terrain tiles by Mapzen", "");
   return new Response(lines.join("\n"), { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }

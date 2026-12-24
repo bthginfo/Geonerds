@@ -117,6 +117,21 @@ export function shapePoints(iou: number, difficulty: Difficulty, practice = fals
   return practice ? 0 : Math.round(100 * shapeShare(iou) * DIFFICULTY_MULTIPLIER[difficulty]);
 }
 
+/** Radii of the distance rings around the centre: two or three that fit the frame. */
+export function ringsKm(frameKm: number): number[] {
+  const half = frameKm / 2, step = [5, 10, 20, 25, 50].find((km) => half / km <= 3.3) ?? 50;
+  return Array.from({ length: Math.floor(half / step + 0.001) }, (_, i) => (i + 1) * step);
+}
+
+/** Three corners set with the keyboard already make a shape; a point halfway along each side makes them count as one. */
+export function withMidpoints(points: readonly Px[]): Px[] {
+  if (points.length < 3 || points.length >= 6) return [...points];
+  return points.flatMap((point, i): Px[] => {
+    const next = points[(i + 1) % points.length];
+    return [point, [(point[0] + next[0]) / 2, (point[1] + next[1]) / 2]];
+  });
+}
+
 /** A drawing counts once it encloses something: enough points and not a sliver. */
 export function drawingValid(points: readonly Px[], minSide = 16): boolean {
   if (points.length < 6) return false;

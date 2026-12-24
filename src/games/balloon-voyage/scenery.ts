@@ -114,7 +114,8 @@ export function buildScenery(route: Route): Scenery {
   const runs: Run[] = [];
   for (let i = 0; i < route.biomes.length; i++) { const kind = route.biomes[i], last = runs[runs.length - 1], t = i / RATE - PRE; if (last && last.kind === kind) last.to = t; else { if (last) last.to = t; runs.push({ from: t, to: t, kind }); } }
   const zoned = (all: Run[]) => { const out: Run[] = []; for (const run of all) { const last = out[out.length - 1]; if (last && (last.kind === run.kind || run.to - run.from < 0.2)) last.to = run.to; else out.push({ ...run }); } return out; };
-  const zones: Scenery["zones"] = [zoned(runs), zoned(runs.filter((run) => run.kind !== "s"))];
+  // The sheets in front reach out into the water; each coast has its own colour from the middle of the sea on.
+  const dry = runs.filter((run) => run.kind !== "s"), zones: Scenery["zones"] = [zoned(runs), zoned(dry.map((run, i) => ({ ...run, from: i ? (dry[i - 1].to + run.from) / 2 : run.from })))];
   const water = runs.filter((run) => run.kind === "s" && groundAt(route, (run.from + run.to) / 2) < 0.5);
 
   const snow = new Float32Array(route.path.length);

@@ -319,7 +319,7 @@ export function WorldEmpireGame(handlers: PlayHandlers) {
         )}
       </div>
 
-      <Modal open={paused} onClose={() => setPaused(false)} title={t("worldempire.pause.title")}>
+      <Modal game="world-empire" open={paused} onClose={() => setPaused(false)} title={t("worldempire.pause.title")}>
         <p className="text-[15px] leading-relaxed">{t("worldempire.pause.text", tally)}</p>
         <div className="mt-5 flex flex-col gap-2">
           <Button onClick={() => { setPaused(false); finish(); }}>{t("worldempire.pause.leave")}</Button>

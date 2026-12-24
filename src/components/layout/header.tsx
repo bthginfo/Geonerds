@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { basePath } from "@/i18n/locale-path";
+import { isGameScreen } from "@/lib/game-path";
 import { Settings } from "lucide-react";
 import { useT } from "@/i18n/I18nProvider";
 import { ThemeToggle } from "./theme-toggle";
@@ -22,7 +23,7 @@ export function Header() {
   const { t, locale } = useT();
   const pathname = basePath(usePathname());
   // Hide global chrome inside an active game for a focused experience.
-  if (pathname.startsWith("/play/")) return null;
+  if (isGameScreen(pathname)) return null;
 
   return (
     <header className="site-chrome sticky top-0 z-40 pt-[env(safe-area-inset-top,0px)]">

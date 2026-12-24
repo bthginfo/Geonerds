@@ -14,7 +14,6 @@ import { countryAccepted } from "@/games/aliases";
 import { usePracticeRounds } from "@/components/game/game-help";
 import { AnswerPanel, RoundFeedback, VisualGameFrame, VisualStage, useVisualSession, type VisualPlayHandlers, type VisualSessionUI } from "@/games/flag-pie/game-kit";
 import { dailyPuzzleNumber, isDailyVariant, puzzleSeed, writeDailyRecord } from "@/games/puzzle-kit";
-import { DailyGate } from "@/games/daily-gate";
 import { ScratchCanvas, type ScratchCanvasHandle } from "./scratch-canvas";
 import { buildScratchRun, displayPercent, scratchScore, scratchShareText, type ScratchOutcome, type ScratchRound } from "./generator";
 
@@ -123,10 +122,6 @@ function ScratchRoundView({ round, session, handlers, onOutcome, onNext }: {
 }
 
 export function FlagScratchGame(handlers: VisualPlayHandlers) {
-  return <DailyGate gameId={GAME_ID} handlers={handlers}>{(active) => <FlagScratchRun {...active} />}</DailyGate>;
-}
-
-function FlagScratchRun(handlers: VisualPlayHandlers) {
   const { t, locale } = useT();
   const [startedAt] = useState(() => Date.now());
   const [seed] = useState(() => puzzleSeed(GAME_ID, { variant: handlers.variant, difficulty: handlers.difficulty, seed: handlers.seed, challenge: handlers.challenge }));

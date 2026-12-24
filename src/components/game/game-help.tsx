@@ -1,13 +1,15 @@
 "use client";
 
 import { createContext, useContext, useMemo, useState } from "react";
-import { CircleHelp, FastForward, Volume2, Vibrate, Timer } from "lucide-react";
+import { CircleHelp, Timer } from "lucide-react";
 import type { GameId } from "@/lib/types";
 import { useT } from "@/i18n/I18nProvider";
 import { useSettings } from "@/store/settings";
 import { getGame } from "@/games/registry";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { SwitchRow } from "@/components/ui/switch";
+import { HowToText } from "./how-to-text";
 
 interface GameInfo {
   gameId: GameId;
@@ -32,7 +34,7 @@ export function GameHelpProvider({ gameId, timed, only, children }: { gameId: Ga
   const value = useMemo(() => ({ gameId, only, open: () => setOpen(true) }), [gameId, only]);
   return <GameHelpContext.Provider value={value}>
     {children}
-    <Modal open={open} onClose={() => setOpen(false)} title={t(`games.${gameId}.name`)}>
+    <Modal game={gameId} open={open} onClose={() => setOpen(false)} title={t(`games.${gameId}.name`)}>
       <GameHelpContent gameId={gameId} />
       {timed && <p className="mt-4 flex items-start gap-2 rounded-xl bg-warning/10 p-3 text-sm leading-relaxed text-foreground"><Timer className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{locale === "de" ? "Der Timer läuft weiter, während diese Hilfe geöffnet ist." : "The timer keeps running while this help is open."}</p>}
       <Button className="mt-5 w-full" onClick={() => setOpen(false)}>{locale === "de" ? "Zurück zum Spiel" : "Back to game"}</Button>
@@ -49,6 +51,7 @@ export function GameHelpButton() {
 
 export function GameHelpContent({ gameId }: { gameId: GameId }) {
   const { t, locale } = useT();
+  const de = locale === "de";
   const sound = useSettings((state) => state.sound);
   const haptics = useSettings((state) => state.haptics);
   const setSound = useSettings((state) => state.setSound);
@@ -57,17 +60,13 @@ export function GameHelpContent({ gameId }: { gameId: GameId }) {
   const setQuickNext = useSettings((state) => state.setQuickNext);
   const note = getGame(gameId)?.setupNoteKey;
   return <>
-    <p className="text-[15px] leading-relaxed text-foreground">{t(`howto.${gameId}`)}</p>
+    <HowToText text={t(`howto.${gameId}`)} />
     {note && <p className="mt-3 rounded-xl bg-muted/70 p-3 text-sm leading-relaxed text-muted-foreground">{t(note)}</p>}
-    <fieldset className="geo-inset mt-5 divide-y divide-border/60 overflow-hidden rounded-xl">
-      <legend className="mb-2 text-sm font-semibold">{locale === "de" ? "Spiel-Feedback" : "Game feedback"}</legend>
-      <FeedbackSwitch checked={quickNext} onChange={setQuickNext} icon={<FastForward className="h-4 w-4" aria-hidden />} label={locale === "de" ? "Nach richtigen Antworten sofort weiter" : "Continue at once after right answers"} />
-      <FeedbackSwitch checked={sound} onChange={setSound} icon={<Volume2 className="h-4 w-4" aria-hidden />} label={locale === "de" ? "Töne" : "Sound"} />
-      <FeedbackSwitch checked={haptics} onChange={setHaptics} icon={<Vibrate className="h-4 w-4" aria-hidden />} label={locale === "de" ? "Vibration, falls unterstützt" : "Vibration, where supported"} />
-    </fieldset>
+    <h3 id="help-feedback" className="mt-6 font-display text-lg font-bold leading-tight">{de ? "Beim Spielen" : "While you play"}</h3>
+    <div role="group" aria-labelledby="help-feedback" className="mt-2.5 divide-y divide-border/60 overflow-hidden rounded-2xl bg-muted/70">
+      <SwitchRow label={de ? "Schnell weiter" : "Quick next"} hint={de ? "Nach richtigen Antworten kommt sofort die nächste Frage" : "After right answers the next question follows at once"} on={quickNext} onChange={setQuickNext} />
+      <SwitchRow label={de ? "Töne" : "Sounds"} on={sound} onChange={setSound} />
+      <SwitchRow label="Vibration" hint={de ? "Wenn dein Gerät das kann" : "If your device supports it"} on={haptics} onChange={setHaptics} />
+    </div>
   </>;
-}
-
-function FeedbackSwitch({ checked, onChange, icon, label }: { checked: boolean; onChange: (checked: boolean) => void; icon: React.ReactNode; label: string }) {
-  return <label className="flex min-h-14 cursor-pointer items-center justify-between gap-3 px-3 py-2 text-sm"><span className="flex min-w-0 items-center gap-2">{icon}{label}</span><input type="checkbox" role="switch" checked={checked} onChange={(event) => onChange(event.target.checked)} className="h-6 w-6 shrink-0 accent-primary" /></label>;
 }

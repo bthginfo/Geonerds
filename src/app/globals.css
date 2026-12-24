@@ -108,20 +108,22 @@ input, textarea { caret-color: var(--primary); }
   box-shadow: var(--elevation), inset 0 1px 0 var(--glass-highlight);
 }
 .geo-surface { background: var(--card); color: var(--card-foreground); border-radius: 16px; }
-.geo-inset { background: var(--muted); border-radius: 12px; }
-.geo-control {
-  min-height: 44px;
-  border-radius: 12px;
-  border: 1px solid var(--input);
-  background: var(--card);
-  color: var(--foreground);
-  font-family: inherit;
-  font-size: 1rem;
-  line-height: 1.4;
-  padding: 10px 12px;
+/* In a layer, so that a field can add room for an icon with a utility class. */
+@layer components {
+  .geo-control {
+    min-height: 44px;
+    border-radius: 12px;
+    border: 1px solid var(--input);
+    background: var(--card);
+    color: var(--foreground);
+    font-family: inherit;
+    font-size: 1rem;
+    line-height: 1.4;
+    padding: 10px 12px;
+  }
+  .geo-control::placeholder { color: var(--muted-foreground); opacity: 1; }
+  .geo-control:focus-visible { border-color: var(--primary); }
 }
-.geo-control::placeholder { color: var(--muted-foreground); opacity: 1; }
-.geo-control:focus-visible { border-color: var(--primary); }
 .geo-segmented { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 13px; background: var(--muted); }
 .geo-segmented.grid { display: grid; }
 .geo-segment {
@@ -204,7 +206,7 @@ html[data-playing] .game-about, html[data-playing] .site-chrome, html[data-playi
 .pin-drop { animation: pin-drop 220ms cubic-bezier(.3, 1.4, .5, 1); }
 
 /* A map game: question, map, controls. The map takes all the room there is; on wide screens the rest moves to its side. */
-.map-stage { flex: 1; display: grid; grid-template: "head" auto "map" minmax(15rem, 1fr) "panel" auto / minmax(0, 1fr); min-height: calc(100dvh - 3.6rem); }
+.map-stage { flex: none; display: grid; grid-template: "head" auto "map" minmax(15rem, 1fr) "panel" auto / minmax(0, 1fr); min-height: calc(100dvh - 3.6rem); }
 .map-stage > .area-head { grid-area: head; min-width: 0; padding: 10px 16px; }
 .map-stage > .area-map { grid-area: map; position: relative; overflow: hidden; min-width: 0; }
 .map-stage > .area-panel { grid-area: panel; min-width: 0; padding: 10px 16px max(12px, env(safe-area-inset-bottom)); }
@@ -234,19 +236,21 @@ html[data-playing] .game-about, html[data-playing] .site-chrome, html[data-playi
 /* The topic filter of the library stays below the header while the list scrolls. */
 .library-filter { position: sticky; z-index: 20; top: calc(4.25rem + env(safe-area-inset-top, 0px)); background: color-mix(in oklab, var(--background) 90%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 @media (prefers-reduced-transparency: reduce) { .library-filter { background: var(--background); -webkit-backdrop-filter: none; backdrop-filter: none; } }
-.home-hero { display: grid; gap: 14px; grid-template: "copy" "globe" "quiz" "cta" / minmax(0, 1fr); }
+.home-hero { display: grid; gap: 12px; grid-template: "copy" "cta" "globe" "quiz" "foot" / minmax(0, 1fr); }
 .home-hero > .area-copy { grid-area: copy; }
-.home-hero > .home-globe { grid-area: globe; max-width: min(74vw, 33svh, 24rem); min-width: 12rem; }
+.home-hero > .home-globe { grid-area: globe; max-width: min(74vw, 29svh, 24rem); min-width: 10.5rem; }
 .home-hero > .home-quiz { grid-area: quiz; }
 .home-hero > .area-cta { grid-area: cta; }
+.home-hero > .area-foot { grid-area: foot; }
 @media (min-width: 640px) {
-  .home-hero { grid-template: "copy globe" auto "quiz globe" auto "cta cta" auto / minmax(0, 1fr) minmax(16rem, 20rem); column-gap: 32px; row-gap: 20px; align-items: center; }
+  .home-hero { grid-template: "copy globe" auto "cta globe" auto "quiz globe" auto "foot foot" auto / minmax(0, 1fr) minmax(16rem, 20rem); column-gap: 32px; row-gap: 20px; align-items: center; }
   .home-hero > .home-globe { max-width: 100%; }
 }
 @media (min-width: 1024px) {
-  .home-hero { grid-template: "copy globe quiz" 1fr "cta globe quiz" auto / minmax(0, 1fr) 24.5rem 15.5rem; column-gap: 36px; row-gap: 24px; }
+  .home-hero { grid-template: "copy globe quiz" 1fr "cta globe quiz" auto "foot globe quiz" auto / minmax(0, 1fr) clamp(17rem, 30vw, 24.5rem) 15.5rem; column-gap: 36px; row-gap: 0; }
   .home-hero > .area-copy { align-self: end; }
-  .home-hero > .area-cta { align-self: start; padding-bottom: 14px; }
+  .home-hero > .area-cta { margin-top: 24px; padding-bottom: 14px; }
+  .home-hero > .area-foot { margin-top: 2px; padding-bottom: 14px; }
 }
 .geo-hero {
   background:
@@ -288,18 +292,6 @@ html[data-playing] .game-about, html[data-playing] .site-chrome, html[data-playi
 .geo-shelf { position: relative; scrollbar-width: none; scroll-padding-inline: 16px; }
 .geo-shelf::-webkit-scrollbar { display: none; }
 
-/* Legacy layout hooks now use the same calm ground as the app. */
-.geo-aurora {
-  background: var(--background);
-}
-
-/* A quiet cartographer's desk for tactile map games. The linework adds depth
-   without competing with country silhouettes or touch targets. */
-.geo-workbench {
-  background-color: var(--background);
-  background-image: none;
-}
-
 @keyframes pop {
   0% { transform: scale(1); }
   40% { transform: scale(1.12); }
@@ -315,29 +307,6 @@ html[data-playing] .game-about, html[data-playing] .site-chrome, html[data-playi
   80% { transform: translateX(4px); }
 }
 .animate-shake { animation: shake 0.4s ease-in-out; }
-
-/* Color the Flag: the area currently being coloured pulses via an animated
-   custom property. Falls back to the static initial-value where @property
-   isn't supported. */
-@property --flag-hl {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #64748b;
-}
-@keyframes flagHlPulse {
-  0%, 100% { --flag-hl: #5b6b85; }
-  50% { --flag-hl: #aab6c8; }
-}
-.flag-canvas { animation: flagHlPulse 1.3s ease-in-out infinite; }
-
-/* Outline every filled region so adjacent areas are always distinguishable,
-   even when their grey shades are similar (e.g. Latvia's stripe on its field).
-   Stroke-painted line shapes (fill="none", e.g. US stripes) are left alone. */
-.flag-canvas svg :where(path, rect, circle, ellipse, polygon, polyline):not([fill="none"]) {
-  stroke: rgba(15, 23, 42, 0.55);
-  stroke-width: 0.6px;
-  vector-effect: non-scaling-stroke;
-}
 
 @media (prefers-reduced-motion: reduce) {
   *,

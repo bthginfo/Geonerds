@@ -2,6 +2,7 @@ import type { Difficulty, Locale } from "@/lib/types";
 import { DIFFICULTY_MULTIPLIER } from "@/lib/scoring";
 import { createSeededRandom } from "@/lib/random";
 import { haversineKm } from "@/lib/utils";
+import { pickFresh, type Recent } from "@/games/recent";
 
 /** One place from src/data/country-cities.json (see scripts/build-country-cities.mjs). */
 export interface City {
@@ -63,6 +64,26 @@ export function dealRounds(cities: readonly City[], difficulty: Difficulty, roun
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
   return deck.slice(0, roundsFor(pool.length, roundCount));
+}
+
+/** Names a city in the review list and in the history of asked questions. */
+export function cityKey(cca3: string, city: Pick<City, "n">): string {
+  return `${cca3.toLowerCase()}:${city.n}`;
+}
+
+/** The country whose cities are practised again, from the keys of the missed ones. */
+export function countryOfKeys(keys: ReadonlySet<string> | undefined): string | null {
+  const [first] = keys ?? [];
+  return first ? first.split(":")[0].toUpperCase() : null;
+}
+
+/** Rounds of a free run: cities that did not come up lately first. Without a history the seed alone decides. */
+export function freshRounds(cities: readonly City[], difficulty: Difficulty, roundCount: number, seed: string, cca3: string, recent?: Recent): City[] {
+  const pool = cityPool(cities, difficulty);
+  const wanted = roundsFor(pool.length, roundCount);
+  const known = recent && [...recent.seen, ...recent.missed].some((key) => pool.some((city) => cityKey(cca3, city) === key));
+  if (!known || wanted >= pool.length) return dealRounds(cities, difficulty, roundCount, seed, cca3);
+  return pickFresh(pool, (city) => cityKey(cca3, city), wanted, createSeededRandom(`city-finder:${seed}:${cca3}:fresh`), recent);
 }
 
 export function cityName(city: City, locale: Locale): string {
@@ -133,6 +154,17 @@ export type Accuracy = "perfect" | "good" | "near" | "miss";
 export function accuracyOf(score: Pick<GuessScore, "share" | "perfect" | "correct">): Accuracy {
   if (score.perfect || score.share >= 0.9) return "perfect";
   if (score.correct) return "good";
-  if (score.share > 0) return "near";
+  if (score.share >= 0.25) return "near";
   return "miss";
+}
+
+/** Population estimates, rounded to what they are worth: "3,4 Millionen", "167.000". */
+export function roundedPeople(people: number, locale: Locale): string {
+  const format = (value: number, digits = 0) => new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value);
+  if (people >= 950_000) {
+    const millions = Math.round(people / (people >= 9_950_000 ? 1e6 : 1e5)) / (people >= 9_950_000 ? 1 : 10);
+    return `${format(millions, 1)} ${locale === "de" ? (millions === 1 ? "Million" : "Millionen") : "million"}`;
+  }
+  const step = people >= 100_000 ? 10_000 : people >= 10_000 ? 1000 : 100;
+  return format(Math.max(step, Math.round(people / step) * step));
 }

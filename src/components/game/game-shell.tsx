@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import type { AnswerMode, Difficulty, GameId, RunResult } from "@/lib/types";
@@ -90,7 +90,8 @@ function GameShellRoute(props: GameShellProps) {
   const viewerId = useAuth((state) => state.user?.id ?? "guest");
   const isChallenge = params.has("challenge");
   const challengeId = params.get("challenge");
-  return <GameShellContent key={`${props.gameId}:${isChallenge ? `${challengeId}:${viewerId}` : "normal"}`} {...props} challengeId={challengeId} isChallenge={isChallenge} />;
+  const directParam = getGame(props.gameId)?.directParam;
+  return <GameShellContent key={`${props.gameId}:${isChallenge ? `${challengeId}:${viewerId}` : "normal"}`} {...props} challengeId={challengeId} isChallenge={isChallenge} direct={!isChallenge && Boolean(directParam && params.get(directParam))} />;
 }
 
 function GameShellContent({
@@ -98,10 +99,13 @@ function GameShellContent({
   children,
   challengeId,
   isChallenge,
-}: GameShellProps & { challengeId: string | null; isChallenge: boolean }) {
+  direct,
+}: GameShellProps & { challengeId: string | null; isChallenge: boolean; direct: boolean }) {
   const config = getGame(gameId);
   const { user, loaded, configured } = useAuth();
   const [phase, setPhase] = useState<Phase>("setup");
+  /** Waiting to go straight into the game, until it is known who plays. */
+  const [entering, setEntering] = useState(direct);
   const [setup, setSetup] = useState<SetupValues>(() => defaultSetup(config));
   const { difficulty, mode, roundCount, timed } = setup;
   const [practice, setPractice] = useState<boolean>(false);
@@ -222,6 +226,9 @@ function GameShellContent({
     if (phase !== "setup") window.scrollTo({ top: 0, behavior: "instant" });
     return () => { delete root.dataset.playing; };
   }, [phase]);
+
+  const enter = useEffectEvent(() => { setEntering(false); startPlaying(false); });
+  useEffect(() => { if (entering && loaded) enter(); }, [entering, loaded]);
 
   if (!config) return null;
 
@@ -399,7 +406,7 @@ function GameShellContent({
     finally { submitLock.current = false; }
   }
 
-  if (isChallenge && (!loaded || challengeLoading)) return <ShellLoading />;
+  if (entering || (isChallenge && (!loaded || challengeLoading))) return <ShellLoading />;
   if (isChallenge && (!configured || !authorizedParticipant || !challenge || (challengeFailure && phase !== "playing" && phase !== "result" && challengeFailure !== "network_error"))) {
     return <ChallengeUnavailable error={challengeFailure ?? (!configured ? "not_configured" : !authorizedParticipant ? "not_participant" : "not_found")} challengeId={challengeId}>{configured && !user && !authorizedGuest && <div className="mt-6 border-t border-border pt-5"><AuthForm /></div>}</ChallengeUnavailable>;
   }
@@ -462,5 +469,5 @@ function GameShellContent({
 
 function ShellLoading() {
   const { t } = useT();
-  return <div className="geo-aurora flex min-h-dvh flex-1 items-center justify-center px-4 py-16"><p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />{t("common.loading")}</p></div>;
+  return <div className="bg-background flex min-h-dvh flex-1 items-center justify-center px-4 py-16"><p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />{t("common.loading")}</p></div>;
 }

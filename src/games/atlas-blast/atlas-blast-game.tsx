@@ -290,6 +290,8 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
   }
 
   const choices = selectedPiece && selected !== null ? trayChoices(game, selected) : [];
+  /** Names in two rows. Their room stays when nothing or the tide is in hand, so that the board keeps its size. */
+  const twoRows = difficulty === "hard";
 
   // --- Pointer: drag from the tray, or tap to select -----------------------
 
@@ -480,7 +482,7 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
 
   return (
     <div className="play-ground flex flex-1 flex-col">
-      <GameTopBar title={t("games.atlas-blast.name")} onExit={game.over ? finish : handlers.onExit} leave={{ done: game.over ? 0 : game.placed, total: 0, practice, challenge: handlers.challenge, onFinish: finish }}>
+      <GameTopBar title={t("games.atlas-blast.name")} onExit={game.over ? finish : handlers.onExit} leave={game.over ? undefined : { done: game.placed, total: 0, practice, challenge: handlers.challenge, onFinish: finish }}>
         {!practice && <ScorePill value={game.score} />}
         <span aria-label={t("atlasblast.lines", { n: game.lines })} className="flex min-h-7 items-center gap-1 rounded-full bg-muted px-2.5 text-[13px] font-bold tabular-nums sm:min-h-8 sm:text-sm">
           <Rows3 className="h-3.5 w-3.5" aria-hidden />
@@ -492,7 +494,7 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
 
       <div className={cn(
         "mx-auto grid w-full max-w-[34rem] flex-1 content-start gap-2 px-3 pb-3 pt-2 sm:gap-3 sm:px-4 lg:max-w-[70rem] lg:grid-cols-[minmax(0,1fr)_25rem] lg:grid-rows-[auto_auto_1fr] lg:gap-x-10 lg:pt-6",
-        choices.length > 3 ? "[--room:23.9rem]" : "[--room:20.5rem]",
+        twoRows ? "[--room:23.9rem]" : "[--room:20.5rem]",
       )}>
         {/* The question about the piece in hand */}
         <section className="lg:col-start-2" aria-label={t("atlasblast.naming.title")}>
@@ -523,9 +525,9 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
             </button>
           </div>
           {flooding ? (
-            <p className={cn("mt-1 grid place-items-center rounded-xl bg-card px-3 text-center text-[15px] font-medium", choices.length > 3 ? "min-h-24" : "min-h-12")}>{t("atlasblast.tide.hint")}</p>
+            <p className={cn("mt-1 grid place-items-center rounded-xl bg-card px-3 text-center text-[15px] font-medium", twoRows ? "min-h-[6.375rem]" : "min-h-12")}>{t("atlasblast.tide.hint")}</p>
           ) : (
-            <div className={cn("mt-1 grid gap-1.5 lg:gap-2", choices.length > 3 ? "grid-cols-2" : "grid-cols-3 lg:grid-cols-1", !choices.length && "min-h-12")}>
+            <div className={cn("mt-1 grid gap-1.5 lg:gap-2", twoRows ? "grid-cols-2" : "grid-cols-3 lg:grid-cols-1", !choices.length && (twoRows ? "min-h-[6.375rem]" : "min-h-12"))}>
               {choices.map((cca3, index) => {
                 const piece = selectedPiece!;
                 const open = piece.naming === "unknown" && !game.over;

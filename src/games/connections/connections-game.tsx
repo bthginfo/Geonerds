@@ -163,7 +163,7 @@ export function ConnectionsGame({ difficulty, practice, seed, recent, challenge,
                 return (
                   <button
                     key={candidate.cca3} type="button" disabled={answered !== null || out} onClick={() => choose(candidate)}
-                    className={cn(tileClass(right ? "right" : out ? (trying === candidate ? "wrong" : "rest") : answered ? "rest" : "open"), odd && step.candidates.length > 3 && index === step.candidates.length - 1 && "max-lg:col-span-2 max-lg:justify-self-center max-lg:w-[calc(50%-4px)]")}
+                    className={cn(tileClass(right ? "right" : out ? (trying === candidate ? "wrong" : "rest") : answered ? "rest" : "open"), odd && step.candidates.length > 3 && index === step.candidates.length - 1 && "max-lg:col-span-2 max-lg:justify-self-center max-lg:w-[calc(50%-4px)]", step.candidates.length > 4 && "lg:min-h-12 lg:py-1.5")}
                   >
                     <KeyHint index={index} plain={right || (out && trying === candidate)} />
                     <BoxFlag code={candidate.flag} width={40} height={30} />
@@ -172,14 +172,15 @@ export function ConnectionsGame({ difficulty, practice, seed, recent, challenge,
                 );
               })}
             </div>
-            {answered && (
+            {/* A tall result covers the question on a phone instead of pushing the chain; on a wide screen its place is kept free. */}
+            <div className="max-lg:flex max-lg:h-0 max-lg:flex-col max-lg:justify-end max-lg:self-end lg:min-h-[14.6rem]">{answered && (
               <AnswerDock
-                key={at} className="self-end lg:self-start" good={answered === "good"} title={answered === "lost" ? (de ? "Keine Leben mehr" : "Out of lives") : undefined}
+                key={at} className="max-lg:shrink-0" good={answered === "good"} title={answered === "lost" ? (de ? "Keine Leben mehr" : "Out of lives") : undefined}
                 answer={name(step.answer)} flag={step.answer.flag} place={step.answer} points={answered === "good" ? earned : undefined} streak={streak} last={answered === "lost" || at + 1 >= todo.length} onNext={next}
               >
                 <p>{linkFact(step, locale)}</p>
               </AnswerDock>
-            )}
+            )}</div>
           </div>
         </div>
       </div>

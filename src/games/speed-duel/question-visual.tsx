@@ -6,6 +6,7 @@ import { FlagImage } from "@/components/flag-image";
 import { capitalLabel } from "@/games/aliases";
 import { useT } from "@/i18n/I18nProvider";
 import { loadCountries, type CountryFeature } from "@/lib/geo";
+import { cn } from "@/lib/utils";
 import { questionCountry, type DuelQuestion } from "./engine";
 import { GLOBE_SIZE as SIZE, globePaths, type GlobePaths } from "./globe-paths";
 
@@ -47,7 +48,7 @@ function Outline({ d, label }: { d: string; label: string }) {
   );
 }
 function Capital({ name }: { name: string }) {
-  return <p className="break-words px-2 text-center text-3xl font-black leading-tight tracking-tight sm:text-4xl">{name}</p>;
+  return <p className={cn("max-w-full hyphens-auto break-words px-2 text-center font-display font-bold leading-none", name.length > 16 ? "text-4xl lg:text-6xl" : "text-5xl lg:text-7xl")}>{name}</p>;
 }
 
 export function QuestionVisual({ question }: { question: DuelQuestion }) {

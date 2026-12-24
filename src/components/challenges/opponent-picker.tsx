@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, ChevronDown, Loader2, Search, UsersRound, X } from "lucide-react";
+import { Check, Loader2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/I18nProvider";
 import { apiGeoChallengeUsers, type GeoChallengeUser } from "@/lib/challenge-online";
@@ -27,6 +27,7 @@ function directoryErrorMessage(error: DirectoryError, locale: Locale) {
   return locale === "de" ? "Die Spielerliste konnte nicht geladen werden. Bitte versuche es erneut." : "Could not load the player list. Please try again.";
 }
 
+/** One field for the opponent's name. While it is being filled in, matching players stand below it. */
 export function OpponentPicker(props: PickerProps) {
   const user = useAuth((state) => state.user);
   // A different account gets fresh directory state, even without a page navigation.
@@ -35,51 +36,37 @@ export function OpponentPicker(props: PickerProps) {
 
 function OpponentField({ value, onChange, disabled = false, userId, selfName }: PickerProps & { userId?: string; selfName?: string }) {
   const { locale } = useT();
+  const de = locale === "de";
   const id = useId();
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const [chosen, setPicked] = useState(Boolean(value));
+  const picked = chosen && Boolean(value);
   const [players, setPlayers] = useState<GeoChallengeUser[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState<"initial" | "more" | null>(null);
   const [error, setError] = useState<DirectoryError | null>(null);
-  const [selectedName, setSelectedName] = useState("");
-  const opponentRef = useRef<HTMLInputElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
-  const toggleRef = useRef<HTMLButtonElement>(null);
+  const field = useRef<HTMLInputElement>(null);
   const controllerRef = useRef<AbortController | null>(null);
-  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const requestSequence = useRef(0);
-  const queryRef = useRef("");
-  const selected = Boolean(selectedName && selectedName === value);
-
-  useEffect(() => {
-    if (open) searchRef.current?.focus();
-  }, [open]);
-
-  useEffect(() => () => {
-    requestSequence.current += 1;
-    controllerRef.current?.abort();
-    if (searchTimer.current !== null) clearTimeout(searchTimer.current);
-  }, []);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searched = useRef("");
 
   function cancelPending() {
-    requestSequence.current += 1;
     controllerRef.current?.abort();
     controllerRef.current = null;
-    if (searchTimer.current !== null) clearTimeout(searchTimer.current);
-    searchTimer.current = null;
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
   }
 
-  async function loadPlayers(requestQuery: string, cursor: string | null) {
-    if (!userId || useAuth.getState().user?.id !== userId || controllerRef.current || requestQuery !== queryRef.current) return;
+  async function loadPlayers(query: string, cursor: string | null) {
+    if (!userId) return;
+    cancelPending();
     const controller = new AbortController();
-    const sequence = ++requestSequence.current;
     controllerRef.current = controller;
+    searched.current = query;
     setLoading(cursor ? "more" : "initial");
     setError(null);
-    const isCurrent = () => !controller.signal.aborted && sequence === requestSequence.current && useAuth.getState().user?.id === userId && requestQuery === queryRef.current;
+    const isCurrent = () => !controller.signal.aborted && useAuth.getState().user?.id === userId;
     try {
-      const result = await apiGeoChallengeUsers({ query: requestQuery, cursor, signal: controller.signal });
+      const result = await apiGeoChallengeUsers({ query, cursor, signal: controller.signal });
       if (!isCurrent()) return;
       if (result.error || !result.configured) {
         setError({ code: result.error ?? "not_configured", cursor, retryAfter: result.retryAfter });
@@ -107,106 +94,81 @@ function OpponentField({ value, onChange, disabled = false, userId, selfName }: 
     }
   }
 
-  function closePicker(focusToggle = true) {
-    cancelPending();
-    setOpen(false);
-    setLoading(null);
-    if (focusToggle) toggleRef.current?.focus();
-  }
+  // The first players show as soon as the field does.
+  useEffect(() => {
+    if (!value) timer.current = setTimeout(() => void loadPlayers("", null), 0);
+    return cancelPending;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  function togglePicker() {
-    if (disabled || !userId) return;
-    if (open) { closePicker(); return; }
+  function type(next: string) {
     cancelPending();
-    queryRef.current = "";
-    setQuery("");
-    setPlayers([]);
-    setNextCursor(null);
-    setError(null);
-    setOpen(true);
-    void loadPlayers("", null);
-  }
-
-  function searchPlayers(nextQuery: string) {
-    cancelPending();
-    queryRef.current = nextQuery;
-    setQuery(nextQuery);
-    setPlayers([]);
-    setNextCursor(null);
-    setError(null);
+    setPicked(false);
+    onChange(next);
     setLoading("initial");
-    searchTimer.current = setTimeout(() => {
-      searchTimer.current = null;
-      void loadPlayers(nextQuery, null);
-    }, 280);
+    timer.current = setTimeout(() => void loadPlayers(next.trim(), null), 280);
   }
 
-  function selectPlayer(name: string) {
-    if (disabled || loading === "initial" || useAuth.getState().user?.id !== userId) return;
+  function pick(name: string) {
+    if (disabled) return;
+    cancelPending();
+    setLoading(null);
     onChange(name);
-    setSelectedName(name);
-    closePicker(false);
-    opponentRef.current?.focus();
+    setPicked(true);
+    field.current?.focus();
   }
 
+  const nobody = !loading && !error && !players.length;
   return <div className="min-w-0">
-    <label htmlFor={`${id}-opponent`} className="block text-[15px] font-semibold">{locale === "de" ? "Benutzername deines Gegenübers" : "Your opponent’s username"}</label>
-    <input
-      ref={opponentRef}
-      id={`${id}-opponent`}
-      name="opponentName"
-      autoComplete="off"
-      autoCapitalize="none"
-      required
-      minLength={2}
-      maxLength={20}
-      disabled={disabled}
-      value={value}
-      onChange={(event) => { setSelectedName(""); onChange(event.target.value); }}
-      aria-describedby={`${id}-help`}
-      className="geo-control mt-2 w-full min-w-0"
-      placeholder={locale === "de" ? "z. B. AtlasFan" : "e.g. AtlasFan"}
-    />
-    <p id={`${id}-help`} className="mt-1.5 text-[13px] leading-snug text-muted-foreground">{locale === "de" ? "Nutze den bestehenden GeoNerds-Kontonamen, keine E-Mail-Adresse." : "Use an existing GeoNerds account name, not an email address."}</p>
-    <Button ref={toggleRef} type="button" variant="outline" disabled={disabled || !userId} aria-expanded={open} aria-controls={`${id}-directory`} onClick={togglePicker} className="mt-2 h-auto min-h-11 max-w-full gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold leading-snug">
-      <UsersRound aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />
-      <span className="min-w-0 whitespace-normal text-left">{open ? (locale === "de" ? "Spielerliste schließen" : "Close player list") : (locale === "de" ? "Aus Spielerliste wählen" : "Choose from players")}</span>
-      <ChevronDown aria-hidden="true" className={cn("h-4 w-4 shrink-0 transition-transform", open && "rotate-180")} />
-    </Button>
-    <p role="status" aria-live="polite" className={cn("break-words text-[13px] leading-snug text-primary", selected && "mt-2")}>
-      {selected ? (locale === "de" ? `${selectedName} ausgewählt. Die Einladung ist noch nicht gesendet.` : `${selectedName} selected. The invitation has not been sent.`) : ""}
+    <label htmlFor={`${id}-opponent`} className="block text-[15px] font-semibold">{de ? "Benutzername deines Gegenübers" : "Your opponent’s username"}</label>
+    <div className="relative mt-2">
+      <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <input
+        ref={field}
+        id={`${id}-opponent`}
+        name="opponentName"
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        enterKeyHint="search"
+        required
+        minLength={2}
+        maxLength={20}
+        disabled={disabled}
+        value={value}
+        onChange={(event) => type(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || picked || !players.length) return;
+          event.preventDefault();
+          pick((players.find((player) => player.name.toLocaleLowerCase() === value.trim().toLocaleLowerCase()) ?? players[0]).name);
+        }}
+        aria-describedby={`${id}-status`}
+        className="geo-control w-full min-w-0 pl-10 pr-10"
+        placeholder={de ? "Name suchen" : "Search for a name"}
+      />
+      {loading ? <Loader2 aria-hidden="true" className="absolute right-3.5 top-1/2 -mt-2 h-4 w-4 animate-spin text-muted-foreground" />
+        : picked && <Check aria-hidden="true" strokeWidth={3} className="absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-success" />}
+    </div>
+    <p id={`${id}-status`} role="status" className={cn("text-[13px] leading-snug text-muted-foreground", picked || nobody ? "mt-2" : "sr-only")}>
+      {picked ? (de ? "Ausgewählt. Die Einladung schickst du unten ab." : "Selected. Send the invitation below.")
+        : loading ? (de ? "Spieler werden geladen" : "Loading players")
+          : nobody ? (value ? (de ? "Kein Konto mit diesem Namen." : "No account with this name.") : (de ? "Noch keine anderen Konten." : "No other accounts yet."))
+            : error ? "" : (de ? `${players.length} Spieler gefunden` : `${players.length} players found`)}
     </p>
 
-    {open && <section id={`${id}-directory`} aria-labelledby={`${id}-title`} className="mt-3 min-w-0 rounded-2xl bg-muted/50 p-3.5">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 pt-1"><h3 id={`${id}-title`} className="font-display text-lg font-bold leading-tight">{locale === "de" ? "Spieler auswählen" : "Choose a player"}</h3><p className="mt-1 text-[13px] leading-snug text-muted-foreground">{locale === "de" ? "Alle Konten, alphabetisch" : "All accounts, A–Z"}</p></div>
-        <Button type="button" variant="ghost" size="icon" disabled={disabled} onClick={() => closePicker()} aria-label={locale === "de" ? "Spielerliste schließen" : "Close player list"} className="-mr-1 -mt-1 shrink-0"><X aria-hidden="true" className="h-4 w-4" /></Button>
-      </div>
-      <label htmlFor={`${id}-search`} className="mt-3 block text-sm font-semibold">{locale === "de" ? "Nach Benutzername suchen" : "Search by username"}</label>
-      <div className="relative mt-1.5">
-        <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" />
-        <input ref={searchRef} id={`${id}-search`} type="search" autoComplete="off" autoCapitalize="none" maxLength={20} disabled={disabled} value={query} onChange={(event) => searchPlayers(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.stopPropagation(); } if (event.key === "Escape") { event.preventDefault(); closePicker(); } }} placeholder={locale === "de" ? "Name oder Teil des Namens" : "Name or part of a name"} className="geo-control w-full min-w-0 pl-9" />
-      </div>
-
-      <p role="status" aria-live="polite" className="mt-3 flex min-h-4 items-center gap-1.5 text-[13px] leading-snug text-muted-foreground">
-        {loading && <Loader2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 animate-spin" />}
-        {loading === "initial" ? (locale === "de" ? "Spieler werden geladen…" : "Loading players…") : loading === "more" ? (locale === "de" ? "Weitere Spieler werden geladen…" : "Loading more players…") : error ? "" : players.length ? (locale === "de" ? `${players.length} Spieler geladen` : `${players.length} players loaded`) : (query ? (locale === "de" ? "Keine passenden Konten gefunden. Versuche einen anderen Namen." : "No matching accounts. Try a different name.") : (locale === "de" ? "Noch keine anderen Konten gefunden." : "No other accounts found yet."))}
-      </p>
-      {players.length > 0 && <ul aria-label={locale === "de" ? "Verfügbare Spieler" : "Available players"} aria-busy={loading !== null} className="mt-2 max-h-64 space-y-1 overflow-y-auto overscroll-contain p-1">
-        {players.map((player) => <li key={player.name}>
-          <button type="button" disabled={disabled || loading === "initial"} aria-pressed={Boolean(selected && selectedName === player.name)} onClick={() => selectPlayer(player.name)} className={cn("flex min-h-11 w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50", selected && selectedName === player.name ? "border-primary bg-card" : "border-transparent bg-card")}>
-            <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-bold text-muted-foreground">{Array.from(player.name.trim())[0]?.toLocaleUpperCase(locale)}</span>
-            <span className="min-w-0 flex-1 break-words text-[15px] font-semibold [overflow-wrap:anywhere]">{player.name}</span>
-            {selected && selectedName === player.name && <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />}
-          </button>
-        </li>)}
-      </ul>}
-      {error && <div className="mt-2 rounded-xl bg-danger/10 p-3">
-        <p role="alert" className="text-sm leading-snug text-danger">{directoryErrorMessage(error, locale)}</p>
-        <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">{locale === "de" ? "Du kannst den Kontonamen weiterhin direkt eintragen." : "You can still enter the account name directly."}</p>
-        <Button type="button" variant="outline" disabled={disabled || loading !== null} onClick={() => void loadPlayers(query, error.cursor)} className="mt-2 h-auto min-h-11 w-full rounded-xl px-3 py-2 text-sm">{locale === "de" ? "Erneut laden" : "Try again"}</Button>
-      </div>}
-      {nextCursor && !error && <Button type="button" variant="outline" disabled={disabled || loading !== null} onClick={() => void loadPlayers(query, nextCursor)} className="mt-2 h-auto min-h-11 w-full rounded-xl px-3 py-2 text-sm">{loading === "more" ? (locale === "de" ? "Wird geladen…" : "Loading…") : (locale === "de" ? "Weitere Spieler laden" : "Load more players")}</Button>}
-    </section>}
+    {!picked && players.length > 0 && !error && <ul aria-label={de ? "Spieler" : "Players"} aria-busy={loading !== null} className={cn("mt-2 max-h-[17rem] overflow-y-auto overscroll-contain rounded-2xl bg-muted/60 p-1.5 transition-opacity", loading === "initial" && "opacity-50")}>
+      {players.map((player) => <li key={player.name}>
+        <button type="button" disabled={disabled || loading === "initial"} onClick={() => pick(player.name)} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 py-1.5 text-left transition-colors hover:bg-card focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+          <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-card text-sm font-bold text-muted-foreground">{Array.from(player.name.trim())[0]?.toLocaleUpperCase(locale)}</span>
+          <span className="min-w-0 flex-1 text-[15px] font-semibold [overflow-wrap:anywhere]">{player.name}</span>
+        </button>
+      </li>)}
+      {nextCursor && <li><Button type="button" variant="ghost" disabled={disabled || loading !== null} onClick={() => void loadPlayers(searched.current, nextCursor)} className="w-full text-primary">{loading === "more" ? (de ? "Wird geladen…" : "Loading…") : (de ? "Mehr anzeigen" : "Show more")}</Button></li>}
+    </ul>}
+    {error && <div className="mt-2 rounded-xl bg-danger/10 p-3">
+      <p role="alert" className="text-sm leading-snug text-danger">{directoryErrorMessage(error, locale)}</p>
+      <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">{de ? "Du kannst den Namen trotzdem eintragen." : "You can still enter the name."}</p>
+      <Button type="button" variant="outline" disabled={disabled || loading !== null} onClick={() => void loadPlayers(searched.current, error.cursor)} className="mt-2 w-full">{de ? "Erneut laden" : "Try again"}</Button>
+    </div>}
   </div>;
 }

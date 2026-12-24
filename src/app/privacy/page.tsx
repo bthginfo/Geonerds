@@ -60,12 +60,12 @@ export default function PrivacyPage() {
                 anfragen.
               </p>
               <p>
-                Für Herausforderungen zwischen registrierten Konten speichern wir Einladungsdaten,
+                Für Duelle zwischen registrierten Konten speichern wir Einladungsdaten,
                 Spielversuche und Ergebnisse sowie kontobezogene Benachrichtigungen. Die Liste offener
-                Herausforderungen zeigt deinen gewählten Benutzernamen. Über einen Einladungslink
+                Duelle zeigt deinen gewählten Benutzernamen. Über einen Einladungslink
                 können Gäste mit einem Spitznamen mitspielen; ihr Alias und Ergebnis werden für dieses
-                Duell gespeichert. Ein technisch notwendiges HttpOnly-Cookie, das nur für diese
-                Herausforderung gilt und bis zu sieben Tage gültig ist, ermöglicht den Gastzugang.
+                Duell gespeichert. Ein technisch notwendiges HttpOnly-Cookie, das nur für dieses
+                Duell gilt und bis zu sieben Tage gültig ist, ermöglicht den Gastzugang.
                 Kehre im selben Browser zurück. Gastspiele erhalten keinen Eintrag in öffentlichen
                 Bestenlisten.
               </p>
@@ -157,10 +157,10 @@ export default function PrivacyPage() {
                 anonymous. You may request deletion of your account at any time by email.
               </p>
               <p>
-                Registered-account challenges store invitation metadata, attempts and results, and
-                account notifications. The open challenge lobby displays your chosen username.
+                For duels between registered accounts we store invitation data, attempts and results,
+                and account notifications. The list of open duels shows your chosen username.
                 Invitation-link guests can join with a nickname; their alias and result are stored
-                for that duel. An essential HttpOnly cookie, scoped to that challenge and valid for up
+                for that duel. An essential HttpOnly cookie, scoped to that duel and valid for up
                 to seven days, provides guest access. Return in the same browser. Guest games do not
                 receive entries in public leaderboards.
               </p>
