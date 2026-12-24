@@ -40,7 +40,7 @@ export function GameTile({ game, meta = {}, className, sizes, eager }: { game: G
       <div className="relative flex h-full flex-col @min-[19rem]:min-h-52 @min-[19rem]:justify-end @min-[19rem]:overflow-hidden @min-[19rem]:rounded-3xl @min-[19rem]:text-white">
         <GameArt game={game} sizes={sizes} eager={eager} className="geo-cover aspect-[16/10] shrink-0 rounded-2xl @min-[19rem]:!absolute @min-[19rem]:inset-0 @min-[19rem]:aspect-auto @min-[19rem]:rounded-3xl" />
         <span aria-hidden className="absolute inset-x-0 bottom-0 hidden h-3/4 bg-gradient-to-t from-black/85 via-black/45 to-transparent @min-[19rem]:block" />
-        {meta.isNew && <span className="absolute left-2 top-2 rounded-full bg-white px-2 py-0.5 text-[11px] font-bold leading-4 text-slate-900 shadow-sm">{locale === "de" ? "Neu" : "New"}</span>}
+        {meta.isNew && <span className="absolute left-2 top-2 rounded-full bg-white px-2 py-0.5 text-xs font-bold leading-4 text-slate-900 shadow-sm">{locale === "de" ? "Neu" : "New"}</span>}
         <div className="relative pt-2.5 @min-[19rem]:p-4 lg:@min-[19rem]:p-5">
           <h3 className="text-pretty font-display text-[17px] font-bold leading-[1.15] group-hover:text-primary @min-[19rem]:text-2xl @min-[19rem]:leading-[1.05] @min-[19rem]:group-hover:text-white">{t(`games.${game.id}.name`)}</h3>
           <p className="mt-1 text-pretty text-[13px] leading-snug text-muted-foreground @min-[19rem]:max-w-md @min-[19rem]:text-sm @min-[19rem]:text-white/90">{t(`games.${game.id}.short`)}</p>

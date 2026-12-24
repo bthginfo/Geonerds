@@ -127,7 +127,7 @@ export default function Home() {
         {(themed || newest.length > 0) && (
           <div className={themed && newest.length > 0 ? "grid gap-x-5 gap-y-12 lg:grid-cols-2" : ""}>
             {themed && (
-              <Shelf id="season-title" title={themed.name[locale]} action={season === "holiday" ? (de ? "Bis 30. Dezember" : "Until December 30") : (de ? "Bis 2. Januar" : "Until January 2")}>
+              <Shelf id="season-title" title={themed.name[locale]} action={season === "holiday" ? (de ? "Bis 30. Dezember" : "Until 30 December") : (de ? "Bis 2. Januar" : "Until 2 January")}>
                 {season === "newyear" && <NewYearTicker />}
                 <div className="grid grid-cols-2 gap-3 lg:gap-5">{configs(themed.games).map((game) => <GameTile key={game.id} game={game} meta={metaFor(game)} />)}</div>
               </Shelf>

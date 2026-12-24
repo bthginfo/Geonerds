@@ -7,7 +7,8 @@ import {
 } from "lucide-react";
 import type { Locale } from "./types";
 import type { ScoreEntry } from "./leaderboard/types";
-import { CONTINENTS, DEX_POOL, dexStateOf } from "./dex";
+import { COUNTRIES } from "@/data/countries";
+import { CONTINENTS, dexStateOf } from "./dex-state";
 import { PERMANENT_GAMES } from "@/games/registry";
 import type { ProgressionData } from "./progression";
 import { CONTRIBUTOR_BADGE_ID, GAME_CREATOR_BADGE_ID } from "./community-rewards";
@@ -109,7 +110,7 @@ export function computeStats(
   let dexUnlocked = 0;
   let dexResearched = 0;
   let dexMastered = 0;
-  for (const c of DEX_POOL) {
+  for (const c of COUNTRIES) {
     const st = dexStateOf(dexHits[c.cca3]);
     if (st === "mastered") {
       dexMastered++;
@@ -131,7 +132,7 @@ export function computeStats(
   const dexDiscoveredRegions: string[] = [];
   const dexByRegion: Record<string, number> = {};
   for (const region of CONTINENTS) {
-    const list = DEX_POOL.filter((c) => c.region === region);
+    const list = COUNTRIES.filter((c) => c.region === region);
     if (!list.length) continue;
     const allUnlocked = list.every((c) => ["unlocked", "mastered"].includes(dexStateOf(dexHits[c.cca3])));
     dexByRegion[region] = list.filter((c) => dexStateOf(dexHits[c.cca3]) !== "locked").length;
@@ -179,7 +180,7 @@ export function computeStats(
     dexUnlocked,
     dexResearched,
     dexMastered,
-    dexTotal: DEX_POOL.length,
+    dexTotal: COUNTRIES.length,
     dexUnlockedRegions,
     dexDiscoveredRegions,
     dexByRegion,
@@ -329,16 +330,16 @@ export const BADGES: Badge[] = [
   { id: "dex25", icon: Compass, name: { en: "Pathmaker", de: "Wegbereiter" }, desc: { en: "Discover 25 countries", de: "Entdecke 25 Länder" }, ...goal((s) => s.dexDiscovered, 25) },
   { id: "dex50", icon: Globe2, name: { en: "Globe Collector", de: "Globussammler" }, desc: { en: "Discover 50 countries", de: "Entdecke 50 Länder" }, ...goal((s) => s.dexDiscovered, 50) },
   { id: "dex100", icon: Globe2, name: { en: "World Curator", de: "Weltkurator" }, desc: { en: "Discover 100 countries", de: "Entdecke 100 Länder" }, ...goal((s) => s.dexDiscovered, 100) },
-  { id: "dexAll", icon: Crown, name: { en: "Whole Wide World", de: "Die ganze Welt" }, desc: { en: "Discover every country", de: "Entdecke jedes Land" }, ...goal((s) => s.dexDiscovered, DEX_POOL.length) },
+  { id: "dexAll", icon: Crown, name: { en: "Whole Wide World", de: "Die ganze Welt" }, desc: { en: "Discover every country", de: "Entdecke jedes Land" }, ...goal((s) => s.dexDiscovered, COUNTRIES.length) },
   { id: "dexUnlock25", icon: Gem, name: { en: "Curator", de: "Kurator" }, desc: { en: "Fully unlock 25 countries", de: "25 Länder komplett freispielen" }, ...goal((s) => s.dexUnlocked, 25) },
   { id: "dexUnlock100", icon: Diamond, name: { en: "Master Collector", de: "Meistersammler" }, desc: { en: "Fully unlock 100 countries", de: "100 Länder komplett freispielen" }, ...goal((s) => s.dexUnlocked, 100) },
-  { id: "dexUnlockAll", icon: Crown, name: { en: "Living Atlas", de: "Lebendes Lexikon" }, desc: { en: "Fully unlock every country", de: "Jedes Land komplett freispielen" }, ...goal((s) => s.dexUnlocked, DEX_POOL.length) },
+  { id: "dexUnlockAll", icon: Crown, name: { en: "Living Atlas", de: "Lebendes Lexikon" }, desc: { en: "Fully unlock every country", de: "Jedes Land komplett freispielen" }, ...goal((s) => s.dexUnlocked, COUNTRIES.length) },
   // Per-continent (discover all + master all)
-  { id: "regionEurope", icon: Flag, name: { en: "Europe Explored", de: "Europa erkundet" }, desc: { en: "Discover all of Europe", de: "Ganz Europa entdecken" }, ...goal((s) => s.dexByRegion["Europe"] ?? 0, DEX_POOL.filter((country) => country.region === "Europe").length) },
-  { id: "regionAsia", icon: Flag, name: { en: "Asia Explored", de: "Asien erkundet" }, desc: { en: "Discover all of Asia", de: "Ganz Asien entdecken" }, ...goal((s) => s.dexByRegion["Asia"] ?? 0, DEX_POOL.filter((country) => country.region === "Asia").length) },
-  { id: "regionAfrica", icon: Flag, name: { en: "Africa Explored", de: "Afrika erkundet" }, desc: { en: "Discover all of Africa", de: "Ganz Afrika entdecken" }, ...goal((s) => s.dexByRegion["Africa"] ?? 0, DEX_POOL.filter((country) => country.region === "Africa").length) },
-  { id: "regionAmericas", icon: Flag, name: { en: "Americas Explored", de: "Amerika erkundet" }, desc: { en: "Discover all of the Americas", de: "Ganz Amerika entdecken" }, ...goal((s) => s.dexByRegion["Americas"] ?? 0, DEX_POOL.filter((country) => country.region === "Americas").length) },
-  { id: "regionOceania", icon: Flag, name: { en: "Oceania Explored", de: "Ozeanien erkundet" }, desc: { en: "Discover all of Oceania", de: "Ganz Ozeanien entdecken" }, ...goal((s) => s.dexByRegion["Oceania"] ?? 0, DEX_POOL.filter((country) => country.region === "Oceania").length) },
+  { id: "regionEurope", icon: Flag, name: { en: "Europe Explored", de: "Europa erkundet" }, desc: { en: "Discover all of Europe", de: "Ganz Europa entdecken" }, ...goal((s) => s.dexByRegion["Europe"] ?? 0, COUNTRIES.filter((country) => country.region === "Europe").length) },
+  { id: "regionAsia", icon: Flag, name: { en: "Asia Explored", de: "Asien erkundet" }, desc: { en: "Discover all of Asia", de: "Ganz Asien entdecken" }, ...goal((s) => s.dexByRegion["Asia"] ?? 0, COUNTRIES.filter((country) => country.region === "Asia").length) },
+  { id: "regionAfrica", icon: Flag, name: { en: "Africa Explored", de: "Afrika erkundet" }, desc: { en: "Discover all of Africa", de: "Ganz Afrika entdecken" }, ...goal((s) => s.dexByRegion["Africa"] ?? 0, COUNTRIES.filter((country) => country.region === "Africa").length) },
+  { id: "regionAmericas", icon: Flag, name: { en: "Americas Explored", de: "Amerika erkundet" }, desc: { en: "Discover all of the Americas", de: "Ganz Amerika entdecken" }, ...goal((s) => s.dexByRegion["Americas"] ?? 0, COUNTRIES.filter((country) => country.region === "Americas").length) },
+  { id: "regionOceania", icon: Flag, name: { en: "Oceania Explored", de: "Ozeanien erkundet" }, desc: { en: "Discover all of Oceania", de: "Ganz Ozeanien entdecken" }, ...goal((s) => s.dexByRegion["Oceania"] ?? 0, COUNTRIES.filter((country) => country.region === "Oceania").length) },
   { id: "regionMaster1", icon: Medal, name: { en: "Continent Master", de: "Kontinent-Meister" }, desc: { en: "Fully unlock a whole continent", de: "Einen ganzen Kontinent freispielen" }, ...goal((s) => s.dexUnlockedRegions.length, 1) },
   { id: "regionMasterAll", icon: Crown, name: { en: "Five Continents", de: "Fünf Kontinente" }, desc: { en: "Fully unlock every continent", de: "Jeden Kontinent freispielen" }, ...goal((s) => s.dexUnlockedRegions.length, CONTINENTS.length) },
   // Strategic game and deeper collection chains.

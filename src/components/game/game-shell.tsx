@@ -11,7 +11,7 @@ import { apiStartRun } from "@/lib/online";
 import { submitScore } from "@/lib/score-outbox";
 import { useAuth } from "@/store/auth";
 import { useDex } from "@/store/dex";
-import { dexStateOf } from "@/lib/dex";
+import { dexStateOf } from "@/lib/dex-state";
 import { levelFromXp } from "@/lib/level";
 import { earnedIds } from "@/lib/badges";
 import { ResultScreen, type ResultWrap } from "./result-screen";

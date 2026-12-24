@@ -39,7 +39,7 @@ export function MidnightChaseGame(handlers: PlayHandlers) {
   const nameOf = (city: ZoneCity) => city[locale];
   const lang = locale === "de" ? "de-DE" : "en-GB";
   const timeIn = (city: ZoneCity, at: number) => new Intl.DateTimeFormat(lang, { timeZone: city.zone, hour: "2-digit", minute: "2-digit" }).format(at);
-  const dayIn = (city: ZoneCity, at: number) => new Intl.DateTimeFormat(lang, { timeZone: city.zone, weekday: "long", day: "numeric", month: "long" }).format(at);
+  const dayIn = (city: ZoneCity, at: number) => new Intl.DateTimeFormat(lang, { timeZone: city.zone, weekday: "short", day: "numeric", month: "long" }).format(at);
   const [first, ...rest] = CLOCKS[locale].map((name) => ZONE_CITIES.find((c) => c.en === name)!);
   const taken = new Set(round.options.map((c) => newYearIn(c.zone, year)));
   const clock = [first, ...rest].find((c) => !taken.has(newYearIn(c.zone, year))) ?? first;
@@ -88,7 +88,8 @@ export function MidnightChaseGame(handlers: PlayHandlers) {
         {!handlers.practice && <ScorePill value={log.score} />}
       </GameTopBar>
       {handlers.practice ? <ProgressBar value={log.marks.length / total} /> : <TimeBar left={left} limit={seconds} paused={picked !== null} />}
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-3 px-3 pb-3 pt-3 sm:px-4 lg:justify-center">
+      {/* On a computer as wide as the height allows, so that the answer never covers the cities. */}
+      <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-3 px-3 pb-3 pt-3 sm:px-4 lg:max-w-[clamp(38rem,calc((100dvh-30.5rem)*2.2+2rem),56rem)] lg:justify-center">
         <div className="flex items-center gap-3">
           {/* The clock at home: the whole question hangs on it. */}
           <div className="shrink-0 rounded-2xl bg-slate-950 px-3 py-1.5 text-center ring-1 ring-inset ring-white/15">
@@ -111,7 +112,7 @@ export function MidnightChaseGame(handlers: PlayHandlers) {
             points={handlers.practice ? 0 : gained} streak={log.streak} last={log.complete} onNext={forward}
           />
         )}
-      </main>
+      </div>
     </div>
   );
 }

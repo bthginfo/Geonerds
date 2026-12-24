@@ -227,7 +227,7 @@ export function SkyCourierGame(handlers: PlayHandlers) {
                 <motion.div key={job.city.en} initial={reduced ? false : { opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={reduced ? undefined : { opacity: 0, x: -40 }} transition={{ duration: 0.28 }} className="flex min-w-0 flex-1 items-center gap-3">
                   <FlagImage code={getCountryByCca3(job.city.cca3)?.flag ?? ""} alt="" className="w-12 shrink-0 rounded-md" />
                   <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-1.5 text-[13px] font-medium leading-tight text-slate-300"><Package className="h-3.5 w-3.5 shrink-0" aria-hidden /><span className="truncate">{t("skycourier.deliver", { country: country(job.city) })}</span></p>
+                    <p className="flex items-center gap-1.5 text-[13px] font-medium leading-tight text-slate-300"><Package className="h-3.5 w-3.5 shrink-0" aria-hidden /><span className="truncate">{country(job.city).length > 14 ? country(job.city) : t("skycourier.deliver", { country: country(job.city) })}</span></p>
                     <p className="break-words font-display text-[26px] font-bold leading-none text-white">{name(job.city)}</p>
                   </div>
                 </motion.div>

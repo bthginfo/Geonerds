@@ -14,7 +14,7 @@ import { getGame } from "@/games/registry";
 import { gameStyle } from "@/games/look";
 import { apiActGeoChallenge, apiGeoChallenges, apiGeoOpenChallenges } from "@/lib/challenge-online";
 import type { GeoChallenge, GeoChallengeAction } from "@/lib/challenges";
-import { cn } from "@/lib/utils";
+import { cn, dateLocale } from "@/lib/utils";
 import { CHALLENGE_CHANGED_EVENT, notifyChallengeMutation } from "@/hooks/use-challenge-notifications";
 import { challengeBotLabel, challengeError, challengeRoundsLabel, isBotChallenge } from "./challenge-ui";
 import { ChallengeForm } from "./challenge-form";
@@ -217,7 +217,7 @@ function ChallengeCard({ challenge, busy, busyHere, onAct }: { challenge: GeoCha
   const rival = challenge.opponentName;
   const de = locale === "de";
   const unranked = bot ? `${de ? "Stärke" : "Strength"} ${challengeBotLabel(challenge, locale).toLocaleLowerCase(locale)}` : challenge.viewerIsGuest || challenge.opponentIsGuest ? (de ? "Gastspiel ohne Wertung" : "Unranked guest game") : "";
-  const due = new Date(challenge.expiresAt).toLocaleDateString(locale, { day: "numeric", month: "short" });
+  const due = new Date(challenge.expiresAt).toLocaleDateString(dateLocale(locale), { day: "numeric", month: "short" });
   return <article className="min-w-0 rounded-3xl bg-card p-4 ring-1 ring-inset ring-border/60">
     <div className="flex min-w-0 items-start gap-3">
       <CoverArt id={challenge.gameId} gradient={getGame(challenge.gameId)?.gradient} sizes="112px" className="h-16 w-[6.4rem] shrink-0 rounded-xl" />

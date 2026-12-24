@@ -16,7 +16,7 @@ import { DAILY_COUNT, WEEKLY_COUNT, dateKey, msUntilNextWeek, msUntilTomorrow, s
 import { scoreStore } from "@/lib/leaderboard/local";
 import { trackPlay } from "@/lib/play-stats-client";
 import { sound } from "@/lib/sound";
-import { cn, formatNumber } from "@/lib/utils";
+import { cn, dateLocale, formatNumber } from "@/lib/utils";
 import { useDaily } from "@/store/daily";
 import { useDex } from "@/store/dex";
 import { useWeekly } from "@/store/weekly";
@@ -172,8 +172,8 @@ function History({ kind, results, period }: { kind: Kind; results: Record<string
     const key = daily ? dateKey(date) : weekKey(date);
     return {
       key, result: results[key], current: key === period,
-      label: daily ? date.toLocaleDateString(locale, { weekday: "short" }).slice(0, 2) : `${de ? "KW" : "W"} ${Number(key.slice(-2))}`,
-      name: daily ? date.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" }) : `${de ? "Kalenderwoche" : "Week"} ${Number(key.slice(-2))}`,
+      label: daily ? date.toLocaleDateString(dateLocale(locale), { weekday: "short" }).slice(0, 2) : `${de ? "KW" : "W"} ${Number(key.slice(-2))}`,
+      name: daily ? date.toLocaleDateString(dateLocale(locale), { weekday: "long", day: "numeric", month: "long" }) : `${de ? "Kalenderwoche" : "Week"} ${Number(key.slice(-2))}`,
     };
   });
   const streak = daily ? streakFromDates(Object.keys(results)) : 0;

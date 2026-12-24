@@ -16,7 +16,7 @@ const ICONS: Record<ClueIcon, LucideIcon> = {
 export function ClueBox({ clue, on = false, className }: { clue: GridConstraint; on?: boolean; className?: string }) {
   const { locale } = useT();
   const { icon, flag, main, sub, subFirst } = clueParts(clue, locale), Icon = icon && ICONS[icon];
-  const small = sub && <span className={cn("block text-[11px] font-semibold leading-[1.1] lg:text-[13px]", subFirst ? "mb-0.5" : "mt-0.5 lg:mt-1", on ? "text-primary-foreground/85" : "text-muted-foreground")}>{sub}</span>;
+  const small = sub && <span className={cn("block text-xs font-semibold leading-[1.1] lg:text-[13px]", subFirst ? "mb-0.5" : "mt-0.5 lg:mt-1", on ? "text-primary-foreground/85" : "text-muted-foreground")}>{sub}</span>;
   return (
     <div className={cn("flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center transition-colors lg:gap-1.5 lg:rounded-2xl", on ? "bg-primary text-primary-foreground" : "bg-primary/10 text-foreground", className)}>
       {flag ? <FlagImage code={flag} className="w-6 shrink-0 rounded-[3px] lg:w-9" /> : Icon && <Icon className={cn("h-4.5 w-4.5 shrink-0 lg:h-6 lg:w-6", !on && "text-primary")} aria-hidden />}
@@ -84,7 +84,7 @@ export function GridBoard({ puzzle, answers, examples, left, selected, latest, w
               ) : (
                 <span key={wrong?.index === index ? wrong.id : "open"} className="text-muted-foreground">
                   <span className={cn("block font-display text-[22px] font-bold leading-none lg:text-3xl lg:leading-none", selected === index ? "text-primary" : "text-foreground/65")}>{count}</span>
-                  <span className="block text-[11px] font-semibold leading-tight lg:text-[13px]">{de ? "möglich" : "possible"}</span>
+                  <span className="block text-xs font-semibold leading-tight lg:text-[13px]">{de ? "möglich" : "possible"}</span>
                 </span>
               )}
             </button>

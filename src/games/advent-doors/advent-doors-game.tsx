@@ -59,7 +59,8 @@ export function AdventDoorsGame(handlers: PlayHandlers) {
     setOpen(null); setPicked(null); setHinted(false);
   }
 
-  return <div className="flex flex-1 flex-col">
+  // Clipped, because a swinging door is wider than the screen for a moment.
+  return <div className="flex flex-1 flex-col overflow-clip">
     <GameTopBar title={t("games.advent-doors.name")} onExit={handlers.onExit} leave={log.leave}>
       <RoundPill current={Math.min(total, log.marks.length + Number(open !== null && !picked))} total={total} />
       <StreakPill value={log.streak} />
@@ -69,19 +70,19 @@ export function AdventDoorsGame(handlers: PlayHandlers) {
     {door && open !== null ? (
       <motion.div key={open} ref={panel} tabIndex={-1} initial={reduced ? false : { opacity: 0, rotateY: -70 }} animate={{ opacity: 1, rotateY: 0 }} transition={{ duration: 0.35 }} style={{ transformPerspective: 1100, transformOrigin: "left center" }} className="play-stage outline-none">
         <section aria-labelledby="door-title" className="flex flex-1 flex-col overflow-hidden rounded-3xl bg-card shadow-lg ring-1 ring-inset ring-border/50 lg:min-h-96">
-          <div className={cn("relative grid flex-1 place-items-center py-4", PAPER[open % PAPER.length])}>
+          <div className={cn("relative grid flex-1 place-items-center", picked ? "py-2.5 lg:py-4" : "py-4", PAPER[open % PAPER.length])}>
             <span aria-hidden className="absolute inset-2.5 rounded-2xl border border-dashed border-current opacity-35" />
-            <span aria-hidden className="text-[clamp(4rem,16dvh,8rem)] leading-none drop-shadow-lg">{door.custom.icon}</span>
+            <span aria-hidden className={cn("leading-none drop-shadow-lg lg:text-[clamp(4rem,16dvh,8rem)]", picked ? "text-[2.75rem]" : "text-[clamp(4rem,16dvh,8rem)]")}>{door.custom.icon}</span>
             <h2 id="door-title" className="absolute left-5 top-4 font-display text-4xl font-bold leading-none"><span className="sr-only">{t("adventdoors.door", { n: open + 1 })}</span><span aria-hidden>{open + 1}</span></h2>
           </div>
-          <div className="px-5 pb-4 pt-4">
-            <p className="text-pretty text-lg font-semibold leading-snug lg:text-xl">{door.custom.clue[locale]}</p>
+          <div className={cn("px-5", picked ? "py-3 lg:py-4" : "py-4")}>
+            <p className={cn("text-pretty font-semibold leading-snug lg:text-xl", picked ? "text-base" : "text-lg")}>{door.custom.clue[locale]}</p>
             {(hinted || picked) && <p className="mt-2.5 flex gap-2 text-sm leading-relaxed text-muted-foreground"><Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />{door.custom.hint[locale]}</p>}
             {!hinted && !picked && <Button variant="secondary" size="sm" className="mt-3 min-h-11 gap-2" onClick={() => setHinted(true)}><Lightbulb className="h-4 w-4" aria-hidden />{t(handlers.practice ? "adventdoors.hintPractice" : "adventdoors.hint")}</Button>}
           </div>
         </section>
         <div className="grid gap-3 pt-3 lg:pt-0">
-          <p className="text-sm font-semibold lg:font-display lg:text-2xl lg:font-bold">{t("adventdoors.where")}</p>
+          <p className={cn("text-sm font-semibold lg:font-display lg:text-2xl lg:font-bold", picked && "max-lg:sr-only")}>{t("adventdoors.where")}</p>
           <AnswerTiles options={door.options.map((id) => ({ id, label: nameOf(id), flag: flagOf(id), flagFirst: true }))} correctId={door.custom.cca3} picked={picked} answered={picked !== null} onPick={answer} />
           {picked && (
             <AnswerDock
@@ -95,7 +96,7 @@ export function AdventDoorsGame(handlers: PlayHandlers) {
         </div>
       </motion.div>
     ) : (
-      <main className="mx-auto w-full max-w-[min(48rem,calc((100dvh-9rem)*.78))] px-3 pb-3 pt-3 sm:max-w-3xl sm:px-4 sm:pb-8 sm:pt-6">
+      <div className="mx-auto w-full max-w-[min(48rem,calc((100dvh-9rem)*.78))] px-3 pb-3 pt-3 sm:max-w-3xl sm:px-4 sm:pb-8 sm:pt-6">
         <h2 className="mb-2 text-center font-display text-2xl font-bold sm:text-3xl">{t("adventdoors.pick")}</h2>
         <div className="rounded-[28px] bg-gradient-to-b from-[#12264f] to-[#1d3f63] p-3 shadow-xl ring-4 ring-amber-500/80 sm:p-5">
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 sm:gap-3">
@@ -118,7 +119,7 @@ export function AdventDoorsGame(handlers: PlayHandlers) {
             })}
           </div>
         </div>
-      </main>
+      </div>
     )}
   </div>;
 }

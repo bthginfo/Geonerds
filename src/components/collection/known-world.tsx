@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { geoNaturalEarth1, geoPath } from "d3-geo";
-import { DEX_POOL, dexStateOf } from "@/lib/dex";
+import { COUNTRIES } from "@/data/countries";
+import { dexStateOf } from "@/lib/dex-state";
 import { loadCountries, type CountryFeature } from "@/lib/geo";
 import { useDex } from "@/store/dex";
 
-const BY_CCN3 = new Map(DEX_POOL.filter((country) => country.ccn3).map((country) => [String(country.ccn3), country.cca3]));
+const BY_CCN3 = new Map(COUNTRIES.filter((country) => country.ccn3).map((country) => [String(country.ccn3), country.cca3]));
 const FILL = { locked: "map-land", discovered: "fill-[var(--dex-discovered)]", researched: "fill-[var(--dex-researched)]", unlocked: "fill-[var(--dex-unlocked)]", mastered: "fill-[var(--dex-mastered)]" };
 
 /** A small, still picture of the collection map. */

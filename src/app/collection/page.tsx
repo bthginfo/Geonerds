@@ -10,7 +10,8 @@ import { WorldMap } from "@/components/map/world-map";
 import { Button } from "@/components/ui/button";
 import { countryName } from "@/data/countries";
 import { useT } from "@/i18n/I18nProvider";
-import { continentBlurb, continentFacts, continentName, CONTINENTS, dexScore, dexStateOf, DEX_POOL, UNLOCK_TOTAL, type Continent, type DexState } from "@/lib/dex";
+import { continentBlurb, continentFacts, CONTINENTS, dexScore, dexStateOf, DEX_POOL, UNLOCK_TOTAL, type Continent, type DexState } from "@/lib/dex";
+import { regionLabel } from "@/lib/regions";
 import type { Country } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useDex } from "@/store/dex";
@@ -48,7 +49,7 @@ export default function CollectionPage() {
   const pick = useCallback((ccn3: string) => { const country = BY_CCN3.get(ccn3); if (country) setSelected(country); }, []);
 
   const cells = (["world", ...CONTINENTS] as const).map((id) => ({
-    id, name: id === "world" ? (de ? "Welt" : "World") : continentName(id, locale),
+    id, name: id === "world" ? (de ? "Welt" : "World") : regionLabel(id, locale),
     total: DEX_POOL.filter((country) => id === "world" || country.region === id).length,
     done: known.filter((entry) => id === "world" || entry.country.region === id).length,
   }));

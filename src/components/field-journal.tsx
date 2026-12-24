@@ -7,8 +7,8 @@ import { useT } from "@/i18n/I18nProvider";
 import { useProgression } from "@/store/progression";
 import { dailyMissions, recentActivity, weeklyMission, type Mission } from "@/lib/progression";
 import { useDex } from "@/store/dex";
-import { DEX_POOL, MASTER_GAMES, MASTER_TOTAL, dexGameCount, dexRawHits, dexStateOf } from "@/lib/dex";
-import { countryName } from "@/data/countries";
+import { MASTER_GAMES, MASTER_TOTAL, dexGameCount, dexRawHits, dexStateOf } from "@/lib/dex-state";
+import { COUNTRIES, countryName } from "@/data/countries";
 import { cn, formatNumber } from "@/lib/utils";
 import { useAllRuns } from "@/hooks/use-scores";
 import { visibleBadges, badgeName, badgeProgress, computeStats } from "@/lib/badges";
@@ -31,7 +31,7 @@ export function FieldJournal() {
   const weekly = weeklyMission(progression);
   const activity = recentActivity(progression);
   const most = Math.max(4, ...activity.map((day) => day.runs));
-  const closest = DEX_POOL
+  const closest = COUNTRIES
     .filter((country) => dexStateOf(hits[country.cca3]) !== "locked" && dexStateOf(hits[country.cca3]) !== "mastered")
     .map((country) => ({ country, score: dexRawHits(hits[country.cca3]), games: dexGameCount(hits[country.cca3]) }))
     .sort((a, b) => (Math.min(b.score / MASTER_TOTAL, b.games / MASTER_GAMES) - Math.min(a.score / MASTER_TOTAL, a.games / MASTER_GAMES)))[0];

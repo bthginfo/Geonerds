@@ -10,8 +10,6 @@ interface FlagImageProps {
   code: string;
   alt?: string;
   className?: string;
-  /** Kept for API compatibility; text is no longer obscured. */
-  hideText?: boolean;
   rounded?: boolean;
   style?: React.CSSProperties;
 }

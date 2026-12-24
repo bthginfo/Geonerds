@@ -15,7 +15,7 @@ import { useAllRuns } from "@/hooks/use-scores";
 import { useT } from "@/i18n/I18nProvider";
 import { badgeName, badgeProgress, badgeTier, computeStats, visibleBadges } from "@/lib/badges";
 import { streakFromDates } from "@/lib/daily";
-import { DEX_POOL } from "@/lib/dex";
+import { DEX_SIZE } from "@/lib/dex-state";
 import { formatNumber } from "@/lib/utils";
 import { useAuth } from "@/store/auth";
 import { useDaily } from "@/store/daily";
@@ -83,7 +83,7 @@ export default function ProfilePage() {
         <Link href="/collection" className={TILE}>
           <span className="map-sea block overflow-hidden rounded-2xl"><KnownWorld className="block w-full" /></span>
           <h2 className="mt-4 font-display text-xl font-bold leading-tight">{de ? "Deine Welt" : "Your world"}</h2>
-          <p className="mt-1 text-[15px] text-muted-foreground">{stats.dexDiscovered === 0 ? (de ? "Noch ist die Karte leer. Jedes richtige Land bekommt Farbe." : "The map is still empty. Every right country takes on colour.") : de ? `${stats.dexDiscovered} von ${DEX_POOL.length} Ländern entdeckt, ${stats.dexUnlocked} davon komplett` : `${stats.dexDiscovered} of ${DEX_POOL.length} countries discovered, ${stats.dexUnlocked} of them complete`}</p>
+          <p className="mt-1 text-[15px] text-muted-foreground">{stats.dexDiscovered === 0 ? (de ? "Noch ist die Karte leer. Jedes richtige Land bekommt Farbe." : "The map is still empty. Every right country takes on colour.") : de ? `${stats.dexDiscovered} von ${DEX_SIZE} Ländern entdeckt, ${stats.dexUnlocked} davon komplett` : `${stats.dexDiscovered} of ${DEX_SIZE} countries discovered, ${stats.dexUnlocked} of them complete`}</p>
         </Link>
         <Link href="/badges" className={TILE}>
           {earned.length > 0 && <span className="grid grid-cols-4 justify-items-center gap-y-3 pb-1 sm:grid-cols-5 md:grid-cols-4">{earned.slice(0, 8).map((badge) => <Medal key={badge.id} badge={badge} className="h-14 w-14 sm:h-16 sm:w-16" />)}</span>}

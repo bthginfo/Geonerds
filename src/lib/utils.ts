@@ -9,6 +9,9 @@ export function formatNumber(n: number, locale: string) {
   return new Intl.NumberFormat(locale === "de" ? "de-DE" : "en-US").format(Math.round(n));
 }
 
+/** Dates are written the British way in English: 24 December. */
+export const dateLocale = (locale: string) => (locale === "de" ? "de-DE" : "en-GB");
+
 /** 1:05, or 3.8 s below a minute. */
 export function formatTime(ms: number, locale: string = "en") {
   const totalSeconds = Math.floor(ms / 1000);

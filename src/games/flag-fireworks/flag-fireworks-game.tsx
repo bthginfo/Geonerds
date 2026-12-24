@@ -14,6 +14,7 @@ import { useT } from "@/i18n/I18nProvider";
 import { newRunSeed } from "@/lib/random";
 import { buildShow, SHOW_RULES, showPoints } from "./show";
 import { FireworkSky } from "./sky";
+import { cn } from "@/lib/utils";
 
 export function FlagFireworksGame(handlers: PlayHandlers) {
   const { t, locale } = useT();
@@ -52,8 +53,8 @@ export function FlagFireworksGame(handlers: PlayHandlers) {
         {!handlers.practice && <ScorePill value={log.score} />}
       </GameTopBar>
       <ProgressBar value={log.marks.length / total} />
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-3 px-3 pb-3 pt-3 sm:px-4">
-        <div className="relative min-h-52 flex-1 overflow-hidden rounded-3xl lg:max-h-[56dvh]">
+      <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-3 px-3 pb-3 pt-3 sm:px-4">
+        <div className={cn("relative flex-1 overflow-hidden rounded-3xl lg:max-h-[56dvh]", picked ? "min-h-40" : "min-h-52")}>
           <FireworkSky key={index} flag={rocket.answer.flag} ratio={rocket.ratio} columns={rule.columns} hold={rule.hold} revealed={picked !== null} stay={handlers.practice} reduced={reduced} label={t("flagfireworks.sky")}
             onBurst={() => setPhase((p) => (p === "rising" ? "glowing" : p))} onFaded={() => setPhase("faded")} />
         </div>
@@ -67,7 +68,7 @@ export function FlagFireworksGame(handlers: PlayHandlers) {
             {bonus && <p className="flex items-center gap-1.5 font-semibold text-amber-300"><Sparkles className="h-4 w-4" aria-hidden />{t("flagfireworks.glow")}</p>}
           </AnswerDock>
         )}
-      </main>
+      </div>
     </div>
   );
 }

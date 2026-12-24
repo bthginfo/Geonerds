@@ -7,6 +7,7 @@ import { countryName, getCountryByCca3 } from "@/data/countries";
 import { useT } from "@/i18n/I18nProvider";
 import { newRunSeed } from "@/lib/random";
 import { haptic } from "@/lib/haptics";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { getAdastraCatalogVersion } from "@/lib/adastra-catalog-version";
 import { usePracticeRounds } from "@/components/game/game-help";
@@ -61,7 +62,7 @@ function NightObservation({ round, session, handlers }: { round: AdastraRound; s
   }
 
   const notes = (regionalHint || clue) && (
-    <div className="space-y-1 rounded-2xl bg-card px-3.5 py-2.5 text-sm leading-snug ring-1 ring-inset ring-border/60" aria-live="polite">
+    <div className={cn("space-y-1 rounded-2xl bg-card px-3.5 py-2.5 text-sm leading-snug ring-1 ring-inset ring-border/60", answered && "max-lg:hidden")} aria-live="polite">
       {regionalHint && <p className="flex items-start gap-2 font-semibold"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden /><span className="sr-only">{t("adastra.region")}: </span>{round.city.regionHint[locale]}</p>}
       {clue && <p className="flex items-start gap-2"><Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden /><span className="sr-only">{t("adastra.clue")}: </span>{round.city.clue[locale]}</p>}
     </div>

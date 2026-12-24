@@ -97,7 +97,7 @@ function ScratchRoundView({ round, session, handlers, onOutcome, onNext }: {
         </motion.div>
       )}
       below={(
-        <div className={cn("mx-auto flex w-full max-w-[34rem] items-center justify-between gap-3 transition-opacity", answered && "pointer-events-none opacity-0")} aria-hidden={answered}>
+        <div className={cn("mx-auto flex w-full max-w-[34rem] items-center justify-between gap-3 transition-opacity", answered && "pointer-events-none opacity-0 max-lg:hidden")} aria-hidden={answered}>
           <p className="min-w-0 text-sm leading-snug" aria-live="polite" aria-atomic="true">
             {!handlers.practice && <><strong className="font-display text-lg font-bold tabular-nums text-primary">{formatNumber(scratchScore(coverage, true, handlers.difficulty), locale)}</strong> <span className="text-muted-foreground">{de ? "Punkte möglich" : "points possible"}</span></>}
             <span className={cn("block text-xs text-muted-foreground", handlers.practice && "text-sm")}>{untouched && handlers.mode === "choice" ? (de ? "Rubbel zuerst ein Stück frei." : "Scratch off a little first.") : t("flagscratch.revealed", { n: displayPercent(shownCoverage) })}</span>

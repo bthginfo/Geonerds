@@ -21,7 +21,9 @@ export function OriginGame({ difficulty, mode, roundCount, timed, practice, seed
   const rounds = useMemo<QuizRound[]>(() => {
     const random = seed ? createSeededRandom(seed) : Math.random;
     const maxTier = ITEM_MAX_TIER[difficulty];
-    const usable = (isLegacyGeoSeed(seed) ? LEGACY_ORIGIN_ITEMS : isPreviousGeoSeed(seed) ? V2_ORIGIN_ITEMS : ITEMS).filter((it) => it.tier <= maxTier && getCountryByCca3(it.cca3));
+    const usable = (isLegacyGeoSeed(seed) ? LEGACY_ORIGIN_ITEMS : isPreviousGeoSeed(seed) ? V2_ORIGIN_ITEMS : ITEMS).filter((it) => it.tier <= maxTier && getCountryByCca3(it.cca3))
+      // A few places stand in both lists. Seeded runs keep them, so that a duel deals both sides the same questions as ever.
+      .filter((it, index, all) => seed || all.findIndex((other) => other.en === it.en) === index);
     const count = roundCount === 0 ? usable.length : roundCount;
     return pickFresh(usable, (item) => `${item.category}-${item.en}`, count, random, recent).map((item) => {
       const answer = getCountryByCca3(item.cca3)!;
@@ -39,7 +41,7 @@ export function OriginGame({ difficulty, mode, roundCount, timed, practice, seed
           <div className="flex flex-col items-center gap-[clamp(6px,4cqh,18px)] text-center">
             <span aria-hidden className="grid place-items-center rounded-[22%] bg-card leading-none shadow-[0_16px_36px_-18px_oklch(0.2_0.03_255/.5)] dark:border dark:border-border" style={{ width: "min(56cqh, 60cqw, 17rem)", height: "min(56cqh, 60cqw, 17rem)", fontSize: "min(33cqh, 36cqw, 10.4rem)" }}>{item.emoji}</span>
             <span className="text-balance font-display font-bold leading-[1.05]" style={{ fontSize: "clamp(1.4rem, min(11cqh, 9cqw), 3rem)" }}>{cleanLabel(locale === "de" ? item.de : item.en)}</span>
-            <span className="text-sm font-medium text-muted-foreground">{t(`origin.category.${item.category}`)}</span>
+            <span className="text-sm font-medium text-muted-foreground">{t(`origin.category.${item.place ? "place" : item.category}`)}</span>
           </div>
         ),
         picture: true,

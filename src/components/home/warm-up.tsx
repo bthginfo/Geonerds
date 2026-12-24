@@ -8,8 +8,8 @@ import { useReducedMotion } from "framer-motion";
 import { Check, Flame, X } from "lucide-react";
 import { COUNTRIES, countryName } from "@/data/countries";
 import { featuresByCcn3, type CountryFeature } from "@/lib/geo";
-import { continentName } from "@/lib/dex";
 import { haptic } from "@/lib/haptics";
+import { regionLabel } from "@/lib/regions";
 import { sound } from "@/lib/sound";
 import type { Country } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -167,7 +167,7 @@ export function WarmUp() {
       <div className="home-globe relative mx-auto aspect-square w-full max-w-[min(100%,24rem)]">
         <canvas
           ref={canvas} role="img"
-          aria-label={round ? (de ? `Globus. Ein Land in ${continentName(round.answer.region, locale)} leuchtet.` : `Globe. A country in ${continentName(round.answer.region, locale)} is lit up.`) : (de ? "Globus" : "Globe")}
+          aria-label={round ? (de ? `Globus. Ein Land in ${regionLabel(round.answer.region, locale)} leuchtet.` : `Globe. A country in ${regionLabel(round.answer.region, locale)} is lit up.`) : (de ? "Globus" : "Globe")}
           className="h-full w-full cursor-grab touch-pan-y font-display active:cursor-grabbing"
           onPointerDown={(event) => { drag.current = { x: event.clientX, y: event.clientY }; event.currentTarget.setPointerCapture(event.pointerId); }}
           onPointerMove={onPointerMove}

@@ -59,7 +59,7 @@ function MosaicRoundView({ round, session, handlers }: { round: MosaicRound; ses
         </div>
       )}
       below={(
-        <div className={cn("mx-auto flex w-full max-w-[27rem] items-center justify-between gap-3 transition-opacity", answered && "pointer-events-none opacity-0")} aria-hidden={answered}>
+        <div className={cn("mx-auto flex w-full max-w-[27rem] items-center justify-between gap-3 transition-opacity", answered && "pointer-events-none opacity-0 max-lg:hidden")} aria-hidden={answered}>
           <p className="min-w-0 text-sm leading-snug" aria-live="polite">
             {!handlers.practice && <><strong className="font-display text-lg font-bold tabular-nums text-primary">{points}</strong> <span className="text-muted-foreground">{de ? "Punkte möglich" : "points possible"}</span></>}
             {handlers.practice && <span className="text-muted-foreground">{t("flagmosaic.visible", { n: revealed.size, total: totalTiles })}</span>}

@@ -73,7 +73,7 @@ export function NightPhotoViewer({ photo, revealed, onReady, onExit }: {
         <div className="relative" style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }}>
           {/* Authentic photo: never recropped, recolored or synthesized. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img key={retry} src={photo.src} alt={revealed ? photo.title : t("adastra.photoAlt")} draggable={false}
+          <img key={retry} src={photo.src} alt={revealed ? photo.title : t("adastra.photoAlt")} lang={revealed ? "en" : undefined} draggable={false}
             onLoad={() => { setStatus("ready"); onReady(true); }} onError={() => { setStatus("error"); onReady(false); }}
             className={cn("h-full w-full select-none object-contain", status !== "ready" && "invisible")} />
         </div>

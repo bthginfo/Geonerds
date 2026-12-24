@@ -70,19 +70,33 @@ export function ChaseMap({ options, answer, picked, at, guide, reduced, label, o
         fire.launch(x(now.answer.lng) + (Math.random() - 0.5) * 50, base, Math.max(16, base - 30 - Math.random() * 50), FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)], Math.min(1, width / 700) * 0.75, 0.6);
       }
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      now.options.forEach((city, index) => {
-        const r = width < 520 ? 10 : 13, cx = Math.min(width - r - 3, Math.max(r + 3, x(city.lng))), cy = y(city.lat), right = Boolean(now.picked) && city === now.answer, wrong = now.picked === city && !right;
+      const r = width < 520 ? 10 : 13;
+      const pins = now.options.map((city) => ({ city, cx: Math.min(width - r - 3, Math.max(r + 3, x(city.lng))), cy: y(city.lat) }));
+      // Singapore and Jakarta would sit on top of each other.
+      pins.forEach((pin, i) => pins.slice(i + 1).forEach((other) => {
+        const dx = other.cx - pin.cx, dy = other.cy - pin.cy, d = Math.hypot(dx, dy) || 1, push = Math.max(0, 2 * r + 2 - d) / 2 / d;
+        pin.cx -= dx * push; pin.cy -= dy * push; other.cx += dx * push; other.cy += dy * push;
+      }));
+      pins.forEach(({ city, cx, cy }, index) => {
+        const right = Boolean(now.picked) && city === now.answer, wrong = now.picked === city && !right;
         ctx.fillStyle = right ? "#10b981" : wrong ? "#e11d48" : "#ffffff";
         if (right || !now.picked) { ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.arc(cx, cy, r + 4 + (reduced ? 1 : Math.sin(time * 3 + index) * 2), 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
         ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
         ctx.fillStyle = right || wrong ? "#fff" : "#141b4a"; ctx.font = `800 ${r + 2}px system-ui, sans-serif`;
         ctx.fillText(String(index + 1), cx, cy + 0.5);
-        if (width >= 520) {
-          const text = now.nameOf(city); ctx.font = "600 13px system-ui, sans-serif";
-          const half = ctx.measureText(text).width / 2 + 4, tx = Math.min(width - half, Math.max(half, cx));
-          ctx.lineWidth = 3.5; ctx.strokeStyle = "#0a1030"; ctx.strokeText(text, tx, cy + r + 11); ctx.fillStyle = "#fff"; ctx.fillText(text, tx, cy + r + 11);
-        }
       });
+      if (width >= 520) {
+        // Each name goes below its pin, or to the first side that is free.
+        ctx.font = "600 13px system-ui, sans-serif"; ctx.lineWidth = 3.5; ctx.strokeStyle = "#0a1030"; ctx.fillStyle = "#fff";
+        const taken = pins.map(({ cx, cy }) => ({ x: cx, y: cy, w: r + 2, h: r + 2 }));
+        for (const { city, cx, cy } of pins) {
+          const text = now.nameOf(city), w = ctx.measureText(text).width / 2 + 4;
+          const spots = [[0, r + 11], [0, -r - 11], [r + w + 3, 0], [-r - w - 3, 0]].map(([dx, dy]) => ({ x: Math.min(width - w, Math.max(w, cx + dx)), y: cy + dy, w, h: 8 }));
+          const spot = spots.find((free) => taken.every((box) => Math.abs(box.x - free.x) >= box.w + free.w || Math.abs(box.y - free.y) >= box.h + free.h)) ?? spots[0];
+          taken.push(spot);
+          ctx.strokeText(text, spot.x, spot.y); ctx.fillText(text, spot.x, spot.y);
+        }
+      }
       fire.draw(ctx, dt);
     });
   }, [world, reduced]);

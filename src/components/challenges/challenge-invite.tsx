@@ -8,6 +8,7 @@ import { apiActGeoChallenge, apiGeoChallenge } from "@/lib/challenge-online";
 import type { GeoChallenge, GeoChallengeAction } from "@/lib/challenges";
 import { useAuth } from "@/store/auth";
 import { useT } from "@/i18n/I18nProvider";
+import { dateLocale } from "@/lib/utils";
 import { validateName } from "@/lib/validate";
 import { AuthForm } from "@/components/account/auth-form";
 import { CoverArt } from "@/components/home/game-art";
@@ -109,7 +110,7 @@ export function ChallengeInvite({ challengeId }: { challengeId: string }) {
     : bot ? (de ? "Du gegen GeoBot" : "You against GeoBot")
       : !creator ? (de ? `${record.challengerName} fordert dich heraus` : `${record.challengerName} challenges you`)
         : record.opponentName ? (de ? `Du gegen ${record.opponentName}` : `You against ${record.opponentName}`) : (de ? "Dein Duell sucht ein Gegenüber" : "Your duel is looking for an opponent");
-  const due = record && new Date(record.expiresAt).toLocaleString(locale, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  const due = record && new Date(record.expiresAt).toLocaleString(dateLocale(locale), { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
   return <section aria-labelledby={`${id}-title`} aria-busy={loading} className="min-w-0 overflow-hidden rounded-[28px] bg-card ring-1 ring-inset ring-border/60 md:grid md:grid-cols-2">
     <div className="relative isolate flex min-h-52 flex-col justify-end overflow-hidden text-white md:min-h-80">

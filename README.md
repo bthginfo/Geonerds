@@ -1,44 +1,120 @@
 # 🌍 GeoNerds
 
-A modern, mobile-and-desktop-perfect web app for playing small geography games.
-Flags, capitals, country shapes and more — fast, beautiful quizzes with points,
-streaks and timers. English (default) and German.
+Free geography games for phone and computer, in English and German: flags, maps,
+capitals, borders, cities, word puzzles and logic. No ads, no sign-up needed.
+Live at [www.geo-nerds.com](https://www.geo-nerds.com).
 
-Built with **Next.js 16 (App Router) · TypeScript · Tailwind v4 · Framer Motion · d3-geo**.
-Deploys cleanly to Vercel.
+Built with **Next.js 16 (App Router), TypeScript, Tailwind v4, Framer Motion, d3-geo and three.js**,
+deployed on Vercel.
 
 ## Games
 
-| Game | Description |
-|------|-------------|
-| **Flag Quiz** | Guess the country from its flag. Multiple-choice or type-the-name (with typo-tolerant fuzzy matching, EN/DE accepted). |
-| **Capitals** | Match capitals to their countries — choice or typing. |
-| **Outline Quiz** | Identify a country from its silhouette alone. |
-| **Higher or Lower** | Top-Trumps style: compare countries by population, area, density or GDP. Endless streak mode. |
-| **Find on Map** | Tap the right country on an interactive world map; its flag pins to the map so you can track progress. Pinch/scroll to zoom. |
-| **Map Jigsaw** | Rebuild every real land neighbor around a glowing anchor country with no target outlines or map clues. |
-| **Geo Connections** | Build a country chain through borders, shared languages, currencies and subregions. |
-| **Draw the Outline** | Draw a country's shape with your finger/mouse — scored by how closely it overlaps the real borders (IoU). |
-| **Border Chain** | Name as many of a country's land neighbours as you can before the clock runs out; it chains into neighbours-of-neighbours. |
-| **Rank It** | Put countries in order by population, area, density, GDP or other geographic metrics. |
-| **Pin the Place** | Place capitals and landmarks on a zoomable world map. |
-| **Land Route** | Build a valid country-to-country route using land borders. |
-| **Rivers & Lakes** | Identify highlighted waterways in geographic context. |
-| **Who Am I?** | Combine neighbour, language, currency and regional clues. |
-| **Where's That From?** | Match foods, animals, inventions and traditions to their origin. |
-| **Name All** | List every country that matches a rotating geographic theme. |
-| **Colour the Flag** | Reconstruct national flags from their real colour palette. |
-| **Geo-Nerd Millionaire** | Climb through progressively harder geography questions with limited lives. |
-| **Geo Groups** | Sort 16 countries into four hidden geographic groups (daily board + endless). |
-| **Letter Atlas** | Guess the hidden country letter by letter; every guess also shows distance and direction. |
-| **Place Trails** | Swipe themed place names out of a letter grid where every letter belongs to a place. |
-| **Geo Brackets** | Solve nested geography clues from the inside out. |
-| **Atlas Blast** | Block puzzle with pixelated country pieces; name the shape for double points. |
+Names and texts live in `src/i18n/messages.ts`, settings in `src/games/registry.ts`,
+categories in `src/games/categories.ts`. The how-to page, the sitemap, `llms.txt`
+and the FAQ are built from the registry, so a new game appears there by itself.
 
-Daily and weekly challenges mix these mechanics into seeded runs that are the same for every player.
+**Flags & colours**
 
-All games share one scoring engine (base points × difficulty × speed bonus × streak),
-a results screen, and a local leaderboard.
+| Game | `/play/…` | What you do |
+|------|---------|-------------|
+| **Flag Quiz** | `flags` | Guess the country from its flag. |
+| **Flag Scratch** | `flag-scratch` | Scratch a flag free and name it early. |
+| **Colour the Flag** | `colorflag` | Paint each flag in its real colours. |
+| **Flag Pie** | `flag-pie` | Which country has exactly these flag colours? |
+| **Flag Mosaic** | `flag-mosaic` | Uncover a little, recognise the whole flag. |
+| **Atlas Match** | `atlas-match` | Remember the cards and find the pairs. |
+
+**Puzzles & words**
+
+| Game | `/play/…` | What you do |
+|------|---------|-------------|
+| **Geo Groups** | `geo-groups` | Sort 16 countries into four secret groups. |
+| **Letter Atlas** | `letter-atlas` | Guess the country letter by letter. |
+| **Place Trails** | `place-trails` | Find place names that fill the whole grid. |
+| **Geo Brackets** | `geo-brackets` | Solve clues from the inside out. |
+| **Rare Finds** | `rare-finds` | The rarer your answer, the more it scores. |
+
+**Maps & shapes**
+
+| Game | `/play/…` | What you do |
+|------|---------|-------------|
+| **Find on Map** | `map-click` | Tap the right country on the map. |
+| **Country Golf** | `country-golf` | Mini golf on real countries, city by city. |
+| **Balloon Voyage** | `balloon-voyage` | Fly your balloon through the ring of the next country. |
+| **Five Pins** | `five-pins` | Five places a day on a globe without borders. |
+| **Sky Courier** | `sky-courier` | Fly cargo around the globe and find the way. |
+| **City Finder** | `city-finder` | Pick a country and find its cities. |
+| **Bigger Than You Think** | `size-up` | How often does one country fit into another? |
+| **Outline Quiz** | `outline` | Name the country from its silhouette. |
+| **Country Radar** | `country-radar` | Every guess shows how far and which way. |
+| **Pin the Place** | `pin` | Drop your pin as close as you can. |
+| **Map Jigsaw** | `jigsaw` | Put neighbouring countries back together. |
+| **Draw the Outline** | `draw` | Draw a country with your finger. |
+| **Atlas Blast** | `atlas-blast` | Place country-shaped blocks and clear lines. |
+| **Rivers & Lakes** | `waters` | Name the highlighted river or lake. |
+| **Adastra** | `adastra` | Name cities from their lights at night. |
+
+**Logic & connections**
+
+| Game | `/play/…` | What you do |
+|------|---------|-------------|
+| **Geo Grid** | `grid` | Nine fields, two clues each, nine countries. |
+| **Geo Minesweeper** | `minesweeper` | Find hidden countries by logic. |
+| **Border Chain** | `border-chain` | Find every neighbour before time runs out. |
+| **Geo Connections** | `connections` | Build a chain through borders, languages and more. |
+| **Who Am I?** | `neighbors` | Name the country from as few clues as you can. |
+| **Land Route** | `route` | Travel border by border to your goal. |
+| **World Empire** | `world-empire` | Conquer the map, question by question. |
+
+**World knowledge**
+
+| Game | `/play/…` | What you do |
+|------|---------|-------------|
+| **Capitals & Cities** | `capitals` | Name capitals, or the country of big cities. |
+| **Speed Duel** | `speed-duel` | Be faster than your rival. |
+| **Higher or Lower** | `higher-lower` | More or less? Build a streak. |
+| **Rank It** | `ranking` | Put countries in the right order. |
+| **Where's That From?** | `origin` | Animals, food, sports: which country? |
+| **Name All** | `nameall` | List every country that fits the theme. |
+| **Who Wants to Be a Geo-Nerd?** | `millionaire` | Climb the ladder as far as you can. |
+
+**Seasonal**
+
+| Game | `/play/…` | What you do |
+|------|---------|-------------|
+| **Sleigh Drop** | `sleigh-drop` | Drop each gift over the right country. |
+| **24 Doors** | `advent-doors` | Which winter custom belongs to which country? |
+| **Midnight Chase** | `midnight-chase` | In which city does the New Year begin right now? |
+| **Flag Fireworks** | `flag-fireworks` | Name the flag before the sparks fade. |
+
+Seasonal games are listed only during their season (`src/lib/season.ts`); their
+pages, scores and duels keep working all year.
+
+The **daily** and **weekly challenge** mix rounds from these games into one run
+that is the same for every player. **Speed Duel** is played live, against a
+recorded run or against a bot.
+
+### One play surface for every game
+
+`src/components/game/` holds what all games share, so they feel like one product:
+
+| Part | File |
+|------|------|
+| Start page, remembered settings | `setup-screen.tsx`, `setup-memory.ts` |
+| Header with round, lives, streak, time and points | `hud.tsx` |
+| Answer tiles (keys 1 to 4) and typed answers | `answers.tsx` |
+| Dock with the right answer, a small globe and the reason | `answer-dock.tsx`, `locator-globe.tsx` |
+| Rules and tips during a game | `game-help.tsx`, `how-to-text.tsx` |
+| Result, map of the run, practising mistakes | `result-screen.tsx`, `run-map.tsx`, `review.tsx` |
+
+Each game has its own colour (`src/games/look.ts`). Scores follow one formula
+(base points, difficulty, speed, streak) in `src/lib/scoring.ts`; upper limits
+for the leaderboard are in `src/lib/score-rules.ts`. `DESIGN.md` and
+`PRODUCT.md` describe the look and the product rules.
+
+Texts are held in both languages. Tests check that every game has a how-to in
+the same short format and that both languages explain the same rules. English
+uses British spelling.
 
 ### New-game features
 
@@ -53,12 +129,6 @@ Adastra's first production publication was 6 October 2026 at 18:55:46 UTC; its
 feature ends on 6 November 2026 at 18:55:46 UTC, under **Maps & shapes** thereafter.
 
 The November 2026 overhaul retired twelve rarely played games and added five new ones; see [docs/geo-overhaul-2026-11-26.md](docs/geo-overhaul-2026-11-26.md) for data, reasons and research.
-
-## Flags with giveaway text
-
-Flags whose lettering would reveal the country (e.g. the Central-American coats of
-arms, Bolivia, Brazil's motto) have that text region blurred in quiz mode — see
-`FLAG_OBSCURE` in `src/components/flag-image.tsx`.
 
 ## Community ideas and duels
 
@@ -175,7 +245,7 @@ npm install
 npm run dev        # http://localhost:3000
 npm run build      # production build (Vercel-ready)
 npm run lint
-npm run test       # unit tests for scoring & fuzzy matching
+npm run test       # unit tests: rules, generators, data, server
 ```
 
 ## Data
@@ -189,12 +259,19 @@ driving the easy/medium/hard pools. Map geometry is Natural Earth TopoJSON
 
 ## Architecture notes
 
-- **i18n** — lightweight context (`src/i18n/`) with EN/DE catalogs and an in-app toggle (no URL routing).
-- **State** — Zustand (`src/store/`) with `persist` for settings; scores in `localStorage`.
-- **Leaderboard seam** — the app talks only to the `ScoreStore` interface
-  (`src/lib/leaderboard/`). The current `localScoreStore` can be swapped for an
-  `ApiScoreStore` (Vercel Postgres + API routes + accounts) **without changing any
-  game code** — the `/leaderboard` page already exists as the surface for it.
+- **Languages:** a light context in `src/i18n/`. German pages for the home page
+  and every game have their own addresses under `/de`, so search engines find
+  them. All other pages are sent in English; on a first visit they follow the
+  browser's language and after that the visitor's choice. A small start script
+  keeps the English words hidden until the German ones are there
+  (`src/i18n/first-paint.ts`).
+- **State:** Zustand (`src/store/`) with `persist` for settings, progress and the
+  country collection. Scores are kept on the device first and sent to the server
+  when signed in, also later if the connection was lost (`src/lib/score-outbox.ts`).
+- **Leaderboard:** every signed-in run gets a start token from the server. Scores
+  are checked against the rules of the game and the time that really passed.
+- **Bundle:** every game is its own chunk (`src/app/play/[game]/page.tsx`). Shared
+  modules must not import a game's data; `src/lib/dex-state.ts` exists for that reason.
 
 ## Deploying to Vercel
 
