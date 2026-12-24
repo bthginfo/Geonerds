@@ -170,8 +170,8 @@ export function dexFacts(c: Country, score: number, locale: Locale): DexFact[] {
       label: L("Hemisphere", "Hemisphäre"),
       value:
         (c.latlng[0] >= 0 ? L("Northern", "Nördlich") : L("Southern", "Südlich")) +
-        " · " +
-        (c.latlng[1] >= 0 ? L("Eastern", "Östlich") : L("Western", "Westlich")),
+        L(" and ", " und ") +
+        (c.latlng[1] >= 0 ? L("Eastern", "östlich") : L("Western", "westlich")),
     });
   if (c.capital) at(3, { label: L("Capital", "Hauptstadt"), value: c.capital });
   if (c.area > 0) at(4, { label: L("Area", "Fläche"), value: `${formatNumber(c.area, locale)} km²` });

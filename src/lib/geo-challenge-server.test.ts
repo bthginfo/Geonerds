@@ -131,7 +131,8 @@ describe("Geo challenge mutation guards", () => {
     expect(resolution.values[0]).toBe(score ? "alice" : null);
     expect(resolution.values[1]).toBe(score ? "challenger" : "opponent");
     expect(state.calls.filter((call) => call.text.includes("INSERT INTO gn_challenge_bot_attempts"))).toHaveLength(1);
-    expect(state.calls.filter((call) => call.text.includes("INSERT INTO gn_challenge_notifications"))).toHaveLength(1);
+    // The player already sees the comparison with the bot, so nobody has to be told.
+    expect(state.calls.some((call) => call.text.includes("INSERT INTO gn_challenge_notifications"))).toBe(false);
   });
   it.each([
     ["adastra", "", ADASTRA_CATALOG_SEED_PREFIX, 10],
@@ -212,6 +213,10 @@ describe("Geo challenge mutation guards", () => {
     expect(state.calls[0].text).toContain("FOR UPDATE");
     const resolution = state.calls.find((call) => call.text.includes("status='resolved'"))!;
     expect(resolution.values).toContain("alice");
+    // Only the opponent, who finished first and is waiting, hears about it.
+    const notices = state.calls.filter((call) => call.text.includes("INSERT INTO gn_challenge_notifications"));
+    expect(notices).toHaveLength(1);
+    expect(notices[0].values).toEqual(expect.arrayContaining(["bob", "duel", "resolved", "Alice"]));
   });
   it("saves and resolves a full-pool duel with more than fifty actual rounds", async () => {
     const fullRun = { ...run, total: 196, correct: 150, bestStreak: 20, score: 19_000, durationMs: 600_000 };

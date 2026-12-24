@@ -33,7 +33,7 @@ export const GAME_CATEGORIES: GameCategory[] = [
     name: { de: "Karten & Formen", en: "Maps & shapes" },
     description: { de: "Vom Umriss zum Ort: Schärfe deinen Blick für Geografie.", en: "From silhouette to location: sharpen your geographic eye." },
     icon: Shapes,
-    games: ["map-click", "five-pins", "sky-courier", "city-finder", "size-up", "outline", "country-radar", "pin", "jigsaw", "draw", "atlas-blast", "waters", "adastra"],
+    games: ["map-click", "country-golf", "balloon-voyage", "five-pins", "sky-courier", "city-finder", "size-up", "outline", "country-radar", "pin", "jigsaw", "draw", "atlas-blast", "waters", "adastra"],
   },
   {
     id: "logic",

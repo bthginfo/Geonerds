@@ -442,17 +442,18 @@ export async function submitGeoChallenge(req: Request, { params }: RouteContext)
           VALUES (${id},${opponent.score},${opponent.correct},${opponent.total},${opponent.bestStreak},${opponent.durationMs})`;
         b = { score: opponent.score, correct: opponent.correct, total: opponent.total, duration_ms: opponent.durationMs };
       }
+      // Whoever finishes last sees the comparison right away, so only the other side is told.
+      const rivalId = participant(row, viewer) === "challenger" ? row.opponent_id : row.challenger_id;
+      const finisher = guest ? String(row.guest_name) : viewer.name;
       if (a && b) {
         const compare = compareGeoAttempts({ score: Number(a.score), correct: Number(a.correct), durationMs: Number(a.duration_ms) },
           { score: Number(b.score), correct: Number(b.correct), durationMs: Number(b.duration_ms) });
         const winnerSide = compare > 0 ? "challenger" : compare < 0 ? "opponent" : null;
         const winnerId = compare > 0 ? row.challenger_id : compare < 0 ? row.opponent_id : null;
         await tx`UPDATE gn_challenges SET status='resolved',winner_id=${winnerId},winner_side=${winnerSide},resolved_at=now(),updated_at=now() WHERE id=${id}`;
-        await notify(tx, row.challenger_id, row, "resolved");
-        await notify(tx, row.opponent_id, row, "resolved");
+        await notify(tx, rivalId, row, "resolved", finisher);
       } else {
-        const rivalId = participant(row, viewer) === "challenger" ? row.opponent_id : row.challenger_id;
-        await notify(tx, rivalId, row, "opponent-finished", guest ? String(row.guest_name) : viewer.name);
+        await notify(tx, rivalId, row, "opponent-finished", finisher);
       }
       return { ok: true };
     });

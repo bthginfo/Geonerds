@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHead } from "@/components/layout/page-head";
 import { useT } from "@/i18n/I18nProvider";
 
 const CONTACT = {
@@ -14,10 +15,10 @@ export default function ImpressumPage() {
   const de = locale === "de";
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-10 pb-24">
-      <h1 className="text-2xl font-bold">{t("legal.imprint.title")}</h1>
+    <div className="geo-page flex-1 !max-w-3xl">
+      <PageHead title={t("legal.imprint.title")} />
 
-      <div className="mt-6 space-y-6 text-sm leading-relaxed text-muted-foreground [&_h2]:mt-6 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:text-foreground [&_a]:text-primary [&_a]:underline-offset-2 hover:[&_a]:underline">
+      <div className="mt-6 space-y-7 text-[15px] leading-relaxed text-muted-foreground [&_h2]:mb-1.5 [&_h2]:font-display [&_h2]:text-xl [&_h2]:font-bold [&_h2]:leading-tight [&_h2]:text-foreground [&_a]:text-primary [&_a]:underline-offset-2 hover:[&_a]:underline">
         <section>
           <h2>{de ? "Angaben gemäß § 5 DDG" : "Information pursuant to § 5 DDG"}</h2>
           <p>

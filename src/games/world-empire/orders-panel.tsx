@@ -29,7 +29,7 @@ function Topics({ types }: { types: QuestionType[] }) {
   const { t } = useT();
   return <span className="flex flex-wrap gap-1">{types.map((type, i) => {
     const Icon = TOPIC_ICON[type];
-    return <span key={i} className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-semibold"><Icon className="h-3 w-3" aria-hidden />{t(`worldempire.topic.${type}`)}</span>;
+    return <span key={i} className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[13px] font-medium"><Icon className="h-3.5 w-3.5" aria-hidden />{t(`worldempire.topic.${type}`)}</span>;
   })}</span>;
 }
 
@@ -37,7 +37,7 @@ function Topics({ types }: { types: QuestionType[] }) {
 function Strength({ need, fortified }: { need: number; fortified: boolean }) {
   const { t } = useT();
   return (
-    <span className="inline-flex items-center gap-1 text-xs font-semibold tabular-nums">
+    <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold tabular-nums">
       {fortified && <BrickWall className="h-3.5 w-3.5 text-danger" aria-label={t("worldempire.orders.fortified")} />}
       <span aria-hidden className="flex gap-0.5">{Array.from({ length: need }, (_, i) => <span key={i} className="h-3 w-1.5 rounded-sm bg-foreground/75" />)}</span>
       <span className="text-muted-foreground">{t(need === 1 ? "worldempire.orders.needsOne" : "worldempire.orders.needs", { n: need })}</span>
@@ -70,7 +70,7 @@ export function OrdersPanel({ campaign, selected, report, notice, busy, onSelect
         </div>
         <Button variant={campaign.orders > 0 ? "outline" : "primary"} className="shrink-0 px-3 text-[13px] max-[359px]:max-w-[86px] max-[359px]:px-2" disabled={busy} onClick={onEndTurn}>{t("worldempire.orders.end")}</Button>
       </div>
-      <p role="status" className={cn("mt-2 min-h-[18px] text-[13px] leading-snug", notice ? "font-semibold text-foreground" : "text-muted-foreground")}>
+      <p role="status" className={cn("mt-2 min-h-5 text-sm leading-snug", notice ? "font-semibold text-foreground" : "text-muted-foreground")}>
         {notice ?? (campaign.orders > 0 ? t("worldempire.orders.left", { n: campaign.orders }) : t("worldempire.orders.none"))}
       </p>
 
@@ -80,15 +80,15 @@ export function OrdersPanel({ campaign, selected, report, notice, busy, onSelect
             <div className="flex items-start gap-2">
               <button type="button" onClick={() => onSelect(null)} aria-label={t("worldempire.orders.back")} className="-ml-1 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"><ArrowLeft className="h-5 w-5" aria-hidden /></button>
               <div className="min-w-0 flex-1">
-                <h2 className="text-lg font-bold leading-tight">{name(selected)}</h2>
-                <p className="mt-0.5 text-[13px] text-muted-foreground">
+                <h2 className="font-display text-2xl font-bold leading-tight">{name(selected)}</h2>
+                <p className="mt-0.5 text-sm leading-snug text-muted-foreground">
                   {ownSelected ? t(selected === campaign.home ? "worldempire.orders.home" : "worldempire.orders.yours") : empireLabel(owner ?? -1)}
-                  {" · "}{t("worldempire.orders.income", { n: incomeOf(selected) })}
+                  {" "}{t("worldempire.orders.income", { n: incomeOf(selected) })}
                 </p>
                 {!ownSelected && !target && <p className="mt-1 text-[13px] font-medium">{t("worldempire.orders.far")}</p>}
                 {target && <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
                   <Strength need={target.need} fortified={target.fortified} />
-                  {target.sea && <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Waves className="h-3.5 w-3.5" aria-hidden />{t("worldempire.orders.sea")}</span>}
+                  {target.sea && <span className="inline-flex items-center gap-1 text-[13px] text-muted-foreground"><Waves className="h-3.5 w-3.5" aria-hidden />{t("worldempire.orders.sea")}</span>}
                   {spied && <Topics types={topicsFor(campaign, target.cca3)} />}
                 </div>}
                 {ownSelected && campaign.shields.includes(ownSelected) && <p className="mt-1 text-[13px] font-medium">{t("worldempire.orders.shielded")}</p>}
@@ -105,8 +105,8 @@ export function OrdersPanel({ campaign, selected, report, notice, busy, onSelect
                 <button type="button" onClick={() => onSelect(entry.cca3)} className="flex min-h-[52px] w-full items-center gap-2.5 rounded-xl px-1.5 py-1.5 text-left hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary">
                   {entry.owner > 0 ? <Crest id={campaign.rivals[entry.owner - 1].id} /> : <span aria-hidden className="mx-[5px] h-3.5 w-3.5 shrink-0 rounded-full border-2 border-muted-foreground/50" />}
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] font-semibold leading-tight">{name(entry.cca3)}</span>
-                    {spied ? <span className="mt-1 block"><Topics types={topicsFor(campaign, entry.cca3)} /></span> : entry.owner > 0 && <span className="block text-xs text-muted-foreground">{empireLabel(entry.owner)}</span>}
+                    <span className="block text-base font-semibold leading-tight">{name(entry.cca3)}</span>
+                    {spied ? <span className="mt-1 block"><Topics types={topicsFor(campaign, entry.cca3)} /></span> : entry.owner > 0 && <span className="block text-[13px] leading-tight text-muted-foreground">{empireLabel(entry.owner)}</span>}
                   </span>
                   <Strength need={entry.need} fortified={entry.fortified} />
                 </button>
@@ -124,8 +124,8 @@ export function OrdersPanel({ campaign, selected, report, notice, busy, onSelect
                 <li key={id} className="flex items-center gap-3 py-2">
                   <Icon className="h-5 w-5 shrink-0 text-primary" aria-hidden />
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold">{t(`worldempire.perk.${id}`)}</p>
-                    <p className="text-xs leading-snug text-muted-foreground">{id === "shield" && !country ? t("worldempire.perk.shield.none") : t(`worldempire.perk.${id}.desc`, { max: MAX_HEARTS, n: campaign.fifty, country: country ? name(country) : "" })}</p>
+                    <p className="text-[15px] font-semibold leading-tight">{t(`worldempire.perk.${id}`)}</p>
+                    <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{id === "shield" && !country ? t("worldempire.perk.shield.none") : t(`worldempire.perk.${id}.desc`, { max: MAX_HEARTS, n: campaign.fifty, country: country ? name(country) : "" })}</p>
                   </div>
                   <Button variant="secondary" className="min-w-[4.75rem] shrink-0 px-3 tabular-nums" disabled={busy || !canBuy(campaign, id, country)} aria-label={state ? undefined : t("worldempire.perk.buy", { perk: t(`worldempire.perk.${id}`), cost })} onClick={() => onBuy(id, country)}>
                     {state ? t(`worldempire.perk.${state}`) : <><Coins className="h-4 w-4 text-amber-600 dark:text-amber-400" aria-hidden />{cost}</>}
@@ -141,16 +141,16 @@ export function OrdersPanel({ campaign, selected, report, notice, busy, onSelect
               <li key={rival.id} className={cn("flex items-center gap-3", !rival.alive && "opacity-60")}>
                 <Crest id={rival.id} className="h-9 w-9" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold">{t(`worldempire.rival.${rival.id}`)}</p>
-                  <p className="text-xs leading-snug text-muted-foreground">{t(`worldempire.persona.${rival.persona}`)}</p>
+                  <p className="text-[15px] font-semibold leading-tight">{t(`worldempire.rival.${rival.id}`)}</p>
+                  <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{t(`worldempire.persona.${rival.persona}`)}</p>
                 </div>
-                <span className="shrink-0 text-xs font-semibold tabular-nums">{rival.alive ? t("worldempire.rivals.count", { n: countriesOf(campaign, index + 1).length }) : t("worldempire.rivals.gone")}</span>
+                <span className="shrink-0 text-[13px] font-semibold tabular-nums">{rival.alive ? t("worldempire.rivals.count", { n: countriesOf(campaign, index + 1).length }) : t("worldempire.rivals.gone")}</span>
               </li>
             ))}
           </ul>
           {report && <>
-            <h3 className="mt-4 text-sm font-bold">{t("worldempire.rivals.last")}</h3>
-            <ul className="mt-1 space-y-1 text-[13px] leading-snug text-muted-foreground">{report.length ? report.map((move, i) => <li key={i}>{describe(move)}</li>) : <li>{t("worldempire.rivals.quiet")}</li>}</ul>
+            <h3 className="mt-4 text-[15px] font-bold">{t("worldempire.rivals.last")}</h3>
+            <ul className="mt-1 space-y-1 text-sm leading-snug text-muted-foreground">{report.length ? report.map((move, i) => <li key={i}>{describe(move)}</li>) : <li>{t("worldempire.rivals.quiet")}</li>}</ul>
           </>}
         </>}
       </div>

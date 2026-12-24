@@ -43,7 +43,7 @@ export function ChallengeShareLink({ path }: { path: string }) {
     setBusy(true);
     setFallback(false);
     try {
-      await navigator.share({ title: "GeoNerds", text: locale === "de" ? "Spiele eine Herausforderung mit mir." : "Play a challenge with me.", url });
+      await navigator.share({ title: "GeoNerds", text: locale === "de" ? "Ich fordere dich zum Geo-Duell heraus. Schaffst du mehr Punkte?" : "I challenge you to a geography duel. Can you beat my score?", url });
     } catch (error) {
       if (!(error instanceof Error && error.name === "AbortError")) {
         setFallback(true);
@@ -53,13 +53,14 @@ export function ChallengeShareLink({ path }: { path: string }) {
     } finally { lock.current = false; setBusy(false); }
   }
 
+  const de = locale === "de";
   return <div className="min-w-0">
-    <label htmlFor={id} className="block text-xs font-semibold">{locale === "de" ? "Einladungslink" : "Invitation link"}</label>
-    <input ref={input} id={id} readOnly value={url} onFocus={(event) => event.currentTarget.select()} className="mt-1.5 min-h-11 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-    <div className="mt-2 flex flex-wrap gap-2">
-      <Button type="button" variant="outline" disabled={busy} onClick={() => void copy()} className="gap-2">{copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}{copied ? (locale === "de" ? "Kopiert" : "Copied") : (locale === "de" ? "Link kopieren" : "Copy link")}</Button>
-      {canShare && <Button type="button" variant="outline" disabled={busy} onClick={() => void share()} className="gap-2"><Share2 className="h-4 w-4" aria-hidden />{locale === "de" ? "Teilen" : "Share"}</Button>}
+    <label htmlFor={id} className="block text-sm font-semibold">{de ? "Einladungslink" : "Invitation link"}</label>
+    <input ref={input} id={id} readOnly value={url} onFocus={(event) => event.currentTarget.select()} className="geo-control mt-2 w-full min-w-0 !text-sm" />
+    <div className="mt-2 grid auto-cols-fr grid-flow-col gap-2">
+      {canShare && <Button type="button" disabled={busy} onClick={() => void share()}><Share2 className="h-4 w-4" aria-hidden />{de ? "Teilen" : "Share"}</Button>}
+      <Button type="button" variant={canShare ? "secondary" : "primary"} disabled={busy} onClick={() => void copy()}>{copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}{copied ? (de ? "Kopiert" : "Copied") : (de ? "Link kopieren" : "Copy link")}</Button>
     </div>
-    <p role="status" className="mt-2 text-xs leading-relaxed text-muted-foreground">{fallback ? (locale === "de" ? "Automatisches Teilen ist nicht verfügbar. Der Link ist markiert – kopiere ihn manuell." : "Automatic sharing is unavailable. The link is selected — copy it manually.") : copied ? (locale === "de" ? "Der Link ist in deiner Zwischenablage." : "The link is in your clipboard.") : (locale === "de" ? "Du kannst den Link auch direkt im Feld markieren und kopieren." : "You can also select and copy the link directly from the field.")}</p>
+    <p role="status" className={fallback ? "mt-2 text-sm leading-relaxed text-muted-foreground" : "sr-only"}>{fallback ? (de ? "Das hat dein Browser nicht erlaubt. Der Link ist markiert, kopiere ihn von Hand." : "Your browser did not allow that. The link is selected, copy it by hand.") : copied ? (de ? "Der Link ist in deiner Zwischenablage." : "The link is in your clipboard.") : ""}</p>
   </div>;
 }

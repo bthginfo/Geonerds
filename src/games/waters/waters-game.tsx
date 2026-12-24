@@ -9,8 +9,9 @@ import { sample, shuffle } from "@/lib/utils";
 import { useT } from "@/i18n/I18nProvider";
 import { createSeededRandom } from "@/lib/random";
 import { GameLoadState } from "@/games/load-state";
+import { pickFresh } from "@/games/recent";
 
-export function WatersGame({ difficulty, mode, roundCount, timed, practice, seed, challenge, onFinish, onExit }: PlayHandlers) {
+export function WatersGame({ difficulty, mode, roundCount, timed, practice, seed, challenge, recent, onFinish, onExit }: PlayHandlers) {
   const { locale } = useT();
   const [waters, setWaters] = useState<Water[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -24,7 +25,7 @@ export function WatersGame({ difficulty, mode, roundCount, timed, practice, seed
     const random = seed ? createSeededRandom(seed) : Math.random;
     const pool = waterPoolForDifficulty(waters, difficulty);
     const count = roundCount === 0 ? pool.length : roundCount;
-    return sample(pool, Math.min(count, pool.length), random).map((answer) => {
+    return pickFresh(pool, (water) => water.id, count, random, recent).map((answer) => {
       const distractors = sample(
         waters.filter((w) => w.id !== answer.id && w.kind === answer.kind),
         3,
@@ -34,21 +35,22 @@ export function WatersGame({ difficulty, mode, roundCount, timed, practice, seed
       return {
         key: answer.id,
         prompt: (
-          <div className="aspect-[4/3] w-full max-w-sm overflow-hidden rounded-2xl border border-border">
+          <div className="relative h-[100cqh] w-[100cqw] overflow-hidden rounded-3xl ring-1 ring-inset ring-border">
             <FeatureMap geometry={answer.geometry} kind={answer.kind} />
           </div>
         ),
+        picture: true,
         options,
         correctId: answer.id,
         accepted: answer.accepted,
         answerLabel: waterLabel(answer, locale),
       };
     });
-  }, [waters, difficulty, roundCount, locale, seed]);
+  }, [waters, difficulty, roundCount, locale, seed, recent]);
 
   if (loadFailed || !waters || rounds.length === 0) return <GameLoadState onExit={onExit} failed={loadFailed} empty={!!waters && !rounds.length} />;
 
   return (
-    <QuizGame gameId="waters" rounds={rounds} mode={mode} difficulty={difficulty} timed={timed} practice={practice} challenge={challenge} onFinish={onFinish} onExit={onExit} />
+    <QuizGame gameId="waters" question={locale === "de" ? "Wie heißt dieses Gewässer?" : "What is this water called?"} rounds={rounds} mode={mode} difficulty={difficulty} timed={timed} practice={practice} challenge={challenge} onFinish={onFinish} onExit={onExit} />
   );
 }

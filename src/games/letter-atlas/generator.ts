@@ -182,6 +182,14 @@ export function targetForSeed(seed: string, difficulty: Difficulty): Country {
   return pool[Math.floor(random() * pool.length)];
 }
 
+/** Endless rounds leave out the countries this player had lately; the seed decides among the rest. */
+export function freshTarget(seed: string, difficulty: Difficulty, seen: readonly string[]): Country {
+  const pool = eligibleTargets(difficulty);
+  const lately = new Set(seen.slice(-Math.floor(pool.length / 2)));
+  const open = pool.filter((country) => !lately.has(country.cca3));
+  return open[Math.floor(createSeededRandom(`letter-atlas:target:${seed}`)() * open.length)];
+}
+
 export function maxTries(difficulty: Difficulty): number {
   return difficulty === "easy" ? 7 : 6;
 }

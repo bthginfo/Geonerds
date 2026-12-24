@@ -3,7 +3,7 @@ import type { Locale } from "@/lib/types";
 export const FLAG_FIREWORKS_MESSAGES: Record<Locale, Record<string, string>> = {
   en: {
     "games.flag-fireworks.name": "Flag Fireworks",
-    "games.flag-fireworks.short": "Rockets burst into glowing flags. Name the country before the sparks fade.",
+    "games.flag-fireworks.short": "Name the flag before the sparks fade.",
     "games.flag-fireworks.desc": "Every rocket paints a flag in the night sky for a moment. Recognise it while it still glows and collect the bonus.",
     "games.flag-fireworks.tagline": "Twelve rockets, twelve flags.",
     "howto.flag-fireworks": "A rocket rises and bursts into a flag made of sparks. Choose the right country out of four. The flag only glows for a moment: 5 seconds on Easy, 3 on Medium and 1.8 on Hard, where it also has fewer sparks. You can still answer after it has faded, but the glow bonus is gone. There are twelve rockets. A right answer is worth 100 points, 50 more while the flag glows, plus 10 for every right answer in a row before it, up to 50, all multiplied by the difficulty. In practice the flag stays in the sky.",
@@ -15,7 +15,7 @@ export const FLAG_FIREWORKS_MESSAGES: Record<Locale, Record<string, string>> = {
   },
   de: {
     "games.flag-fireworks.name": "Flaggenfeuerwerk",
-    "games.flag-fireworks.short": "Raketen zerplatzen zu leuchtenden Flaggen. Nenne das Land, bevor die Funken verglühen.",
+    "games.flag-fireworks.short": "Nenne die Flagge, bevor die Funken verglühen.",
     "games.flag-fireworks.desc": "Jede Rakete malt für einen Moment eine Flagge in den Nachthimmel. Erkenne sie, solange sie leuchtet, und hol dir den Bonus.",
     "games.flag-fireworks.tagline": "Zwölf Raketen, zwölf Flaggen.",
     "howto.flag-fireworks": "Eine Rakete steigt auf und zerplatzt zu einer Flagge aus Funken. Wähle aus vier Ländern das richtige. Die Flagge leuchtet nur kurz: 5 Sekunden auf Leicht, 3 auf Mittel und 1,8 auf Schwer, dort auch mit weniger Funken. Du kannst auch danach noch antworten, aber der Leuchtbonus ist dann weg. Es gibt zwölf Raketen. Eine richtige Antwort bringt 100 Punkte, 50 mehr, solange die Flagge leuchtet, dazu 10 für jede richtige Antwort in Folge davor, höchstens 50, alles mal Schwierigkeit. Beim Üben bleibt die Flagge am Himmel.",

@@ -1,6 +1,7 @@
 import type { Country, Difficulty } from "@/lib/types";
 import { capitalLabel } from "@/games/aliases";
-import { seededShuffle } from "@/lib/random";
+import { pickFresh, type Recent } from "@/games/recent";
+import { createSeededRandom, seededShuffle } from "@/lib/random";
 
 export interface AtlasMatchCard {
   id: string;
@@ -14,7 +15,24 @@ export interface AtlasMatchBoard {
   cards: AtlasMatchCard[];
 }
 
-export const ATLAS_BOARD_PAIRS: Record<Difficulty, number> = { easy: 4, medium: 6, hard: 8 };
+/** The most pairs on one board. A default run on hard is a single board of twenty cards. */
+export const ATLAS_BOARD_PAIRS: Record<Difficulty, number> = { easy: 4, medium: 6, hard: 10 };
+
+/**
+ * Boards grow towards the end of a run, and none is a leftover of one or two pairs.
+ * Seven pairs would leave holes in the grid, so they are avoided too.
+ */
+export function boardSizes(pairs: number, size: number): number[] {
+  const count = Math.ceil(pairs / size);
+  if (count < 1) return [];
+  const sizes = Array.from({ length: count }, () => size);
+  sizes[0] = pairs - size * (count - 1);
+  for (let next = 1; next < count; next++) while (sizes[0] < 3 && sizes[next] > 3) { sizes[0]++; sizes[next]--; }
+  const odd = sizes.indexOf(7);
+  if (odd > 0) { sizes[0]++; sizes[odd]--; }
+  if (sizes[0] === 7) sizes.splice(0, 1, 3, 4);
+  return sizes.sort((a, b) => a - b);
+}
 
 /** Different representations, never two duplicate flags or an ambiguous capital. */
 export function buildAtlasMatchBoards(
@@ -22,6 +40,9 @@ export function buildAtlasMatchBoards(
   difficulty: Difficulty,
   count: number,
   seed: string,
+  recent?: Recent,
+  /** Practising mistakes: these countries, with a few others so that there is something to remember. */
+  only?: ReadonlySet<string>,
 ): AtlasMatchBoard[] {
   const seenCountries = new Set<string>();
   const seenEnglish = new Set<string>();
@@ -38,11 +59,15 @@ export function buildAtlasMatchBoards(
     return true;
   });
   const limit = count === 0 ? eligible.length : Number.isFinite(count) ? Math.max(0, Math.min(eligible.length, Math.floor(count))) : 0;
-  const selected = eligible.slice(0, limit);
+  const missed = only ? eligible.filter((country) => only.has(country.cca3)) : [];
+  const selected = only
+    ? [...missed, ...eligible.filter((country) => !only.has(country.cca3)).slice(0, Math.max(0, 4 - missed.length))]
+    : pickFresh(eligible, (country) => country.cca3, limit, createSeededRandom(`${seed}:atlas-pick`), recent);
   const boards: AtlasMatchBoard[] = [];
-  const size = ATLAS_BOARD_PAIRS[difficulty];
-  for (let offset = 0; offset < selected.length; offset += size) {
+  let offset = 0;
+  for (const size of boardSizes(selected.length, ATLAS_BOARD_PAIRS[difficulty])) {
     const group = selected.slice(offset, offset + size);
+    offset += size;
     const id = `atlas-${boards.length}`;
     boards.push({
       id,

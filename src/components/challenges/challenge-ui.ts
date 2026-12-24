@@ -2,47 +2,48 @@ import type { GeoChallenge } from "@/lib/challenges";
 import type { GameId, Locale, RunResult } from "@/lib/types";
 
 const ERRORS: Record<string, Record<Locale, string>> = {
-  unauthorized: { de: "Bitte melde dich an, um deine Herausforderung fortzusetzen.", en: "Sign in to continue your challenge." },
-  not_configured: { de: "Der Online-Dienst ist derzeit nicht eingerichtet. Alle normalen Spiele bleiben verfügbar.", en: "The online service is not configured right now. All regular games remain available." },
-  service_unavailable: { de: "Der Online-Dienst ist gerade nicht erreichbar. Bitte versuche es erneut.", en: "The online service is temporarily unavailable. Please try again." },
-  network_error: { de: "Keine Verbindung zum Online-Dienst. Prüfe deine Verbindung und versuche es erneut.", en: "Could not reach the online service. Check your connection and try again." },
-  submission_pending: { de: "Dein fertiges Ergebnis wurde wiederhergestellt und kann jetzt gesendet werden.", en: "Your completed result was restored and is ready to submit." },
-  unknown_user: { de: "Dieses Konto wurde nicht gefunden. Prüfe den Benutzernamen.", en: "That account was not found. Check the username." },
-  self_challenge: { de: "Wähle einen anderen Spieler als dich selbst.", en: "Choose a player other than yourself." },
-  too_many_challenges: { de: "Du hast bereits viele offene Herausforderungen. Schließe zuerst eine ab.", en: "You already have many open challenges. Complete one first." },
-  expired: { de: "Diese Herausforderung ist abgelaufen.", en: "This challenge has expired." },
-  not_active: { de: "Diese Herausforderung ist noch nicht angenommen oder nicht mehr spielbar.", en: "This challenge has not been accepted yet or is no longer playable." },
-  already_submitted: { de: "Dein Versuch wurde bereits gespeichert. Öffne deine Herausforderungen für das Ergebnis.", en: "Your attempt is already saved. Open your challenges to see the result." },
-  already_started: { de: "Dieser Versuch wurde bereits begonnen. Ein Neustart ist nicht möglich; ein fertig gespeichertes Ergebnis kannst du erneut senden.", en: "This attempt has already started. It cannot be restarted; a saved completed result can still be submitted." },
-  invalid_transition: { de: "Die Herausforderung hat sich inzwischen geändert. Aktualisiere die Übersicht.", en: "This challenge has changed. Refresh the overview." },
-  not_found: { de: "Diese Herausforderung wurde nicht gefunden oder gehört nicht zu deinem Konto.", en: "This challenge was not found or does not belong to your account." },
-  not_participant: { de: "Diese Herausforderung gehört zu einem anderen Konto.", en: "This challenge belongs to a different account." },
-  invalid_attempt: { de: "Der Versuch konnte nicht bestätigt werden. Öffne deine Herausforderungen oder melde dich mit dem ursprünglichen Konto an.", en: "The attempt could not be verified. Open your challenges or sign in with the original account." },
-  invalid_result: { de: "Das Ergebnis konnte nicht bestätigt werden. Deine Herausforderung bleibt in der Übersicht sichtbar.", en: "The result could not be verified. Your challenge remains visible in the overview." },
-  wrong_game: { de: "Diese Herausforderung gehört zu einem anderen Spiel. Öffne sie über die Übersicht.", en: "This challenge is for a different game. Open it from the overview." },
-  missing_seed: { de: "Die gemeinsamen Fragen sind noch nicht bereit. Aktualisiere deine Herausforderungen.", en: "The shared questions are not ready. Refresh your challenges." },
-  invalid_request: { de: "Prüfe den Benutzernamen und die Spieleinstellungen.", en: "Check the username and game settings." },
-  no_random_opponents: { de: "Gerade ist kein zufälliges Gegenüber verfügbar. Spiele sofort gegen einen Bot oder erstelle eine offene Herausforderung.", en: "No random opponent is available right now. Play a bot immediately or create an open challenge." },
-  invitation_taken: { de: "Diese Einladung ist bereits vergeben oder geschlossen. Finde ein anderes Gegenüber in den offenen Herausforderungen.", en: "This invitation has already been claimed or closed. Find another opponent in Open challenges." },
-  invalid_guest_name: { de: "Wähle einen Gastnamen mit 2–20 Zeichen: Buchstaben, Zahlen, Leerzeichen, Punkt, Unterstrich oder Bindestrich.", en: "Choose a guest name with 2–20 characters: letters, numbers, spaces, period, underscore or hyphen." },
-  guest_requires_link: { de: "Als Gast kannst du nur einen Einladungslink annehmen. Für offene Herausforderungen brauchst du ein Konto.", en: "Guests can only accept invite links. Open challenges require an account." },
-  already_challenged: { de: "Mit diesem Konto läuft bereits eine Einladung oder Herausforderung. Öffne sie in deiner Übersicht.", en: "You already have an invitation or active challenge with this account. Open it in your list." },
-  rate_limited: { de: "Du hast gerade viele Anfragen gesendet. Warte kurz und versuche es danach erneut.", en: "You have sent many requests recently. Wait a moment, then try again." },
-  invalid_config: { de: "Diese Spieleinstellungen werden nicht unterstützt. Wähle das Spiel erneut und prüfe die Einstellungen.", en: "These game settings are not supported. Select the game again and check its settings." },
+  unauthorized: { de: "Bitte melde dich an, um dein Duell fortzusetzen.", en: "Sign in to continue your duel." },
+  not_configured: { de: "Der Online-Dienst ist gerade nicht eingerichtet. Alle normalen Spiele funktionieren wie immer.", en: "The online service is not set up right now. All regular games work as usual." },
+  service_unavailable: { de: "Der Online-Dienst ist gerade nicht erreichbar. Bitte versuche es noch einmal.", en: "The online service is out of reach right now. Please try again." },
+  network_error: { de: "Keine Verbindung. Prüfe dein Netz und versuche es noch einmal.", en: "No connection. Check your network and try again." },
+  submission_pending: { de: "Dein fertiges Ergebnis ist noch da und kann jetzt gesendet werden.", en: "Your finished result is still here and can be sent now." },
+  unknown_user: { de: "Dieses Konto gibt es nicht. Prüfe den Benutzernamen.", en: "That account does not exist. Check the username." },
+  self_challenge: { de: "Dich selbst kannst du nicht herausfordern. Wähle jemand anderen.", en: "You cannot challenge yourself. Choose somebody else." },
+  too_many_challenges: { de: "Du hast schon viele offene Duelle. Spiel erst eins zu Ende.", en: "You already have many open duels. Finish one first." },
+  expired: { de: "Dieses Duell ist abgelaufen.", en: "This duel has expired." },
+  not_active: { de: "Dieses Duell ist noch nicht angenommen oder schon vorbei.", en: "This duel has not been accepted yet or is already over." },
+  already_submitted: { de: "Dein Versuch ist schon gespeichert. Das Ergebnis findest du bei deinen Duellen.", en: "Your attempt is already saved. You find the result among your duels." },
+  already_started: { de: "Du hast diesen Versuch schon begonnen, ein Neustart geht nicht. Ein fertiges Ergebnis kannst du noch einmal senden.", en: "You have already started this attempt, so it cannot be restarted. A finished result can be sent again." },
+  invalid_transition: { de: "An diesem Duell hat sich etwas geändert. Lade die Übersicht neu.", en: "Something about this duel has changed. Reload the overview." },
+  not_found: { de: "Dieses Duell gibt es nicht, oder es gehört nicht zu deinem Konto.", en: "This duel does not exist, or it does not belong to your account." },
+  not_participant: { de: "Dieses Duell gehört zu einem anderen Konto.", en: "This duel belongs to a different account." },
+  invalid_attempt: { de: "Der Versuch lässt sich nicht bestätigen. Öffne deine Duelle, oder melde dich mit dem ursprünglichen Konto an.", en: "The attempt could not be confirmed. Open your duels, or sign in with the original account." },
+  invalid_result: { de: "Das Ergebnis lässt sich nicht bestätigen. Dein Duell bleibt in der Übersicht.", en: "The result could not be confirmed. Your duel stays in the overview." },
+  wrong_game: { de: "Dieses Duell gehört zu einem anderen Spiel. Öffne es über die Übersicht.", en: "This duel is for a different game. Open it from the overview." },
+  missing_seed: { de: "Die gemeinsamen Fragen sind noch nicht bereit. Lade deine Duelle neu.", en: "The shared questions are not ready yet. Reload your duels." },
+  invalid_request: { de: "Prüfe den Benutzernamen und die Einstellungen.", en: "Check the username and the settings." },
+  no_random_opponents: { de: "Gerade ist niemand frei. Spiel gegen GeoBot oder öffne ein Duell für alle.", en: "Nobody is free right now. Play GeoBot or open a duel to everyone." },
+  invitation_taken: { de: "Dieser Platz ist schon vergeben. Vielleicht passt ein anderes offenes Duell.", en: "This seat is already taken. Another open duel may suit you." },
+  invalid_guest_name: { de: "Wähle einen Namen mit 2 bis 20 Zeichen: Buchstaben, Zahlen, Leerzeichen, Punkt, Unterstrich oder Bindestrich.", en: "Choose a name with 2 to 20 characters: letters, numbers, spaces, period, underscore or hyphen." },
+  guest_requires_link: { de: "Als Gast kannst du nur Einladungslinks annehmen. Für offene Duelle brauchst du ein Konto.", en: "As a guest you can only accept invitation links. Open duels need an account." },
+  already_challenged: { de: "Mit diesem Konto läuft schon ein Duell. Du findest es in deiner Übersicht.", en: "You already have a duel with this account. You find it in your overview." },
+  rate_limited: { de: "Das waren viele Anfragen auf einmal. Warte kurz und versuche es dann noch einmal.", en: "That was a lot of requests at once. Wait a moment, then try again." },
+  invalid_config: { de: "Diese Einstellungen passen nicht zusammen. Wähle das Spiel noch einmal aus.", en: "These settings do not fit together. Choose the game again." },
 };
 
 export function challengeError(error: string | undefined, locale: Locale): string {
-  return ERRORS[error ?? ""]?.[locale] ?? (locale === "de" ? "Das hat leider nicht geklappt. Bitte versuche es erneut." : "Something went wrong. Please try again.");
+  return ERRORS[error ?? ""]?.[locale] ?? (locale === "de" ? "Das hat nicht geklappt. Bitte versuche es noch einmal." : "That did not work. Please try again.");
 }
 
 export function isBotChallenge(challenge: Pick<GeoChallenge, "opponentIsBot" | "invitationType">): boolean {
   return Boolean(challenge.opponentIsBot || challenge.invitationType === "bot");
 }
 
+/** How strong GeoBot plays in this duel. */
 export function challengeBotLabel(challenge: Pick<GeoChallenge, "botDifficulty">, locale: Locale): string {
   const strength = challenge.botDifficulty ?? "medium";
   const names = { easy: { de: "Leicht", en: "Easy" }, medium: { de: "Mittel", en: "Medium" }, hard: { de: "Schwer", en: "Hard" } };
-  return `Bot · ${names[strength][locale]}`;
+  return names[strength][locale];
 }
 
 /** Never expose the internal full-pool sentinel as "0 rounds". */

@@ -240,8 +240,8 @@ export function triviaClues(c: Country, locale: Locale, random: () => number = M
   return ordered;
 }
 
-/** A single interesting fact for display after a correct answer (may include capital). */
-export function randomFact(c: Country, locale: Locale, random: () => number = Math.random): string {
+/** A single interesting fact for display after an answer. Leaves out what the player has just read (`known`). */
+export function randomFact(c: Country, locale: Locale, random: () => number = Math.random, known = ""): string {
   // Prefer a hand-curated "cool" fact most of the time when one exists.
   const curated = COUNTRY_FACTS[c.cca3];
   if (curated && curated.length && random() < 0.75) {
@@ -258,6 +258,6 @@ export function randomFact(c: Country, locale: Locale, random: () => number = Ma
     neighbourPhrase(c, locale),
     bordersPhrase(c, locale),
     locale === "de" ? `Liegt ${inSubregion(c.subregion, locale)}.` : `Located ${inSubregion(c.subregion, locale)}.`,
-  ].filter((x): x is string => !!x);
+  ].filter((x): x is string => !!x && !(known && x.includes(known)));
   return pool.length ? pickOne(pool, random) : "";
 }

@@ -1,12 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { RotateCcw, SkipForward, ArrowRight } from "lucide-react";
+import { RotateCcw, SkipForward } from "lucide-react";
 import type { Country } from "@/lib/types";
 import type { PlayHandlers } from "@/components/game/game-shell";
 import { WorldMap, type MapDot, type MapRegion } from "@/components/map/world-map";
+import { REGION_VIEW } from "@/components/map/regions";
 import { FlagImage } from "@/components/flag-image";
-import { GameTopBar, ScorePill, StreakPill, RoundPill, TimerPill } from "@/components/game/hud";
+import { GameTopBar, ProgressBar, ScorePill, StreakPill, RoundPill, TimerPill } from "@/components/game/hud";
+import { AnswerDock } from "@/components/game/answer-dock";
+import { usePracticeRounds } from "@/components/game/game-help";
+import type { ReviewItem } from "@/components/game/review";
+import { MapDock, MAP_DOCK_PX } from "@/components/map/map-dock";
 import { Compass } from "@/components/map/compass";
 import { COUNTRIES, getCountryByCcn3, countryName } from "@/data/countries";
 import { pickQuestions } from "@/games/round-utils";
@@ -16,7 +21,7 @@ import { sound } from "@/lib/sound";
 import { useT } from "@/i18n/I18nProvider";
 import { Button } from "@/components/ui/button";
 import { haptic } from "@/lib/haptics";
-import { haversineKm } from "@/lib/utils";
+import { cn, haversineKm } from "@/lib/utils";
 import { GameLoadState } from "@/games/load-state";
 import { createSeededRandom } from "@/lib/random";
 import { mapClickPool } from "./pool";
@@ -32,26 +37,20 @@ const flagByCcn3Map = new Map(COUNTRIES.filter((c) => c.ccn3).map((c) => [String
 const DOTS: MapDot[] = COUNTRIES.filter(
   (c) => c.ccn3 && c.latlng && c.area > 0 && c.area < DOT_THRESHOLD_KM2
 ).map((c) => ({ ccn3: String(c.ccn3), lat: c.latlng![0], lng: c.latlng![1], flag: c.flag }));
-/** Start views per region, so a phone does not open on a 40-pixel Europe. */
-const REGION_VIEW: Record<string, MapRegion> = {
-  Africa: { west: -20, south: -36, east: 54, north: 38 },
-  Americas: { west: -135, south: -56, east: -34, north: 62 },
-  Asia: { west: 26, south: -11, east: 146, north: 55 },
-  Europe: { west: -24, south: 34, east: 48, north: 70 },
-  // Centred on the Pacific: Samoa and Tonga lie across the date line from Fiji.
-  Oceania: { west: 112, south: -48, east: -168, north: 20, centerLng: 165 },
-};
 const flagFor = (ccn3: string) => flagByCcn3Map.get(ccn3);
-const OVERLAY_PX = 84;
+/** A right pick needs no button: its flag stays on the map while the next country comes up. */
+const NEXT_MS = 1100;
 
 const DOT_SET = new Set(DOTS.map((d) => d.ccn3));
 
-export function MapClickGame({ difficulty, roundCount, timed, variant, scope, seed, practice, onFinish, onExit }: PlayHandlers) {
+export function MapClickGame({ difficulty, roundCount, timed, variant, scope, seed, recent, practice, challenge, onFinish, onExit }: PlayHandlers) {
   const { t, locale } = useT();
+  const de = locale === "de";
   const region = scope || (variant && variant !== "world" ? variant : undefined);
   const [ready, setReady] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [targets, setTargets] = useState<Country[]>([]);
+  const [allTargets, setAllTargets] = useState<Country[]>([]);
+  const targets = usePracticeRounds(allTargets, (country) => country.cca3);
   const [idx, setIdx] = useState(0);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
@@ -73,7 +72,11 @@ export function MapClickGame({ difficulty, roundCount, timed, variant, scope, se
   const bestRef = useRef(0);
   const finishedRef = useRef(false);
   const hitsRef = useRef<string[]>([]);
+  const reviewRef = useRef<ReviewItem[]>([]);
+  const [marks, setMarks] = useState<{ flag: string; name: string; good: boolean }[]>([]);
   const wrongCountRef = useRef(0);
+  const wrongPicksRef = useRef<Country[]>([]);
+  const advanceRef = useRef<() => void>(() => undefined);
   const pendingRef = useRef(new Set<ReturnType<typeof setTimeout>>());
   const nextLockRef = useRef(false);
   useEffect(() => { nextLockRef.current = false; }, [idx]);
@@ -93,16 +96,16 @@ export function MapClickGame({ difficulty, roundCount, timed, variant, scope, se
       if (!active) return;
       const pool = mapClickPool(difficulty, region, (c) => feats.has(String(c.ccn3)) || DOT_SET.has(String(c.ccn3)));
       const count = roundCount === 0 ? pool.length : roundCount;
-      const picked = pickQuestions(pool, count, seed ? createSeededRandom(seed) : Math.random);
+      const picked = pickQuestions(pool, count, seed ? createSeededRandom(seed) : Math.random, recent);
       const startedAt = Date.now();
       startRef.current = startedAt;
       qStartRef.current = startedAt;
-      setTargets(picked);
+      setAllTargets(picked);
       setTimeLeft(picked.length * TIME_PER_TARGET_MS);
       setReady(true);
     }).catch(() => { if (active) setLoadFailed(true); });
     return () => { active = false; };
-  }, [difficulty, roundCount, region, seed]);
+  }, [difficulty, roundCount, region, seed, recent]);
 
   const target = targets[idx];
 
@@ -138,11 +141,13 @@ export function MapClickGame({ difficulty, roundCount, timed, variant, scope, se
       durationMs: Date.now() - startRef.current,
       mode: "map",
       countryHits: hitsRef.current,
+      marks: reviewRef.current.map((item) => item.good),
+      review: reviewRef.current,
     });
   }
 
   function advance() {
-    if (finishedRef.current || !outcome || nextLockRef.current) return;
+    if (finishedRef.current || !lockRef.current || nextLockRef.current) return;
     nextLockRef.current = true;
     pendingRef.current.forEach(clearTimeout);
     pendingRef.current.clear();
@@ -166,6 +171,12 @@ export function MapClickGame({ difficulty, roundCount, timed, variant, scope, se
   function reveal(ccn3: string, ok: boolean) {
     if (finishedRef.current) return;
     answeredRef.current += 1;
+    const country = getCountryByCcn3(ccn3), last = wrongPicksRef.current.at(-1);
+    if (country) {
+      reviewRef.current.push({ key: country.cca3, good: ok, answer: countryName(country, locale), flag: country.flag, picked: !ok && last ? countryName(last, locale) : undefined });
+      setMarks((all) => [...all, { flag: country.flag, name: countryName(country, locale), good: ok }]);
+    }
+    wrongPicksRef.current = [];
     setOutcome(ok ? "correct" : "revealed");
     setFlash(ok ? { ccn3, ok } : null);
     if (ok) setFound((f) => new Set(f).add(ccn3));
@@ -196,6 +207,7 @@ export function MapClickGame({ difficulty, roundCount, timed, variant, scope, se
       bestRef.current = Math.max(bestRef.current, ns);
       setStreak(ns);
       reveal(ccn3, true);
+      later(() => advanceRef.current(), NEXT_MS);
     } else {
       sound.wrong();
       haptic.error();
@@ -204,6 +216,7 @@ export function MapClickGame({ difficulty, roundCount, timed, variant, scope, se
       later(() => setFlash((cur) => (cur?.ccn3 === ccn3 ? null : cur)), 450);
       const picked = getCountryByCcn3(ccn3);
       setWrongPick(picked ?? null);
+      if (picked) wrongPicksRef.current.push(picked);
       if (picked?.latlng && target.latlng) {
         const distance = haversineKm(
           [picked.latlng[1], picked.latlng[0]],
@@ -224,6 +237,8 @@ export function MapClickGame({ difficulty, roundCount, timed, variant, scope, se
     }
   }
 
+  useEffect(() => { advanceRef.current = advance; });
+
   // The answer always gets its flag; amber marks a country that was not found.
   const missed = outcome === "revealed" && target ? String(target.ccn3) : null;
   const shown = useMemo(() => (missed ? new Set(found).add(missed) : found), [found, missed]);
@@ -231,80 +246,84 @@ export function MapClickGame({ difficulty, roundCount, timed, variant, scope, se
 
   if (loadFailed || !ready || !target) return <GameLoadState onExit={onExit} failed={loadFailed} empty={ready && !target} />;
 
+  const last = idx + 1 >= targets.length;
   return (
     <div className="flex flex-1 flex-col">
-      <GameTopBar title={t("games.map-click.name")} onExit={onExit}>
+      <GameTopBar
+        title={t("games.map-click.name")} onExit={onExit}
+        leave={{ done: marks.length, total: targets.length, practice, challenge, onFinish: finishGame }}
+      >
+        <RoundPill current={idx + 1} total={targets.length} />
         {!practice && <StreakPill value={streak} />}
+        {timed && <TimerPill ms={timeLeft} danger={timeLeft < 10000} />}
         {!practice && <ScorePill value={score} />}
-        {timed ? <TimerPill ms={timeLeft} danger={timeLeft < 10000} /> : <RoundPill current={idx + 1} total={targets.length} />}
       </GameTopBar>
+      <ProgressBar value={marks.length / targets.length} />
 
-      <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-3 px-4 py-3">
-        <FlagImage code={target.flag} alt="" hideText className="aspect-[4/3] w-12 shadow" />
-        <div className="min-w-0 flex-1 basis-32">
-          <div className="text-xs uppercase tracking-wide text-muted-foreground">
-            {t("mapclick.found", { count: found.size, total: targets.length })}
-            {!practice && <> · {t("mapclick.triesLeft", { n: MAX_WRONG - wrongCount })}</>}
-          </div>
-          <div className="text-lg font-bold leading-snug">
-            {t("mapclick.prompt", { country: countryName(target, locale) })}
+      <div className="map-stage">
+        <div className="area-head">
+          <div key={target.cca3} className="prompt-in mx-auto flex max-w-3xl items-center gap-3 lg:flex-col lg:items-start lg:gap-4">
+            <FlagImage code={target.flag} alt="" className="w-15 shrink-0 shadow-md lg:w-44 lg:rounded-xl" />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-balance font-display text-[26px] font-bold leading-none lg:text-4xl">{countryName(target, locale)}</h2>
+              <p className="mt-1 text-sm leading-tight text-muted-foreground">{de ? "Wo liegt das? Tippe auf die Karte." : "Where is it? Tap the map."}</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-1 lg:w-full lg:justify-between">
+              {!practice && (
+                <span className="flex items-center gap-1 px-1" role="img" aria-label={t("mapclick.triesLeft", { n: MAX_WRONG - wrongCount })}>
+                  {Array.from({ length: MAX_WRONG }).map((_, index) => <span key={index} className={cn("h-2.5 w-2.5 rounded-full transition-colors", index < MAX_WRONG - wrongCount ? "bg-primary" : "bg-danger/35")} />)}
+                </span>
+              )}
+              <Button variant="ghost" size="icon" title={t("mapclick.skip")} aria-label={t("mapclick.skip")} disabled={outcome !== null} onClick={skip}><SkipForward className="h-5 w-5" aria-hidden /></Button>
+            </div>
           </div>
         </div>
-        <div className="ml-auto flex shrink-0 items-center gap-1">
-          <Button variant="ghost" size="icon" aria-label={t("mapclick.skip")} disabled={outcome !== null} onClick={skip}>
-            <SkipForward className="h-5 w-5" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t("mapclick.reset")}
-            onClick={() => setResetSignal((s) => s + 1)}
-          >
-            <RotateCcw className="h-5 w-5" />
-          </Button>
+
+        <div className="area-map map-sea">
+          <WorldMap
+            onPick={outcome ? undefined : handlePick}
+            found={shown}
+            flashCcn3={flash?.ccn3 ?? null}
+            flashOk={flash?.ok}
+            flagByCcn3={flagFor}
+            getFill={getFill}
+            dots={DOTS}
+            region={region ? REGION_VIEW[region] : undefined}
+            focusCcn3={missed}
+            bottomInset={outcome === "revealed" ? MAP_DOCK_PX : 0}
+            resetSignal={resetSignal}
+          />
+          <Compass />
+          <Button variant="secondary" size="icon" title={t("mapclick.reset")} aria-label={t("mapclick.reset")} onClick={() => setResetSignal((s) => s + 1)} className="absolute right-3 top-3 z-10 rounded-xl bg-card/90 shadow-md backdrop-blur"><RotateCcw className="h-4.5 w-4.5" aria-hidden /></Button>
+          <div role="status" aria-live="polite" className="pointer-events-none absolute inset-x-14 top-3 z-10 flex justify-center">
+            {outcome === "correct" ? (
+              <span className="dock-in flex items-center gap-2 rounded-full bg-success px-4 py-2 font-display text-base font-bold text-white shadow-lg dark:text-emerald-950"><FlagImage code={target.flag} className="w-7 rounded-[3px]" />{countryName(target, locale)}</span>
+            ) : wrongPick && !outcome && (
+              <span key={marks.length + wrongCount} className={cn("animate-shake rounded-2xl px-3.5 py-2 text-center text-sm font-semibold leading-tight text-white shadow-lg", proximity === "hot" ? "bg-orange-700" : proximity === "warm" ? "bg-amber-700" : "bg-sky-800")}>
+                {de ? "Das ist" : "That’s"} {countryName(wrongPick, locale)}{proximity && <span className="block text-xs font-medium opacity-90">{t(`mapclick.proximity.${proximity}`)}</span>}
+              </span>
+            )}
+          </div>
+          {outcome === "revealed" && (
+            <MapDock>
+              <AnswerDock
+                key={target.cca3} good={false} title={de ? "Hier liegt es" : "Here it is"} answer={countryName(target, locale)} flag={target.flag}
+                last={last} onNext={advance}
+              />
+            </MapDock>
+          )}
         </div>
-      </div>
 
-      <div className="mx-auto flex h-9 w-full max-w-3xl items-center gap-2 px-4 pb-2" role="status" aria-live="polite">
-        {!practice && (
-          <div className="flex shrink-0 gap-1" aria-hidden="true">
-            {Array.from({ length: MAX_WRONG }).map((_, index) => (
-              <span key={index} className={`h-1.5 w-6 rounded-full transition-colors ${index < MAX_WRONG - wrongCount ? "bg-primary" : "bg-danger/30"}`} />
-            ))}
-          </div>
-        )}
-        {wrongPick && !outcome && (
-          <span className={`ml-auto min-w-0 truncate rounded-lg px-2.5 py-1 text-xs font-bold ${proximity === "hot" ? "bg-orange-500/15 text-orange-800 dark:text-orange-300" : proximity === "warm" ? "bg-warning/15 text-amber-800 dark:text-warning" : "bg-sky-500/15 text-sky-800 dark:text-sky-300"}`}>
-            {locale === "de" ? "Das ist" : "That’s"} {countryName(wrongPick, locale)}{proximity && <> · {t(`mapclick.proximity.${proximity}`)}</>}
-          </span>
-        )}
-      </div>
-
-      <div className="relative min-h-[260px] flex-1 overflow-hidden bg-sky-50 dark:bg-slate-900/40">
-        <WorldMap
-          onPick={outcome ? undefined : handlePick}
-          found={shown}
-          flashCcn3={flash?.ccn3 ?? null}
-          flashOk={flash?.ok}
-          flagByCcn3={flagFor}
-          getFill={getFill}
-          dots={DOTS}
-          region={region ? REGION_VIEW[region] : undefined}
-          focusCcn3={missed}
-          bottomInset={OVERLAY_PX}
-          resetSignal={resetSignal}
-        />
-        <Compass />
-        {outcome && (
-          <div className="absolute bottom-3 left-3 right-[68px] z-10 flex max-w-md items-center gap-2 rounded-xl border border-border bg-card p-2 pl-3 shadow-lg">
-            <p role="status" className={`min-w-0 flex-1 text-xs font-semibold leading-snug ${outcome === "correct" ? "text-success" : "text-foreground"}`}>
-              {outcome === "correct" ? t("common.correct") : t("refresh.map.revealed")}
-            </p>
-            <Button onClick={advance} className="h-auto min-h-11 shrink-0 gap-2 px-4 py-2">
-              {idx + 1 >= targets.length ? (locale === "de" ? "Ergebnis" : "Results") : t("common.next")}<ArrowRight className="h-4 w-4" aria-hidden />
-            </Button>
-          </div>
-        )}
+        <div className="area-panel hidden lg:block">
+          {marks.length > 0 && (
+            <>
+              <p className="mb-2 text-sm font-semibold">{t("mapclick.found", { count: marks.filter((mark) => mark.good).length, total: targets.length })}</p>
+              <ul className="flex flex-wrap gap-2">
+                {marks.map((mark, index) => <li key={index} title={mark.name} className={cn("rounded-lg border-2 p-0.5", mark.good ? "border-success" : "border-amber-500")}><FlagImage code={mark.flag} alt={`${mark.name}: ${t(mark.good ? "common.correct" : "common.wrong")}`} className="w-10 rounded-[4px]" /></li>)}
+              </ul>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

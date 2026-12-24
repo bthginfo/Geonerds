@@ -3,7 +3,7 @@ import type { Locale } from "@/lib/types";
 export const SPEED_DUEL_MESSAGES: Record<Locale, Record<string, string>> = {
   en: {
     "games.speed-duel.name": "Speed Duel",
-    "games.speed-duel.short": "Same question, same moment: be faster and pull your rival into the water.",
+    "games.speed-duel.short": "Be faster than your rival.",
     "games.speed-duel.desc": "A geography tug of war for two. Both sides get the same question at the same moment, and every quick right answer heaves the rope your way. Pull your rival into the pool or be ahead after 15 questions.",
     "games.speed-duel.tagline": "Know it first, pull it over.",
     "howto.speed-duel": "You and your rival get the same question at the same time: a flag, a capital, an outline or a place on the globe, with four countries to choose from and ten seconds to answer (keyboard: 1 to 4). A right answer pulls the rope your way, and the faster you are, the harder you pull. A wrong answer makes your team slip; no answer moves nothing. Drag the other team into the water, or be ahead after 15 questions. “Find opponent” looks for a live player for about eight seconds. If nobody is there, you play a recorded run of an earlier player, or GeoBot if there is no recording. A label always shows which of the three it is. A recording lasts as long as the original run. “Play a friend” opens a room with a code or link. Each right answer is worth 100 points plus up to 50 for speed, and winning adds a bonus: 500 against a live player, 400 against a recording, 150 to 450 against GeoBot. A win because the rival left counts in full only from five questions on. If you leave a live duel, you lose it.",
@@ -98,7 +98,7 @@ export const SPEED_DUEL_MESSAGES: Record<Locale, Record<string, string>> = {
   },
   de: {
     "games.speed-duel.name": "Tempo-Duell",
-    "games.speed-duel.short": "Dieselbe Frage im selben Moment: Sei schneller und zieh dein Gegenüber ins Wasser.",
+    "games.speed-duel.short": "Sei schneller als dein Gegenüber.",
     "games.speed-duel.desc": "Geografie-Tauziehen für zwei. Beide Seiten bekommen im selben Moment dieselbe Frage, und jede schnelle richtige Antwort zieht das Seil zu dir. Zieh das andere Team ins Wasser oder liege nach 15 Fragen vorn.",
     "games.speed-duel.tagline": "Schneller wissen, stärker ziehen.",
     "howto.speed-duel": "Du und dein Gegenüber bekommt gleichzeitig dieselbe Frage: eine Flagge, eine Hauptstadt, einen Umriss oder einen Ort auf dem Globus. Ihr habt vier Länder zur Auswahl und zehn Sekunden Zeit (Tastatur: 1 bis 4). Eine richtige Antwort zieht das Seil zu dir, und je schneller du bist, desto kräftiger. Bei einer falschen Antwort rutscht dein Team aus; ohne Antwort bewegt sich nichts. Zieh das andere Team ins Wasser oder liege nach 15 Fragen vorn. „Gegner finden“ sucht etwa acht Sekunden nach jemandem, der gerade live spielt. Ist niemand da, spielst du gegen die Aufzeichnung eines früheren Durchgangs oder, falls es keine gibt, gegen den GeoBot. Welcher der drei Fälle es ist, steht immer dabei. Eine Aufzeichnung ist so lang wie der Durchgang, aus dem sie stammt. „Mit Freunden spielen“ öffnet einen Raum mit Code und Link. Jede richtige Antwort bringt 100 Punkte plus bis zu 50 fürs Tempo, dazu kommt ein Siegbonus: 500 live, 400 gegen eine Aufzeichnung, 150 bis 450 gegen den GeoBot. Geht dein Gegenüber vorzeitig, gibt es den Bonus erst ab fünf gespielten Fragen. Wer ein Live-Duell verlässt, verliert es.",

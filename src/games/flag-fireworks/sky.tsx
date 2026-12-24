@@ -111,5 +111,5 @@ export function FireworkSky({ flag, ratio, columns, hold, revealed, stay, reduce
     });
   }, [dots, flag, ratio, columns, hold, stay, reduced]);
 
-  return <canvas ref={canvas} role="img" aria-label={label} className="block h-[min(46dvh,420px)] w-full rounded-3xl" />;
+  return <canvas ref={canvas} role="img" aria-label={label} className="absolute inset-0 block h-full w-full" />;
 }

@@ -1,407 +1,242 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { motion } from "framer-motion";
-import { ArrowRight, Check, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PlayHandlers } from "@/components/game/game-shell";
-import { GameTopBar, ScorePill, StreakPill, RoundPill, LivesPill, TimerPill } from "@/components/game/hud";
+import { AnswerDock } from "@/components/game/answer-dock";
+import { useNumberKeys } from "@/components/game/answers";
+import { usePracticeRounds } from "@/components/game/game-help";
+import { GameTopBar, LivesPill, ProgressBar, RoundPill, ScorePill, StreakPill, TimerPill } from "@/components/game/hud";
+import { preloadLocator } from "@/components/game/locator-globe";
+import type { ReviewItem } from "@/components/game/review";
 import { Button } from "@/components/ui/button";
-import colorFlagsData from "@/data/color-flags.json";
-import flagRatios from "@/data/flag-ratios.json";
+import { countryName } from "@/data/countries";
+import { GameLoadState } from "@/games/load-state";
+import { useGameTimeouts } from "@/games/use-game-timeouts";
+import { useT } from "@/i18n/I18nProvider";
+import { randomFact } from "@/lib/facts";
+import { getFlagPolicyNote } from "@/lib/flag-policy";
+import { haptic } from "@/lib/haptics";
+import { createSeededRandom } from "@/lib/random";
 import { DIFFICULTY_MULTIPLIER } from "@/lib/scoring";
 import { sound } from "@/lib/sound";
-import { sample, shuffle, cn } from "@/lib/utils";
-import { getCountryByCca2 } from "@/data/countries";
-import { useT } from "@/i18n/I18nProvider";
-import type { Difficulty, Locale } from "@/lib/types";
-import { GameLoadState } from "@/games/load-state";
-import { getFlagPolicyNote } from "@/lib/flag-policy";
-import { colorFamily } from "@/games/flag-pie/generator";
-import { withViewBox } from "./template";
+import { cn } from "@/lib/utils";
+import { paintPool, paintRounds, roundKey } from "./deck";
+import { Comparison, Mixer, mixToHex, PaintBox, type Mix } from "./paint-box";
+import { PaintedFlag, useArtwork, type Coat } from "./painted-flag";
+import { closeness, paintNames } from "./palette";
 
-interface ColorFlag {
-  code: string;
-  en: string;
-  de: string;
-  colors: string[];
-  template: string;
-}
-
-const COLOR_FLAGS = colorFlagsData as ColorFlag[];
-
-// Each not-yet-coloured area gets its OWN grey shade from this ramp, so adjacent
-// areas (e.g. the three bands of a tricolour) never blend into one grey blob.
-// All of them stay lighter than the pulsing slate (--flag-hl) of the area you are
-// currently colouring, so that one always stands out.
-const GREY_RAMP = ["#d5dce5", "#c3ccd8", "#eef2f6", "#cfd7e1", "#bcc6d3", "#e2e8ef", "#dbe2ea"];
-const GREY_CURRENT = "var(--flag-hl)";
 const MAX_LIVES = 3;
 const WRONG_PENALTY = 25;
-
-// Canonical flag colours, used only to build plausible swatch distractors.
-const PALETTE = [
-  "#d52b1e", // red
-  "#0038a8", // blue
-  "#4189dd", // light blue
-  "#ffffff", // white
-  "#009543", // green
-  "#fcd116", // yellow
-  "#000000", // black
-  "#ff7f00", // orange
-  "#6d3b07", // brown
-  "#7b1fa2", // purple
-  "#00a0a0", // teal
-  "#e91e63", // pink
-];
-
-function hexToRgb(hex: string): [number, number, number] {
-  const h = hex.replace("#", "");
-  const n = parseInt(h.length === 3 ? h.split("").map((c) => c + c).join("") : h, 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-function colorDistance(a: string, b: string): number {
-  const [r1, g1, b1] = hexToRgb(a);
-  const [r2, g2, b2] = hexToRgb(b);
-  return Math.sqrt((r1 - r2) ** 2 + (g1 - g2) ** 2 + (b1 - b2) ** 2);
-}
-const MAX_DIST = Math.sqrt(3 * 255 * 255);
-
-/** Build 4 swatch options: the real colour + 3 visually distinct distractors. */
-function swatchOptions(answer: string): string[] {
-  const distinct = PALETTE.filter((c) => colorDistance(c, answer) > 70);
-  let distractors = sample(distinct, 3);
-  if (distractors.length < 3) {
-    const pad = PALETTE.filter((c) => c !== answer && !distractors.includes(c));
-    distractors = [...distractors, ...sample(pad, 3 - distractors.length)];
-  }
-  return shuffle([answer, ...distractors]);
-}
-
-function flagName(f: ColorFlag, locale: Locale): string {
-  return locale === "de" ? f.de : f.en;
-}
-
-/** Filter the pool by difficulty using how many colour groups a flag has. */
-function poolFor(difficulty: Difficulty): ColorFlag[] {
-  const max = difficulty === "easy" ? 3 : difficulty === "medium" ? 4 : 7;
-  const min = difficulty === "hard" ? 4 : 2;
-  return COLOR_FLAGS.filter((f) => f.colors.length >= min && f.colors.length <= max);
-}
-
+/** Thinking time per flag. The clock rests while an answer is shown. */
 const PER_FLAG_MS = 18000;
-/** After a correct area inside a flag, how long the result stays before the next area. */
-const AUTO_NEXT_MS = 650;
+/** After a right answer the next area follows as soon as the paint is on. */
+const NEXT_AREA_MS = 640;
+/** From here on a mixed colour counts as right. */
+const GOOD_MATCH = 80;
 
-export function ColorFlagGame({ difficulty, variant, roundCount, timed, practice, onFinish, onExit }: PlayHandlers) {
+interface Verdict { good: boolean; picked?: string; percent?: number; points: number; flagDone: boolean }
+
+export function ColorFlagGame({ difficulty, variant, roundCount, timed, practice, seed, recent, onFinish, onExit }: PlayHandlers) {
   const { t, locale } = useT();
+  const de = locale === "de";
   const pro = variant === "pro";
+  const dealt = useMemo(() => paintRounds({ difficulty, count: roundCount === 0 ? paintPool(difficulty).length : roundCount, seed, recent }), [difficulty, roundCount, seed, recent]);
+  const rounds = usePracticeRounds(dealt, roundKey);
+  const total = rounds.length, budget = total * PER_FLAG_MS;
 
-  const flags = useMemo(() => {
-    const pool = poolFor(difficulty);
-    const count = roundCount === 0 ? pool.length : roundCount;
-    return sample(pool, Math.min(count, pool.length));
-  }, [roundCount, difficulty]);
-
-  const total = flags.length;
-  const budget = total * PER_FLAG_MS;
-  const [timeLeft, setTimeLeft] = useState(budget);
   const [idx, setIdx] = useState(0);
-  const [groupIdx, setGroupIdx] = useState(0);
-  // Committed colour per group (real hex once answered, else null).
-  const [fills, setFills] = useState<(string | null)[]>([]);
-  const [answered, setAnswered] = useState(false);
-  const [lastPct, setLastPct] = useState<number | null>(null);
-  const [lastSwatchCorrect, setLastSwatchCorrect] = useState(false);
-  const [pickHex, setPickHex] = useState("#888888");
-  const [pickedHex, setPickedHex] = useState<string | null>(null);
-  const [flashWrong, setFlashWrong] = useState(false);
+  const [step, setStep] = useState(0);
+  const [coats, setCoats] = useState<(Coat & { good: boolean })[]>([]);
+  const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const [mix, setMix] = useState<Mix | null>(null);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [lives, setLives] = useState(MAX_LIVES);
+  const [timeLeft, setTimeLeft] = useState(budget);
+  const { schedule, clearTimers } = useGameTimeouts();
 
-  const startRef = useRef(Date.now());
-  const scoreRef = useRef(0);
-  const correctRef = useRef(0);
-  const totalRef = useRef(0);
-  const bestRef = useRef(0);
-  const livesRef = useRef(MAX_LIVES);
-  const gameOverRef = useRef(false);
-  const finishedRef = useRef(false);
-  const hitsRef = useRef<string[]>([]);
-  const flagCorrectRef = useRef(true);
-  const answerLockRef = useRef(false);
-  const advanceLockRef = useRef(false);
-  const pendingRef = useRef(new Set<ReturnType<typeof setTimeout>>());
+  const run = useRef({ startedAt: Date.now(), roundAt: 0, used: 0, score: 0, streak: 0, best: 0, correct: 0, answers: 0, lives: MAX_LIVES, earned: 0, slips: [] as string[], shares: [] as number[], review: [] as ReviewItem[], hits: [] as string[], locked: false, booked: false, finished: false });
+  const heading = useRef<HTMLHeadingElement>(null);
+  const round = rounds[idx];
+  const { artwork, failed, retry } = useArtwork(round?.country.flag, rounds[idx + 1]?.country.flag);
+  const names = useMemo(() => (round ? paintNames(round.box, locale) : []), [round, locale]);
+  const nameOf = (hex: string) => names[round?.box.indexOf(hex) ?? -1] ?? "";
+  /** Mixing starts far away from the answer, whatever it is. */
+  const start = useMemo<Mix>(() => ({ h: Math.floor(createSeededRandom(`${seed ?? "free"}:mix:${round?.country.cca3}:${step}`)() * 360), s: 55, l: 62 }), [seed, round, step]);
 
-  function later(callback: () => void, delay: number) {
-    const timer = setTimeout(() => {
-      pendingRef.current.delete(timer);
-      if (!finishedRef.current) callback();
-    }, delay);
-    pendingRef.current.add(timer);
+  const asking = !!artwork && !verdict && coats.length === step;
+  useNumberKeys((index) => { const hex = round?.box[index]; if (hex && !pro) pick(hex); }, asking && !pro);
+  useEffect(preloadLocator, []);
+  useEffect(() => { if (!document.querySelector('[role="dialog"]')) heading.current?.focus({ preventScroll: true }); }, [idx]);
+
+  const waiting = !artwork || !!verdict;
+  // The clock runs only while there is something to answer.
+  useEffect(() => {
+    const state = run.current;
+    if (waiting) return;
+    state.roundAt = Date.now();
+    return () => { state.used += Date.now() - state.roundAt; };
+  }, [waiting]);
+
+  /** Books the current flag for the list at the end. */
+  function book() {
+    const state = run.current;
+    if (state.booked || !round) return;
+    state.booked = true;
+    const { slips, shares } = state, name = countryName(round.country, locale), good = !slips.length;
+    if (good && shares.length === round.areas.length) state.hits.push(round.country.cca3);
+    state.review.push({
+      key: roundKey(round), good, answer: name, flag: round.country.flag,
+      ...(pro ? { subject: de ? `Im Schnitt ${Math.round(shares.reduce((sum, share) => sum + share, 0) / shares.length)} % getroffen` : `${Math.round(shares.reduce((sum, share) => sum + share, 0) / shares.length)} % match on average` } : good ? {} : { picked: slips.join(", ") }),
+    });
   }
-  useEffect(() => () => { pendingRef.current.forEach(clearTimeout); }, []);
-  useEffect(() => {
-    answerLockRef.current = false;
-    advanceLockRef.current = false;
-  }, [idx, groupIdx]);
+
+  function finish() {
+    const state = run.current;
+    if (state.finished) return;
+    if (!state.booked && state.slips.length) book();
+    state.finished = true;
+    clearTimers();
+    onFinish({
+      // The clock can run out before the first answer.
+      score: state.score, correct: state.correct, total: Math.max(1, state.answers), bestStreak: state.best, durationMs: Math.max(500, Date.now() - state.startedAt),
+      mode: pro ? "pro" : "swatch", countryHits: state.hits, marks: state.review.map((item) => item.good), review: state.review,
+    });
+  }
+  const finishRef = useRef(finish);
+  useEffect(() => { finishRef.current = finish; });
 
   useEffect(() => {
-    if (!timed || practice) return;
+    if (!timed || waiting) return;
     const id = setInterval(() => {
-      const left = budget - (Date.now() - startRef.current);
-      if (left <= 0) {
-        clearInterval(id);
-        setTimeLeft(0);
-        gameOverRef.current = true;
-        doFinish();
-      } else setTimeLeft(left);
+      const left = Math.max(0, budget - run.current.used - (Date.now() - run.current.roundAt));
+      setTimeLeft(left);
+      if (left === 0) { clearInterval(id); finishRef.current(); }
     }, 200);
     return () => clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timed, practice]);
+  }, [timed, waiting, budget]);
 
-  const flag = flags[idx];
-  const template = useMemo(() => (flag ? withViewBox(flag.template) : ""), [flag]);
-  const groups = flag ? flag.colors.length : 0;
-  const target = flag ? flag.colors[groupIdx] : "#000000";
+  if (!round) return <GameLoadState onExit={onExit} empty />;
+  const { country, areas, box } = round, name = countryName(country, locale), target = areas[step]?.hex ?? areas[0].hex;
+  const flagDone = coats.length === areas.length, over = !practice && !pro && lives === 0;
 
-  const options = useMemo(() => {
-    if (pro || !flag) return [] as string[];
-    return swatchOptions(flag.colors[groupIdx]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idx, groupIdx, pro]);
-
-  // CSS custom properties --c0..--cN drive the inline SVG's fills.
-  const styleVars = useMemo(() => {
-    const s: Record<string, string> = {};
-    for (let g = 0; g < groups; g++) {
-      const committed = fills[g] ?? null;
-      if (committed) s[`--c${g}`] = committed;
-      else if (g === groupIdx && !answered) s[`--c${g}`] = GREY_CURRENT;
-      else s[`--c${g}`] = GREY_RAMP[g % GREY_RAMP.length];
+  function answer(good: boolean, points: number, coat: Coat, detail: { picked?: string; percent?: number }) {
+    const state = run.current, last = step + 1 >= areas.length;
+    state.locked = true;
+    state.answers += 1;
+    state.shares.push(detail.percent ?? (good ? 100 : 0));
+    if (good) {
+      state.correct += 1;
+      state.streak += 1;
+      state.best = Math.max(state.best, state.streak);
+    } else {
+      state.streak = 0;
+      state.slips.push(detail.picked ? (de ? `${nameOf(detail.picked)} statt ${nameOf(target)}` : `${nameOf(detail.picked)} instead of ${nameOf(target)}`) : `${detail.percent} %`);
     }
-    if (flag) s["--flag-ratio"] = String((flagRatios as Record<string, number>)[flag.code] ?? 1.5);
-    return s as CSSProperties;
-  }, [flag, groups, fills, groupIdx, answered]);
-
-  if (!flag) return <GameLoadState onExit={onExit} empty />;
-
-  function doFinish() {
-    if (finishedRef.current) return;
-    finishedRef.current = true;
-    pendingRef.current.forEach(clearTimeout);
-    pendingRef.current.clear();
-    onFinish({
-      score: scoreRef.current,
-      correct: correctRef.current,
-      // The clock can run out before the first answer.
-      total: Math.max(1, totalRef.current),
-      bestStreak: bestRef.current,
-      durationMs: Math.max(500, Date.now() - startRef.current),
-      mode: pro ? "pro" : "swatch",
-      countryHits: hitsRef.current,
-    });
+    const before = state.score;
+    if (!practice) state.score = Math.max(0, state.score + points);
+    state.earned += Math.max(0, state.score - before);
+    setScore(state.score);
+    setStreak(state.streak);
+    setCoats((list) => [...list, { ...coat, good }]);
+    if (good) { sound.correct(); haptic.tap(); } else { (pro ? sound.tick : sound.wrong)(); haptic.error(); }
+    if (last) { book(); if (good) haptic.success(); }
+    // Only mistakes, mixed colours and finished flags wait for the player.
+    if (good && !last && !pro) { schedule(() => goOn(), NEXT_AREA_MS); return; }
+    setVerdict({ good, ...detail, points: last && !pro && good ? state.earned : Math.max(0, state.score - before), flagDone: last });
   }
 
-  function setFill(i: number, hex: string) {
-    setFills((f) => {
-      const next = [...f];
-      next[i] = hex;
-      return next;
-    });
+  function pick(hex: string) {
+    const state = run.current;
+    if (!asking || state.locked || state.finished || coats.some((coat) => coat.hex === hex)) return;
+    const good = hex === target;
+    if (!good && !practice) { state.lives -= 1; setLives(state.lives); }
+    answer(good, good ? Math.round(100 * DIFFICULTY_MULTIPLIER[difficulty]) : -WRONG_PENALTY, { hex: target }, good ? {} : { picked: hex });
   }
 
-  function nextFlag() {
-    if (finishedRef.current) return;
-    // The flag just finished — credit its country to the collection.
-    const finished = getCountryByCca2(flag.code);
-    if (finished && flagCorrectRef.current) hitsRef.current.push(finished.cca3);
-    if (gameOverRef.current || idx + 1 >= total) {
-      doFinish();
-      return;
-    }
-    flagCorrectRef.current = true;
+  function confirm() {
+    const state = run.current;
+    if (!asking || state.locked || state.finished) return;
+    const mine = mixToHex(mix ?? start), share = closeness(mine, target), percent = Math.round(share * 100);
+    answer(percent >= GOOD_MATCH, Math.round(120 * share * DIFFICULTY_MULTIPLIER[difficulty]), { hex: target, from: mine }, { percent });
+  }
+
+  function goOn() {
+    const state = run.current;
+    if (state.finished || !state.locked) return;
+    if (!practice && !pro && state.lives <= 0) { book(); finish(); return; }
+    const last = state.shares.length >= areas.length;
+    if (last && idx + 1 >= total) { finish(); return; }
+    state.locked = false;
+    setVerdict(null);
+    setMix(null);
+    if (!last) { setStep(state.shares.length); return; }
+    Object.assign(state, { earned: 0, slips: [], shares: [], booked: false });
+    setCoats([]);
+    setStep(0);
     setIdx(idx + 1);
-    setGroupIdx(0);
-    setFills([]);
-    setAnswered(false);
-    setLastPct(null);
-    setPickHex("#888888");
   }
 
-  function advanceGroup() {
-    if (gameOverRef.current) { doFinish(); return; }
-    if (finishedRef.current || advanceLockRef.current || !answerLockRef.current) return;
-    advanceLockRef.current = true;
-    if (groupIdx + 1 >= groups) {
-      nextFlag();
-      return;
-    }
-    setGroupIdx(groupIdx + 1);
-    setAnswered(false);
-    setLastPct(null);
-    setPickHex("#888888");
-  }
-
-  function pickSwatch(hex: string) {
-    if (finishedRef.current || answerLockRef.current || answered) return;
-    answerLockRef.current = true;
-    totalRef.current += 1;
-    const ok = hex === target;
-    setPickedHex(hex);
-    setLastSwatchCorrect(ok);
-    setFill(groupIdx, target);
-    setAnswered(true);
-    if (ok) {
-      sound.correct();
-      const earned = practice ? 0 : Math.round(100 * DIFFICULTY_MULTIPLIER[difficulty]);
-      scoreRef.current += earned;
-      setScore((s) => s + earned);
-      correctRef.current += 1;
-      const ns = streak + 1;
-      bestRef.current = Math.max(bestRef.current, ns);
-      setStreak(ns);
-      // Inside a flag a correct pick moves on by itself; the finished flag and mistakes wait.
-      if (groupIdx + 1 < groups) later(advanceGroup, AUTO_NEXT_MS);
-    } else {
-      flagCorrectRef.current = false;
-      sound.wrong();
-      setStreak(0);
-      setFlashWrong(true);
-      later(() => setFlashWrong(false), 400);
-      if (!practice) {
-        scoreRef.current = Math.max(0, scoreRef.current - WRONG_PENALTY);
-        setScore((s) => Math.max(0, s - WRONG_PENALTY));
-        livesRef.current = Math.max(0, livesRef.current - 1);
-        setLives(livesRef.current);
-        if (livesRef.current <= 0) gameOverRef.current = true;
-      }
-    }
-  }
-
-  function confirmPro() {
-    if (finishedRef.current || answerLockRef.current || answered) return;
-    answerLockRef.current = true;
-    totalRef.current += 1;
-    const dist = colorDistance(pickHex, target);
-    const closeness = Math.max(0, 1 - dist / MAX_DIST);
-    const pct = Math.round(closeness * 100);
-    const earned = practice ? 0 : Math.round(120 * closeness * DIFFICULTY_MULTIPLIER[difficulty]);
-    scoreRef.current += earned;
-    setScore((s) => s + earned);
-    if (pct >= 80) {
-      sound.correct();
-      correctRef.current += 1;
-      const ns = streak + 1;
-      bestRef.current = Math.max(bestRef.current, ns);
-      setStreak(ns);
-    } else {
-      flagCorrectRef.current = false;
-      sound.tick();
-      setStreak(0);
-    }
-    setFill(groupIdx, target);
-    setLastPct(pct);
-    setAnswered(true);
-  }
-
+  const right = coats.filter((coat) => coat.good).length;
+  const policy = getFlagPolicyNote(country.flag, locale);
+  const decoy = verdict?.picked && !areas.some((area) => area.hex === verdict.picked);
+  const mine = mixToHex(mix ?? start), small = !!areas[step]?.spot;
   return (
     <div className="flex flex-1 flex-col">
-      <GameTopBar title={t("games.colorflag.name")} onExit={onExit}>
-        {!practice && <span className="contents max-[359px]:hidden"><StreakPill value={streak} /></span>}
+      <GameTopBar title={t("games.colorflag.name")} onExit={onExit} leave={{ done: idx + Number(coats.length > 0), total, practice, onFinish: finish }}>
+        {!practice && <StreakPill value={streak} />}
         {!pro && !practice && <LivesPill lives={lives} max={MAX_LIVES} />}
         {!practice && <ScorePill value={score} />}
-        {timed && !practice ? <TimerPill ms={timeLeft} danger={timeLeft < 12000} /> : <RoundPill current={idx + 1} total={total} />}
+        {timed && <TimerPill ms={timeLeft} danger={timeLeft < 12000} />}
+        <RoundPill current={idx + 1} total={total} />
       </GameTopBar>
+      <ProgressBar value={(idx + coats.length / areas.length) / total} />
 
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center px-4 py-5">
-        <div className="text-center text-xl font-bold">{flagName(flag, locale)}</div>
-        <div className="mt-1 text-center text-sm text-muted-foreground">
-          {pro ? t("colorflag.proPrompt") : t("colorflag.swatchPrompt")}
+      <div className="play-stage sm:max-lg:landscape:max-w-[52rem]! sm:max-lg:landscape:flex-row! sm:max-lg:landscape:gap-6">
+        <div className="flex min-h-0 flex-1 flex-col">
+          <h2 ref={heading} tabIndex={-1} className="text-balance pt-1 text-center font-display text-[26px] font-bold leading-tight outline-none sm:text-3xl lg:text-4xl">{name}</h2>
+          <ol className="mt-1.5 flex min-h-6 items-center justify-center gap-2 lg:mt-3 lg:gap-2.5" aria-label={de ? `Fläche ${Math.min(step + 1, areas.length)} von ${areas.length}` : `Area ${Math.min(step + 1, areas.length)} of ${areas.length}`}>
+            {areas.map((area, index) => {
+              const coat = coats[index];
+              return <li key={area.hex} aria-hidden className={cn("h-4.5 w-4.5 rounded-full transition-transform lg:h-6 lg:w-6", coat ? (coat.good ? "tile-pop ring-1 ring-black/25 dark:ring-white/40" : "ring-2 ring-danger ring-offset-2 ring-offset-background") : index === step ? "scale-110 bg-[repeating-linear-gradient(-45deg,var(--primary)_0_3px,white_3px_6px)] ring-2 ring-primary" : "border-2 border-dashed border-muted-foreground/50")} style={coat && { background: coat.hex }} />;
+            })}
+          </ol>
+          <div className="play-picture mt-2.5 lg:mt-5 lg:!h-[min(50dvh,25rem)]">
+            {artwork
+              ? <div key={country.cca3} className="prompt-in"><PaintedFlag code={country.flag} areas={areas} artwork={artwork} coats={coats} current={asking ? step : -1} mixing={pro && mix ? mine : undefined} done={flagDone} locale={locale} /></div>
+              : failed
+                ? <div className="flex flex-col items-center gap-3 text-center"><p role="alert" className="text-sm text-muted-foreground">{de ? "Diese Flagge lädt gerade nicht." : "This flag does not load right now."}</p><Button variant="secondary" onClick={retry}>{de ? "Nochmal laden" : "Load again"}</Button></div>
+                : <span className="block aspect-[3/2] w-[min(100cqw,calc(100cqh*1.5))] animate-pulse rounded-xl bg-muted" />}
+          </div>
         </div>
 
-        <div
-          className={cn(
-            "flag-canvas mt-4 w-full max-w-xs overflow-hidden rounded-lg border-2 border-border shadow [&_svg]:block [&_svg]:h-auto [&_svg]:w-full [&_svg]:[aspect-ratio:var(--flag-ratio)]",
-            flashWrong && "animate-shake"
-          )}
-          style={styleVars}
-          dangerouslySetInnerHTML={{ __html: template }}
-        />
-
-        <div className="mt-2 text-xs text-muted-foreground">
-          {t("colorflag.region", { n: groupIdx + 1, total: groups })}
-        </div>
-
-        <div className="mt-5 w-full">
-          {pro ? (
-            <div className="flex flex-col items-center gap-3">
-              {!answered ? (
-                <>
-                  <input
-                    type="color"
-                    value={pickHex}
-                    onChange={(e) => setPickHex(e.target.value)}
-                    className="h-16 w-28 cursor-pointer rounded-lg border-2 border-border bg-card"
-                    aria-label={t("colorflag.proPrompt")}
-                  />
-                  <Button className="w-full" onClick={confirmPro}>
-                    {t("colorflag.confirm")}
-                  </Button>
-                </>
-              ) : (
-                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex w-full flex-col items-center gap-3">
-                  <div className="flex items-center gap-3 text-sm">
-                    <span className="flex items-center gap-1.5">
-                      <span className="h-6 w-6 rounded border" style={{ background: pickHex }} />
-                      {t("colorflag.you")}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="h-6 w-6 rounded border" style={{ background: target }} />
-                      {t("colorflag.target")}
-                    </span>
-                  </div>
-                  <div className="text-lg font-bold">{t("colorflag.match", { pct: lastPct ?? 0 })}</div>
-                  <Button className="w-full gap-1.5" onClick={advanceGroup}>
-                    {groupIdx + 1 >= groups && idx + 1 >= total ? t("common.continue") : t("common.next")}
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </motion.div>
-              )}
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-2.5">
-              {options.map((hex, i) => (
-                <button
-                  key={`${hex}-${i}`}
-                  onClick={() => pickSwatch(hex)}
-                  disabled={answered}
-                  className={cn(
-                    "relative flex items-center justify-center rounded-xl border-2 border-border bg-card p-2 transition-all active:scale-[0.98] hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
-                    answered && (hex === target ? "border-success" : hex === pickedHex ? "border-danger" : "opacity-50")
-                  )}
-                  aria-label={`${i + 1}: ${t(`flagpie.color.${colorFamily(hex)}`)}`}
-                >
-                  {answered && (hex === target || hex === pickedHex) && (
-                    <span className={cn("absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-card shadow", hex === target ? "text-success" : "text-danger")}>
-                      {hex === target ? <Check className="h-4 w-4" strokeWidth={3} aria-hidden /> : <X className="h-4 w-4" strokeWidth={3} aria-hidden />}
-                    </span>
-                  )}
-                  <span
-                    className="h-10 w-full rounded-md border border-black/15"
-                    style={{ background: hex }}
-                  />
-                </button>
-              ))}
-            </div>
+        <div className={cn("flex min-w-0 flex-col justify-end gap-3 pt-3 lg:justify-start lg:pt-0 sm:max-lg:landscape:flex-1 sm:max-lg:landscape:pt-0", pro ? "max-lg:min-h-[17.9rem]" : "max-lg:min-h-[14.5rem]", box.length === 8 && !pro ? "lg:min-h-[35.5rem]" : "lg:min-h-[31rem]")}>
+          <div className={cn("flex flex-col gap-2 lg:gap-4", verdict && "max-lg:hidden")}>
+            <p className={cn("text-center text-sm text-muted-foreground lg:text-left lg:font-display lg:text-2xl lg:font-bold lg:text-foreground", verdict && "lg:invisible")}>
+              {pro ? (de ? `Mische die Farbe der ${small ? "umkreisten Stelle" : "gestreiften Fläche"}.` : `Mix the colour of the ${small ? "circled part" : "hatched area"}.`) : de ? `Welche Farbe hat die ${small ? "umkreiste Stelle" : "gestreifte Fläche"}?` : `What colour is the ${small ? "circled part" : "hatched area"}?`}
+            </p>
+            {pro
+              ? !verdict && <Mixer mix={mix ?? start} locale={locale} onChange={setMix} />
+              : <PaintBox box={box} names={names} used={coats.map((coat) => coat.hex)} right={verdict ? coats.at(-1)?.hex : undefined} wrong={verdict?.picked} locale={locale} onPick={pick} />}
+            {pro && !verdict && <Button size="lg" className="w-full" disabled={!asking} onClick={confirm}>{t("colorflag.confirm")}</Button>}
+          </div>
+          <p role="status" className="sr-only">{coats.length > 0 && !verdict && (coats.at(-1)!.good ? `${t("common.correct")} ${nameOf(coats.at(-1)!.hex)}` : "")}</p>
+          {verdict && (
+            <AnswerDock
+              key={`${country.cca3}-${coats.length}`} good={verdict.good} points={practice ? 0 : verdict.points} streak={practice || pro ? 0 : streak} last={over || verdict.flagDone && idx + 1 >= total} onNext={goOn}
+              place={verdict.flagDone ? country : undefined}
+              title={verdict.percent !== undefined ? (de ? `${verdict.percent} % getroffen` : `${verdict.percent} % match`)
+                : verdict.picked ? (de ? `Richtig ist ${nameOf(coats.at(-1)!.hex)}` : `It is ${nameOf(coats.at(-1)!.hex).toLowerCase()}`)
+                  : right === areas.length ? (de ? "Perfekt gemalt!" : "Perfectly painted!") : de ? "Fertig gemalt!" : "Finished!"}
+              picked={verdict.picked ? { label: nameOf(verdict.picked) } : undefined}
+            >
+              {verdict.percent !== undefined && <Comparison mine={coats.at(-1)!.from ?? mine} real={coats.at(-1)!.hex} locale={locale} />}
+              {verdict.picked && <p>{decoy ? (de ? `${nameOf(verdict.picked)} kommt in dieser Flagge nicht vor.` : `This flag has no ${nameOf(verdict.picked).toLowerCase()}.`) : de ? `${nameOf(verdict.picked)} gehört auf eine andere Fläche.` : `${nameOf(verdict.picked)} belongs to another area.`}</p>}
+              {verdict.flagDone && !pro && right < areas.length && <p className="font-semibold text-foreground">{de ? `${right} von ${areas.length} Flächen richtig` : `${right} of ${areas.length} areas right`}</p>}
+              {verdict.flagDone && (policy ? <p className="max-lg:line-clamp-3">{policy}</p> : right === areas.length && verdict.percent === undefined && <p className="max-lg:line-clamp-2">{randomFact(country, locale, createSeededRandom(`${seed ?? ""}:fact:${country.cca3}`))}</p>)}
+            </AnswerDock>
           )}
         </div>
-        {answered && <div className="mt-4 w-full space-y-3">
-          {!pro && <p role="status" aria-live="polite" className={cn("text-sm font-semibold", lastSwatchCorrect ? "text-success" : "text-danger")}>{lastSwatchCorrect ? t(groupIdx + 1 < groups ? "common.correct" : "refresh.color.correct") : t("refresh.color.wrong")}</p>}
-          {getFlagPolicyNote(flag.code, locale) && <p className="rounded-xl border border-border bg-muted/50 p-3 text-xs leading-relaxed text-muted-foreground">{getFlagPolicyNote(flag.code, locale)}</p>}
-          {!pro && !(lastSwatchCorrect && groupIdx + 1 < groups) && <Button className="w-full gap-2" onClick={advanceGroup}>{lives === 0 || groupIdx + 1 >= groups && idx + 1 >= total ? t("common.continue") : t("common.next")}<ArrowRight className="h-4 w-4" /></Button>}
-        </div>}
       </div>
     </div>
   );

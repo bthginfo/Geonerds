@@ -97,7 +97,11 @@ export class CourierSim {
   private stormShield = 0;
   private glide = 0;
 
-  constructor(readonly difficulty: Difficulty, seed: string) {
+  /** Cities to deliver to first; practice only. */
+  private readonly first: string[];
+
+  constructor(readonly difficulty: Difficulty, seed: string, readonly practice?: { first?: Iterable<string> }) {
+    this.first = [...(practice?.first ?? [])];
     this.tuning = TUNING[difficulty];
     this.random = createSeededRandom(`${seed}:sky-courier`);
     this.pool = courierPool(difficulty);
@@ -164,7 +168,8 @@ export class CourierSim {
       return;
     }
 
-    this.fuel -= dt * (this.boosting ? BOOST_BURN : 1);
+    // Practice flights have time to look around.
+    this.fuel -= dt * (this.boosting ? BOOST_BURN : 1) * (this.practice ? 0.5 : 1);
     this.job.clock += dt;
     if (!this.beamOn && this.distanceKm < this.tuning.beamKm) { this.beamOn = true; this.events.push({ type: "beam" }); }
     if (angleBetween(this.position, this.job.at) < DELIVER_ANGLE) this.deliver();
@@ -211,7 +216,8 @@ export class CourierSim {
         .map((city) => ({ city, km: angleBetween(origin, toVec3(city.lat, city.lng)) * EARTH_RADIUS_KM }))
         .filter(({ km }) => km > min && km < max * stretch);
     }
-    const { city } = options[Math.floor(this.random() * options.length)];
+    const wanted = this.first.shift();
+    const city = this.pool.find((c) => c.en === wanted) ?? options[Math.floor(this.random() * options.length)].city;
     this.recent.push(city.en);
     if (this.recent.length > Math.min(28, Math.floor(this.pool.length / 2))) this.recent.shift();
     const at = toVec3(city.lat, city.lng), km = angleBetween(this.position, at) * EARTH_RADIUS_KM;

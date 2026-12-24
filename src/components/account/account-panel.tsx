@@ -27,11 +27,11 @@ export function AccountPanel() {
     finally { logoutLock.current = false; setBusy(false); }
   }
 
-  if (!loaded) return <div role="status" className="geo-surface flex min-h-24 items-center gap-3 p-4 text-sm text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" aria-hidden />{locale === "de" ? "Konto wird geladen …" : "Loading account …"}</div>;
+  if (!loaded) return <div role="status" className="flex min-h-24 items-center gap-3 rounded-3xl bg-card p-5 ring-1 ring-inset ring-border/60 text-sm text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" aria-hidden />{locale === "de" ? "Konto wird geladen …" : "Loading account …"}</div>;
 
   if (!configured) {
     return (
-      <div className="geo-inset p-4 text-sm leading-relaxed text-muted-foreground">
+      <div className="rounded-3xl bg-muted p-5 text-[15px] leading-relaxed text-muted-foreground">
         {t("account.err.not_configured")}
       </div>
     );
@@ -39,13 +39,13 @@ export function AccountPanel() {
 
   if (user) {
     return (
-      <div className="geo-surface p-4 sm:p-5">
+      <div className="rounded-3xl bg-card p-5 ring-1 ring-inset ring-border/60">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <UserCircle2 className="h-10 w-10 shrink-0 text-primary" aria-hidden />
           <div className="min-w-0">
-            <div className="text-xs text-muted-foreground">{t("account.signedInAs")}</div>
-            <div className="break-words font-semibold">{user.name}</div>
+            <div className="text-sm text-muted-foreground">{t("account.signedInAs")}</div>
+            <div className="break-words font-display text-xl font-bold leading-tight">{user.name}</div>
           </div>
         </div>
         <Button variant="ghost" size="sm" className="gap-1.5" disabled={busy} onClick={() => void signOut()}>
@@ -60,8 +60,8 @@ export function AccountPanel() {
   }
 
   return (
-    <div className="geo-surface p-4 sm:p-5">
-      <p className="mb-5 text-sm leading-relaxed text-muted-foreground">{t("account.subtitle")}</p>
+    <div className="rounded-3xl bg-card p-5 ring-1 ring-inset ring-border/60">
+      <p className="mb-5 text-[15px] leading-relaxed text-muted-foreground">{locale === "de" ? "Mit einem kostenlosen Konto kommen deine Ergebnisse in die Bestenliste, und du kannst andere herausfordern. Name und Passcode genügen." : "With a free account your results join the leaderboard and you can challenge others. A name and a passcode are enough."}</p>
       <AuthForm />
     </div>
   );

@@ -2,20 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
-import { ArrowRight, Clock } from "lucide-react";
+import { usePracticeRounds } from "@/components/game/game-help";
 import type { PlayHandlers } from "@/components/game/game-shell";
-import { GameTopBar, RoundPill, ScorePill, StreakPill } from "@/components/game/hud";
-import { Button } from "@/components/ui/button";
+import { AnswerDock } from "@/components/game/answer-dock";
+import { AnswerTiles } from "@/components/game/answers";
+import { GameTopBar, ProgressBar, RoundPill, ScorePill, StreakPill, TimeBar } from "@/components/game/hud";
 import { countryName, getCountryByCca3 } from "@/data/countries";
-import { AnswerGrid, SeasonEnd, streakBonus, useRunLog } from "@/games/season-kit";
+import { streakBonus, useRunLog } from "@/games/season-kit";
 import { useT } from "@/i18n/I18nProvider";
 import { newRunSeed } from "@/lib/random";
 import { DIFFICULTY_MULTIPLIER } from "@/lib/scoring";
 import { newYearOf } from "@/lib/season";
 import { sound } from "@/lib/sound";
-import { cn, formatNumber } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { ChaseMap } from "./chase-map";
-import { buildChase, CHASE_ROUNDS, chaseSeconds, newYearIn, ZONE_CITIES, type ZoneCity } from "./zones";
+import { buildChase, chaseSeconds, newYearIn, ZONE_CITIES, type ZoneCity } from "./zones";
 
 /** Home clocks, most familiar first. One that would give the answer away is skipped. */
 const CLOCKS = { en: ["London", "New York", "Tokyo"], de: ["Berlin", "New York", "Tokyo"] };
@@ -26,16 +27,19 @@ export function MidnightChaseGame(handlers: PlayHandlers) {
   const reduced = useReducedMotion() ?? false;
   const [seed] = useState(() => handlers.seed ?? newRunSeed());
   const [year] = useState(() => newYearOf(new Date()));
-  const [rounds] = useState(() => buildChase(handlers.difficulty, seed, year));
+  const [chase] = useState(() => buildChase(handlers.difficulty, seed, year));
+  const rounds = usePracticeRounds(chase, (r) => r.answer.en), total = rounds.length;
   const seconds = chaseSeconds(handlers.difficulty);
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const [left, setLeft] = useState(seconds);
-  const log = useRunLog(handlers, CHASE_ROUNDS);
-  const next = useRef<HTMLButtonElement>(null);
+  const [gained, setGained] = useState(0);
+  const log = useRunLog(handlers, total, { name: t("games.midnight-chase.name"), icon: "🎆" });
   const round = rounds[index];
   const nameOf = (city: ZoneCity) => city[locale];
-  const timeIn = (city: ZoneCity, at: number, withDay = false) => new Intl.DateTimeFormat(locale === "de" ? "de-DE" : "en-GB", { timeZone: city.zone, hour: "2-digit", minute: "2-digit", ...(withDay ? { day: "numeric", month: "long" } as const : {}) }).format(at);
+  const lang = locale === "de" ? "de-DE" : "en-GB";
+  const timeIn = (city: ZoneCity, at: number) => new Intl.DateTimeFormat(lang, { timeZone: city.zone, hour: "2-digit", minute: "2-digit" }).format(at);
+  const dayIn = (city: ZoneCity, at: number) => new Intl.DateTimeFormat(lang, { timeZone: city.zone, weekday: "long", day: "numeric", month: "long" }).format(at);
   const [first, ...rest] = CLOCKS[locale].map((name) => ZONE_CITIES.find((c) => c.en === name)!);
   const taken = new Set(round.options.map((c) => newYearIn(c.zone, year)));
   const clock = [first, ...rest].find((c) => !taken.has(newYearIn(c.zone, year))) ?? first;
@@ -44,11 +48,14 @@ export function MidnightChaseGame(handlers: PlayHandlers) {
     if (picked) return;
     const good = id === round.answer.en;
     setPicked(id);
-    log.add({ good, points: good ? Math.round((100 + streakBonus(log.streak)) * DIFFICULTY_MULTIPLIER[handlers.difficulty]) : 0, cca3: round.answer.cca3 });
+    const points = good ? Math.round((100 + streakBonus(log.streak)) * DIFFICULTY_MULTIPLIER[handlers.difficulty]) : 0;
+    const country = getCountryByCca3(round.answer.cca3), other = round.options.find((c) => c.en === id);
+    setGained(points);
+    log.add({ good, points, cca3: round.answer.cca3, key: round.answer.en, answer: nameOf(round.answer), subject: country && countryName(country, locale), flag: country?.flag, picked: !good && other ? nameOf(other) : undefined });
   };
   const latest = useRef(answer);
   useEffect(() => { latest.current = answer; });
-  const running = !handlers.practice && !picked && !log.done;
+  const running = !handlers.practice && !picked;
   useEffect(() => {
     if (!running) return;
     let rest = seconds * 1000, before = performance.now(), whole = seconds;
@@ -64,47 +71,47 @@ export function MidnightChaseGame(handlers: PlayHandlers) {
     }, 100);
     return () => window.clearInterval(timer);
   }, [running, index, seconds]);
-  useEffect(() => { if (picked) next.current?.focus({ preventScroll: true }); }, [picked]);
 
   function forward() {
-    if (index + 1 >= CHASE_ROUNDS) { log.end(); return; }
+    if (log.complete) { log.finish(); return; }
     setIndex(index + 1); setPicked(null); setLeft(seconds);
-  }
-
-  const bar = (
-    <GameTopBar title={t("games.midnight-chase.name")} onExit={log.done ? log.finish : handlers.onExit} compactMobileTitle>
-      {!log.done && <><RoundPill current={index + 1} total={CHASE_ROUNDS} /><StreakPill value={log.streak} /></>}
-      {!handlers.practice && <ScorePill value={log.score} />}
-    </GameTopBar>
-  );
-  if (log.done) {
-    return <>{bar}<main className="mx-auto w-full max-w-2xl px-4 pb-10 pt-4">
-      <SeasonEnd log={log} handlers={handlers} name={t("games.midnight-chase.name")} icon="🎆"
-        detail={t(handlers.practice ? "midnightchase.detailPractice" : "midnightchase.detail", { n: log.correct, total: CHASE_ROUNDS, score: formatNumber(log.score, locale) })}
-        items={rounds.map((r, i) => { const c = getCountryByCca3(r.answer.cca3); return { label: nameOf(r.answer), flag: c?.flag, good: Boolean(log.marks[i]?.good), note: c ? countryName(c, locale) : undefined }; })} />
-    </main></>;
   }
 
   const chosen = round.options.find((c) => c.en === picked) ?? (picked ? round.answer : null);
   const good = picked === round.answer.en;
-  return <>{bar}
-    <main className="mx-auto w-full max-w-3xl px-3 pb-8 pt-3 sm:px-4">
-      <div className="mb-3 flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground"><Clock className="h-4 w-4 shrink-0" aria-hidden />{t("midnightchase.clock", { city: nameOf(clock) })} <strong className="tabular-nums text-foreground">{timeIn(clock, round.at, true)}</strong></p>
-          <h2 className="mt-0.5 text-balance text-xl font-extrabold leading-tight tracking-tight sm:text-2xl">{t("midnightchase.ask", { year })}</h2>
+  const country = getCountryByCca3(round.answer.cca3);
+  return (
+    <div className="dark night-ground flex flex-1 flex-col text-foreground">
+      <GameTopBar title={t("games.midnight-chase.name")} onExit={handlers.onExit} leave={log.leave}>
+        <RoundPill current={index + 1} total={total} />
+        <StreakPill value={log.streak} />
+        {!handlers.practice && <ScorePill value={log.score} />}
+      </GameTopBar>
+      {handlers.practice ? <ProgressBar value={log.marks.length / total} /> : <TimeBar left={left} limit={seconds} paused={picked !== null} />}
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-3 px-3 pb-3 pt-3 sm:px-4 lg:justify-center">
+        <div className="flex items-center gap-3">
+          {/* The clock at home: the whole question hangs on it. */}
+          <div className="shrink-0 rounded-2xl bg-slate-950 px-3 py-1.5 text-center ring-1 ring-inset ring-white/15">
+            <p className="text-xs text-slate-300">{t("midnightchase.clock", { city: nameOf(clock) })}</p>
+            <p className="font-display text-3xl font-bold leading-none tabular-nums text-amber-300">{timeIn(clock, round.at)}</p>
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-balance font-display text-xl font-bold leading-tight sm:text-3xl">{t("midnightchase.ask", { year })}</h2>
+            <p className="text-sm text-muted-foreground">{dayIn(clock, round.at)}</p>
+          </div>
+          {!handlers.practice && <div role="timer" aria-label={t("midnightchase.left", { n: left })} className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-full border-4 font-display text-xl font-bold tabular-nums", left <= 5 && !picked ? "border-danger text-danger" : "border-amber-400")}>{left}</div>}
         </div>
-        {!handlers.practice && <div role="timer" aria-label={t("midnightchase.left", { n: left })} className={cn("grid h-14 w-14 shrink-0 place-items-center rounded-full border-4 text-xl font-black tabular-nums", left <= 5 ? "border-danger text-danger" : "border-amber-500")}>{left}</div>}
-      </div>
-      <ChaseMap options={round.options} answer={round.answer} picked={chosen} at={round.at} guide={handlers.difficulty === "easy"} reduced={reduced} label={t("midnightchase.map")} nameOf={nameOf} onPick={(city) => answer(city.en)} />
-      <AnswerGrid className="mt-3 grid-cols-2" answer={round.answer.en} picked={picked} onPick={answer}
-        options={round.options.map((c) => { const country = getCountryByCca3(c.cca3); return { id: c.en, label: `${round.options.indexOf(c) + 1}. ${nameOf(c)}`, detail: [country ? countryName(country, locale) : "", picked ? timeIn(c, round.at) : ""].filter(Boolean).join(" · "), flag: country?.flag }; })} />
-      <div role="status" className="mt-3">
-        {picked && <div className="flex flex-col gap-3 rounded-2xl bg-muted/70 p-4 sm:flex-row sm:items-center">
-          <p className="flex-1 font-bold">{t(good ? "midnightchase.right" : picked === TIME_UP ? "midnightchase.time" : "midnightchase.wrong", { city: nameOf(round.answer) })}</p>
-          <Button ref={next} size="lg" className="gap-2" onClick={forward}>{t(index + 1 >= CHASE_ROUNDS ? "midnightchase.finish" : "midnightchase.next")}<ArrowRight className="h-4 w-4" aria-hidden /></Button>
-        </div>}
-      </div>
-    </main>
-  </>;
+        <div className="grid flex-1 place-items-center lg:flex-none"><ChaseMap options={round.options} answer={round.answer} picked={chosen} at={round.at} guide={handlers.difficulty === "easy"} reduced={reduced} label={t("midnightchase.map")} nameOf={nameOf} onPick={(city) => answer(city.en)} /></div>
+        <AnswerTiles night trim className="lg:grid-cols-2" correctId={round.answer.en} picked={picked} answered={picked !== null} onPick={answer}
+          options={round.options.map((c, i) => { const land = getCountryByCca3(c.cca3); return { id: c.en, label: `${i + 1}. ${nameOf(c)}`, detail: picked ? (locale === "de" ? `${timeIn(c, round.at)} Uhr` : timeIn(c, round.at)) : land ? countryName(land, locale) : undefined, flag: land?.flag, flagFirst: true }; })} />
+        {picked && (
+          <AnswerDock
+            className="-mx-3 sm:mx-0 lg:sticky" good={good} title={picked === TIME_UP ? (locale === "de" ? "Zeit abgelaufen" : "Time’s up") : undefined}
+            answer={`${nameOf(round.answer)}${country ? `, ${countryName(country, locale)}` : ""}`} flag={country?.flag} place={country}
+            points={handlers.practice ? 0 : gained} streak={log.streak} last={log.complete} onNext={forward}
+          />
+        )}
+      </main>
+    </div>
+  );
 }

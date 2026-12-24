@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { geoMercator, geoPath } from "d3-geo";
+import { geoBounds, geoDistance, geoMercator, geoPath } from "d3-geo";
 import { select } from "d3-selection";
 import { zoom, zoomIdentity, type ZoomBehavior } from "d3-zoom";
 import { Plus, Minus, RotateCcw } from "lucide-react";
@@ -13,10 +13,12 @@ const W = 440;
 const H = 320;
 
 /** Opening zoom: filling the frame with a lake hides every coast and border a player could place it by. */
-const OPENING_SCALE = { river: 0.7, lake: 0.3 } as const;
+const OPENING = { river: { scale: 0.7, km: 1100 }, lake: { scale: 0.3, km: 1500 } } as const;
 
-function openingView(kind: "river" | "lake") {
-  const scale = OPENING_SCALE[kind];
+function openingView(geometry: GeoJSON.Geometry, kind: "river" | "lake") {
+  const [southWest, northEast] = geoBounds({ type: "Feature", properties: {}, geometry } as GeoJSON.Feature);
+  const km = geoDistance(southWest, northEast) * 6371;
+  const scale = Math.max(0.05, Math.min(OPENING[kind].scale, km / OPENING[kind].km));
   return zoomIdentity.translate((W * (1 - scale)) / 2, (H * (1 - scale)) / 2).scale(scale);
 }
 
@@ -66,10 +68,10 @@ export function FeatureMap({
     if (!svgRef.current) return;
     const sel = select(svgRef.current);
     const z = zoom<SVGSVGElement, unknown>()
-      .scaleExtent([0.2, 12])
+      .scaleExtent([0.04, 12])
       .translateExtent([
-        [-W * 2, -H * 2],
-        [W * 3, H * 3],
+        [-W * 12, -H * 12],
+        [W * 13, H * 13],
       ])
       .on("zoom", (e) => setT({ k: e.transform.k, x: e.transform.x, y: e.transform.y }));
     zoomRef.current = z;
@@ -83,7 +85,7 @@ export function FeatureMap({
   // Reset the view whenever a new feature is shown.
   useEffect(() => {
     if (!svgRef.current || !zoomRef.current) return;
-    select(svgRef.current).call(zoomRef.current.transform, openingView(kind));
+    select(svgRef.current).call(zoomRef.current.transform, openingView(geometry, kind));
   }, [geometry, kind]);
 
   function zoomBy(factor: number) {
@@ -92,7 +94,7 @@ export function FeatureMap({
   }
   function reset() {
     if (!svgRef.current || !zoomRef.current) return;
-    select(svgRef.current).call(zoomRef.current.transform, openingView(kind));
+    select(svgRef.current).call(zoomRef.current.transform, openingView(geometry, kind));
   }
 
   const strokeScale = 1 / t.k;
@@ -102,31 +104,33 @@ export function FeatureMap({
       <svg
         ref={svgRef}
         viewBox={`0 0 ${W} ${H}`}
-        className="h-full w-full touch-none select-none"
+        className="h-full w-full touch-none select-none overflow-visible"
         style={{ touchAction: "none" }}
         role="img"
         aria-label={de ? "Karte mit markiertem Gewässer" : "Map with the highlighted water"}
       >
-        <rect x={0} y={0} width={W} height={H} className="fill-sky-200/70 dark:fill-slate-950" />
+        {/* Larger than the view box: the frame can be taller or wider than the drawing. */}
+        <rect x={-W * 4} y={-H * 4} width={W * 9} height={H * 9} style={{ fill: "var(--map-sea)" }} />
         <g transform={`translate(${t.x},${t.y}) scale(${t.k})`}>
           {countryPaths.map((d, i) => (
             <path
               key={i}
               d={d}
-              className="fill-white stroke-slate-400 dark:fill-slate-800 dark:stroke-slate-500"
+              className="map-land map-border"
               style={{ strokeWidth: 0.8 * strokeScale }}
             />
           ))}
           {kind === "lake" ? (
-            <path d={featurePath} className="fill-sky-500 stroke-sky-700" style={{ strokeWidth: 1 * strokeScale }} />
+            <path d={featurePath} className="fill-primary stroke-primary" style={{ strokeWidth: 1 * strokeScale }} />
           ) : (
             <path
               d={featurePath}
               fill="none"
-              className="stroke-sky-500"
+              className="stroke-primary"
               style={{ strokeWidth: 2.5 * strokeScale, strokeLinejoin: "round", strokeLinecap: "round" }}
             />
           )}
+          {t.k < 0.12 && <circle cx={W / 2} cy={H / 2} r={26 * strokeScale} fill="none" className="stroke-primary" style={{ strokeWidth: 2.5 * strokeScale }} strokeDasharray={`${5 * strokeScale} ${5 * strokeScale}`} />}
         </g>
       </svg>
 

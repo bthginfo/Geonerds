@@ -3,7 +3,7 @@ import type { Locale } from "@/lib/types";
 export const SLEIGH_DROP_MESSAGES: Record<Locale, Record<string, string>> = {
   en: {
     "games.sleigh-drop.name": "Sleigh Drop",
-    "games.sleigh-drop.short": "Fly the sleigh around the snowy globe and drop each gift on the right country.",
+    "games.sleigh-drop.short": "Drop each gift over the right country.",
     "games.sleigh-drop.desc": "The sleigh follows the night westwards. Choose your latitude, find the wished-for country in time and let the gift go at the right moment.",
     "games.sleigh-drop.tagline": "Twelve wishes, one night.",
     "howto.sleigh-drop": "The sleigh flies west around the globe on its own. At the top you see which country is waiting for a present. Drag up or down (or use the arrow keys) to steer north or south, and tap (or press space) to drop the gift. It lands exactly where the red ring is. You have one gift per wish: a drop in the wrong place, or flying past, loses it. There are twelve wishes. Each hit is worth 100 points plus 10 for every hit in a row before it, up to 50, multiplied by the difficulty. Easy asks for big countries and lights up the right one when you get close. Hard is faster, asks for small countries too and hides the borders.",
@@ -26,7 +26,7 @@ export const SLEIGH_DROP_MESSAGES: Record<Locale, Record<string, string>> = {
   },
   de: {
     "games.sleigh-drop.name": "Geschenkeflug",
-    "games.sleigh-drop.short": "Flieg den Schlitten um den verschneiten Globus und wirf jedes Geschenk über dem richtigen Land ab.",
+    "games.sleigh-drop.short": "Wirf jedes Geschenk über dem richtigen Land ab.",
     "games.sleigh-drop.desc": "Der Schlitten folgt der Nacht nach Westen. Wähle den Breitengrad, finde das gewünschte Land rechtzeitig und lass das Geschenk im richtigen Moment fallen.",
     "games.sleigh-drop.tagline": "Zwölf Wünsche, eine Nacht.",
     "howto.sleigh-drop": "Der Schlitten fliegt von selbst nach Westen um den Globus. Oben steht, welches Land auf ein Geschenk wartet. Zieh nach oben oder unten (oder nimm die Pfeiltasten), um nach Norden oder Süden zu steuern, und tippe (oder drück die Leertaste), um das Geschenk abzuwerfen. Es landet genau dort, wo der rote Ring ist. Pro Wunsch hast du ein Geschenk: Wer danebenwirft oder vorbeifliegt, verliert es. Es gibt zwölf Wünsche. Jeder Treffer bringt 100 Punkte, dazu 10 für jeden Treffer in Folge davor, höchstens 50, mal Schwierigkeit. Auf Leicht sind große Länder gefragt, und das richtige leuchtet auf, wenn du nah dran bist. Auf Schwer geht es schneller, auch kleine Länder sind dabei, und die Grenzen fehlen.",

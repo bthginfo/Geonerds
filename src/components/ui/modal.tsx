@@ -107,7 +107,7 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
             transition={{ duration: reducedMotion ? 0 : 0.2, ease: [0.16, 1, 0.3, 1] }}
           >
               <div className="mb-4 flex items-center justify-between gap-3">
-                {title ? <h2 id={titleId} className="min-w-0 text-xl font-bold tracking-tight">{title}</h2> : <span />}
+                {title ? <h2 id={titleId} className="min-w-0 break-words font-display text-2xl font-bold leading-tight">{title}</h2> : <span />}
                 <button
                   type="button"
                   onClick={onClose}

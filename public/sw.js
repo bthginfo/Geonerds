@@ -1,5 +1,5 @@
 // GeoNerds service worker — offline support for flaky mobile networks.
-const CACHE = "geonerds-v2";
+const CACHE = "geonerds-v3";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -41,7 +41,7 @@ self.addEventListener("fetch", (event) => {
 
   // Everything else that is not a static asset (above all Next's page data) must
   // come from the network: a cached copy would point at files of an older release.
-  if (!/^\/(_next\/static|flags|flags-true|flags1x1|geo|images|media)\//.test(url.pathname) && !/\.(svg|png|ico|webp|woff2)$/.test(url.pathname)) return;
+  if (!/^\/(_next\/static|covers|flags|flags-true|flags1x1|geo|golf|balloon|images|media)\//.test(url.pathname) && !/\.(svg|png|ico|webp|woff2)$/.test(url.pathname)) return;
 
   // Build files carry a content hash and never change: serve them straight from cache.
   const immutable = url.pathname.startsWith("/_next/static/");

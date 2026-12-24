@@ -4,7 +4,7 @@ import { puzzleSeed } from "@/games/puzzle-kit";
 import type { Difficulty, Locale } from "@/lib/types";
 import {
   MAX_LETTERS, MIN_DICTIONARY_WORDS, MIN_LETTERS, buildDictionary, compassPoint, dictionaryWordsOfLength, eligibleTargets,
-  evaluateGuess, geoClue, initialBearing, isValidGuess, keyboardStates, maxTries, normalizeLetters, resolveGuess, scoreGuess,
+  evaluateGuess, freshTarget, geoClue, initialBearing, isValidGuess, keyboardStates, maxTries, normalizeLetters, resolveGuess, scoreGuess,
   shareRow, solvedScore, targetForSeed, targetWord,
 } from "./generator";
 
@@ -221,6 +221,20 @@ describe("scoring and sharing", () => {
       const covered = new Set(Array.from(buildDictionary(locale).values()).flat().map((entry) => entry.cca3));
       for (const target of eligibleTargets("hard")) expect(covered.has(target.cca3)).toBe(true);
       expect(covered.size).toBeLessThanOrEqual(COUNTRIES.length);
+    }
+  });
+});
+
+describe("endless rounds", () => {
+  it("leave out the countries a player had lately and stay the same without a history", () => {
+    for (const difficulty of DIFFICULTIES) {
+      for (let index = 0; index < 60; index++) expect(freshTarget(`s${index}`, difficulty, []).cca3).toBe(targetForSeed(`s${index}`, difficulty).cca3);
+      const seen: string[] = [];
+      for (let index = 0; index < 25; index++) {
+        const next = freshTarget(`run-${index}`, difficulty, seen).cca3;
+        expect(seen.slice(-15)).not.toContain(next);
+        seen.push(next);
+      }
     }
   });
 });

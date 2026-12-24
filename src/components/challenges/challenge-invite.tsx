@@ -2,16 +2,18 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Loader2, Play, RefreshCw } from "lucide-react";
+import { Check, Loader2, Play } from "lucide-react";
+import { getGame } from "@/games/registry";
 import { apiActGeoChallenge, apiGeoChallenge } from "@/lib/challenge-online";
 import type { GeoChallenge, GeoChallengeAction } from "@/lib/challenges";
 import { useAuth } from "@/store/auth";
 import { useT } from "@/i18n/I18nProvider";
 import { validateName } from "@/lib/validate";
-import { AccountPanel } from "@/components/account/account-panel";
+import { AuthForm } from "@/components/account/auth-form";
+import { CoverArt } from "@/components/home/game-art";
 import { Button } from "@/components/ui/button";
 import { CHALLENGE_CHANGED_EVENT, notifyChallengeMutation } from "@/hooks/use-challenge-notifications";
-import { challengeBotLabel, challengeError, challengeRoundsLabel, isBotChallenge } from "./challenge-ui";
+import { challengeError, challengeRoundsLabel, isBotChallenge } from "./challenge-ui";
 import { ChallengeSummary } from "./challenge-summary";
 import { ChallengeResultPanel } from "./challenge-result";
 import { ChallengeShareLink } from "./challenge-share-link";
@@ -84,7 +86,7 @@ export function ChallengeInvite({ challengeId }: { challengeId: string }) {
         setError(response.error ?? "request_failed");
         if (["invitation_taken", "invalid_transition", "expired"].includes(response.error ?? "")) await load(true);
       } else {
-        setSuccess(action === "accept" ? (locale === "de" ? "Angenommen. Dein Versuch ist bereit." : "Accepted. Your attempt is ready.") : action === "cancel" ? (locale === "de" ? "Einladung zurückgezogen." : "Invitation cancelled.") : (locale === "de" ? "Einladung abgelehnt." : "Invitation declined."));
+        setSuccess(action === "accept" ? (locale === "de" ? "Angenommen, los geht’s." : "Accepted, off you go.") : action === "cancel" ? (locale === "de" ? "Einladung zurückgezogen." : "Invitation withdrawn.") : (locale === "de" ? "Einladung abgelehnt." : "Invitation declined."));
         // Only the fresh authorized response may expose the shared seed or Play action.
         setRecord((previous) => previous ? { ...previous, canAccept: false } : null);
         await load(true);
@@ -102,35 +104,53 @@ export function ChallengeInvite({ challengeId }: { challengeId: string }) {
   const guest = Boolean(record?.viewerIsGuest);
   const bot = Boolean(record && isBotChallenge(record));
   const closed = Boolean(record && (expired || ["declined", "cancelled", "expired"].includes(record.status) || (!participant && record.status !== "pending")));
-  const title = bot ? (locale === "de" ? "Dein Training gegen GeoBot" : "Your training against GeoBot") : record ? creator ? (record.opponentName ? (locale === "de" ? `Du forderst ${record.opponentName} heraus` : `You challenged ${record.opponentName}`) : (locale === "de" ? "Warten auf ein Gegenüber" : "Waiting for an opponent")) : (locale === "de" ? `Herausforderung von ${record.challengerName}` : `Challenge from ${record.challengerName}`) : (locale === "de" ? "Deine Herausforderung" : "Your challenge");
+  const de = locale === "de";
+  const title = !record ? (de ? "Deine Einladung" : "Your invitation")
+    : bot ? (de ? "Du gegen GeoBot" : "You against GeoBot")
+      : !creator ? (de ? `${record.challengerName} fordert dich heraus` : `${record.challengerName} challenges you`)
+        : record.opponentName ? (de ? `Du gegen ${record.opponentName}` : `You against ${record.opponentName}`) : (de ? "Dein Duell sucht ein Gegenüber" : "Your duel is looking for an opponent");
+  const due = record && new Date(record.expiresAt).toLocaleString(locale, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
-  return <section aria-labelledby={`${id}-title`} className="mb-6 min-w-0 rounded-2xl border border-primary/30 bg-card p-4 sm:p-6">
-    <div className="flex items-start justify-between gap-3"><h2 id={`${id}-title`} className="min-w-0 break-words text-xl font-bold">{title}</h2><Button type="button" variant="ghost" size="icon" disabled={loading || busy !== null} onClick={() => void load()} aria-label={locale === "de" ? "Einladung neu laden" : "Reload invitation"}><RefreshCw className="h-4 w-4" aria-hidden /></Button></div>
-    {loading && !record ? <p role="status" className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden />{locale === "de" ? "Einladung wird geladen…" : "Loading invitation…"}</p> : record && <>
-      <p className="mt-2 text-sm text-muted-foreground">{t(`games.${record.gameId}.name`)} · {challengeRoundsLabel(record.rounds, locale)}</p>
-      {bot && <p className="mt-2 text-xs font-semibold text-primary">{challengeBotLabel(record, locale)} · {locale === "de" ? "Training ohne Duell-Ranglistenwertung" : "Training · No duel ranking impact"}</p>}
-      {(guest || record.opponentIsGuest) && <p className="mt-2 text-xs font-semibold text-primary">{locale === "de" ? "Gastspiel · Ohne Duell-Ranglistenwertung" : "Guest game · Casual, unranked duel"}</p>}
-      <div className="mt-4"><ChallengeSummary challenge={record} locked /></div>
-      {["pending", "active"].includes(record.status) && !expired && <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{record.status === "pending" ? (locale === "de" ? "Annehmen bis" : "Accept by") : (locale === "de" ? "Spielen bis" : "Finish by")} <time dateTime={record.expiresAt}>{new Date(record.expiresAt).toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time>. {bot ? (locale === "de" ? "GeoBot ist sofort bereit. Seine Leistung wird unabhängig von deinem Ergebnis simuliert. Ein Versuch pro Duell; du kannst jederzeit ein neues Training erstellen." : "GeoBot is ready immediately. Its performance is simulated independently of your result. One attempt per duel; create a new training duel anytime.") : (locale === "de" ? "Ihr spielt unabhängig voneinander, mit denselben Fragen und einem Versuch pro Person." : "Play at your own pace, with the same questions and one attempt each.")}</p>}
-      {canAccept && user && <div className="mt-4 flex flex-wrap gap-2"><Button type="button" disabled={busy !== null} onClick={() => void act("accept")} className="gap-2">{busy === "accept" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />}{locale === "de" ? "Annehmen" : "Accept challenge"}</Button>{record.direction === "received" && <Button type="button" variant="outline" disabled={busy !== null} onClick={() => void act("decline")}>{locale === "de" ? "Ablehnen" : "Decline"}</Button>}</div>}
-      {canAccept && !user && record.invitationType === "link" && !guest && <form className="mt-4 max-w-md" onSubmit={(event) => { event.preventDefault(); void act("accept", true); }}>
-        <label htmlFor={`${id}-guest`} className="text-sm font-semibold">{locale === "de" ? "Dein Gastname" : "Your guest display name"}</label>
-        <input id={`${id}-guest`} name="guestName" value={guestName} onChange={(event) => setGuestName(event.target.value)} disabled={busy !== null} required minLength={2} maxLength={20} autoComplete="nickname" autoCapitalize="none" aria-invalid={error === "invalid_guest_name"} aria-describedby={`${id}-guest-help${error ? ` ${id}-error` : ""}`} className="mt-1.5 min-h-11 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-        <p id={`${id}-guest-help`} className="mt-2 text-xs leading-relaxed text-muted-foreground">{locale === "de" ? "Ohne Registrierung. Dieses Duell ist zwanglos und zählt nicht für die Duell-Rangliste. Kehre im selben Browser zurück, damit dein Gastzugang erhalten bleibt." : "No registration needed. This duel is casual and does not count toward duel rankings. Return in the same browser to keep access to your guest attempt."}</p>
-        <Button type="submit" disabled={busy !== null} className="mt-3 gap-2">{busy === "accept" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{locale === "de" ? "Als Gast spielen" : "Play as guest"}</Button>
-      </form>}
-      {canPlay && <Link href={`/play/${record.gameId}?challenge=${encodeURIComponent(record.id)}`} className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Play className="h-4 w-4" aria-hidden />{record.viewerStarted ? (locale === "de" ? "Versuchsstatus öffnen" : "Open attempt status") : (locale === "de" ? "Deinen Versuch spielen" : "Play your attempt")}</Link>}
-      {guest && participant && <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{locale === "de" ? "Speichere diesen Einladungslink und kehre im selben Browser zurück. Dein Gastzugang gilt nur für diese Herausforderung." : "Save this invitation link and return in the same browser. Your guest access is only for this challenge."}</p>}
-      {record.status === "active" && participant && record.viewerAttempted && <div className="mt-4"><ChallengeResultPanel challenge={record} status="saved" onRetry={() => undefined} /></div>}
-      {record.status === "resolved" && participant && <div className="mt-4"><ChallengeResultPanel challenge={record} status="saved" onRetry={() => undefined} /></div>}
-      {creator && record.status === "pending" && !expired && <>
-        {record.sharePath && <div className="mt-4 max-w-lg"><ChallengeShareLink path={record.sharePath} /></div>}
-        <Button type="button" variant="outline" disabled={busy !== null} onClick={() => void act("cancel")} className="mt-3">{busy === "cancel" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{locale === "de" ? "Einladung zurückziehen" : "Cancel invitation"}</Button>
+  return <section aria-labelledby={`${id}-title`} aria-busy={loading} className="min-w-0 overflow-hidden rounded-[28px] bg-card ring-1 ring-inset ring-border/60 md:grid md:grid-cols-2">
+    <div className="relative isolate flex min-h-52 flex-col justify-end overflow-hidden text-white md:min-h-80">
+      {record ? <CoverArt id={record.gameId} gradient={getGame(record.gameId)?.gradient} sizes="(min-width: 768px) 560px, 96vw" className="!absolute inset-0 -z-10" /> : <span className="player-card absolute inset-0 -z-10" />}
+      <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
+      <div className="p-5 sm:p-7">
+        <h2 id={`${id}-title`} className="break-words font-display text-3xl font-bold leading-none [overflow-wrap:anywhere] sm:text-4xl">{title}</h2>
+        {record && <p className="mt-2 text-[15px] text-white/90 sm:text-base">{t(`games.${record.gameId}.name`)}, {challengeRoundsLabel(record.rounds, locale)}</p>}
+      </div>
+    </div>
+    <div className="min-w-0 p-5 sm:p-7">
+      {loading && !record && <p role="status" className="flex items-center gap-2 text-[15px] text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden />{de ? "Einladung wird geladen …" : "Loading invitation …"}</p>}
+      {record && <>
+        {closed ? <div><p className="font-display text-xl font-bold leading-tight">{expired ? (de ? "Dieses Duell ist abgelaufen." : "This duel has expired.") : record.status === "cancelled" ? (de ? "Diese Einladung wurde zurückgezogen." : "This invitation was withdrawn.") : record.status === "declined" ? (de ? "Diese Einladung wurde abgelehnt." : "This invitation was declined.") : (de ? "Jemand anderes war schneller." : "Somebody else was faster.")}</p><Link href="/play/speed-duel" className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-2xl bg-primary px-5 font-semibold text-primary-foreground"><Play className="h-4 w-4 fill-current" aria-hidden />{de ? "Sofort ein Speed-Duell spielen" : "Play a speed duel now"}</Link></div>
+          : record.status !== "resolved" && !(record.status === "active" && participant && record.viewerAttempted) && <>
+            <p className="text-[15px] leading-relaxed">{bot ? (de ? "Gleiche Fragen, ein Versuch. Danach siehst du, wer besser war." : "The same questions, one attempt. Then you see who did better.") : (de ? "Gleiche Fragen, ein Versuch pro Person. Ihr müsst nicht gleichzeitig spielen." : "The same questions, one attempt each. You do not have to play at the same time.")}</p>
+            <div className="mt-4"><ChallengeSummary challenge={record} /></div>
+          </>}
+
+        {canAccept && user && <div className="mt-5 flex flex-wrap gap-2"><Button type="button" size="lg" disabled={busy !== null} onClick={() => void act("accept")} className="flex-1 !rounded-2xl">{busy === "accept" ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Check className="h-5 w-5" aria-hidden />}{de ? "Annehmen" : "Accept"}</Button>{record.direction === "received" && <Button type="button" size="lg" variant="secondary" disabled={busy !== null} onClick={() => void act("decline")} className="!rounded-2xl">{de ? "Ablehnen" : "Decline"}</Button>}</div>}
+        {canAccept && !user && record.invitationType === "link" && !guest && <form className="mt-5" onSubmit={(event) => { event.preventDefault(); void act("accept", true); }}>
+          <label htmlFor={`${id}-guest`} className="text-sm font-semibold">{de ? "Wie sollen wir dich nennen?" : "What should we call you?"}</label>
+          <input id={`${id}-guest`} name="guestName" value={guestName} onChange={(event) => setGuestName(event.target.value)} disabled={busy !== null} required minLength={2} maxLength={20} autoComplete="nickname" autoCapitalize="none" aria-invalid={error === "invalid_guest_name"} aria-describedby={`${id}-guest-help${error ? ` ${id}-error` : ""}`} placeholder={de ? "Dein Name für dieses Duell" : "Your name for this duel"} className="geo-control mt-2 w-full min-w-0" />
+          <Button type="submit" size="lg" disabled={busy !== null} className="mt-3 w-full !rounded-2xl">{busy === "accept" ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Play className="h-5 w-5 fill-current" aria-hidden />}{de ? "Duell annehmen" : "Accept the duel"}</Button>
+          <p id={`${id}-guest-help`} className="mt-3 text-sm leading-relaxed text-muted-foreground">{de ? "Ohne Anmeldung. Bleib in diesem Browser, dann findest du dein Duell wieder. Gastspiele zählen nicht für die Duell-Bestenliste." : "No sign-up. Stay in this browser to find your duel again. Guest games do not count for the duel leaderboard."}</p>
+        </form>}
+        {canPlay && <Link href={`/play/${record.gameId}?challenge=${encodeURIComponent(record.id)}`} className="mt-5 inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-5 py-3 font-semibold text-primary-foreground"><Play className="h-5 w-5 fill-current" aria-hidden />{record.viewerStarted ? (de ? "Stand ansehen" : "See your run") : (de ? "Jetzt spielen" : "Play now")}</Link>}
+        {["pending", "active"].includes(record.status) && !expired && due && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{record.status === "pending" ? (de ? "Annehmen bis " : "Accept by ") : (de ? "Spielen bis " : "Play by ")}<time dateTime={record.expiresAt}>{due}</time>{guest && participant && (de ? ". Merk dir diesen Link und komm im selben Browser zurück." : ". Keep this link and return in the same browser.")}</p>}
+        {(record.status === "resolved" || (record.status === "active" && record.viewerAttempted)) && participant && <div className="[&>section]:mb-0 [&>section]:bg-transparent [&>section]:p-0 [&>section]:ring-0"><ChallengeResultPanel challenge={record} status="saved" onRetry={() => undefined} /></div>}
+        {creator && record.status === "pending" && !expired && <>
+          {record.sharePath && <div className="mt-5"><ChallengeShareLink path={record.sharePath} /></div>}
+          <button type="button" disabled={busy !== null} onClick={() => void act("cancel")} className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground">{busy === "cancel" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{de ? "Einladung zurückziehen" : "Withdraw invitation"}</button>
+        </>}
+        {!user && !guest && !closed && (record.invitationType === "link"
+          ? <details className="mt-3"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-primary">{de ? "Lieber mit Konto spielen" : "Play with an account instead"}</summary><div className="mt-2"><AuthForm /></div></details>
+          : <div className="mt-5"><p className="mb-4 text-[15px] font-medium leading-relaxed">{de ? "Offene Duelle spielst du mit einem kostenlosen Konto." : "Open duels are played with a free account."}</p><AuthForm /></div>)}
       </>}
-      {closed && <div className="mt-4"><p className="text-sm font-semibold">{expired ? (locale === "de" ? "Diese Herausforderung ist abgelaufen." : "This challenge has expired.") : record.status === "cancelled" ? (locale === "de" ? "Diese Einladung wurde zurückgezogen." : "This invitation was cancelled.") : record.status === "declined" ? (locale === "de" ? "Diese Einladung wurde abgelehnt." : "This invitation was declined.") : (locale === "de" ? "Dieser Platz ist bereits vergeben." : "This seat has already been claimed.")}</p><Link href="/challenges?opponentType=bot" className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{locale === "de" ? "Sofort gegen einen Bot spielen" : "Play a bot now"}</Link></div>}
-      {!user && !guest && !closed && <div className="mt-4 max-w-md">{record.invitationType === "link" ? <details><summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{locale === "de" ? "Lieber mit Konto anmelden" : "Prefer to sign in with an account?"}</summary><AccountPanel /></details> : <><p className="mb-3 text-sm leading-relaxed text-muted-foreground">{locale === "de" ? "Für eine offene Herausforderung brauchst du ein GeoNerds-Konto. Melde dich an, um den Platz anzunehmen." : "Open challenges require a GeoNerds account. Sign in to take the seat."}</p><AccountPanel /></>}</div>}
-    </>}
-    {success && <p role="status" className="mt-3 text-sm font-semibold text-success">{success}</p>}
-    {error && <div className="mt-3"><p id={`${id}-error`} role="alert" className="text-sm leading-relaxed text-danger">{challengeError(error, locale)}</p><Button type="button" variant="outline" disabled={loading || busy !== null} onClick={() => void load()} className="mt-3">{locale === "de" ? "Erneut laden" : "Reload invitation"}</Button>{!record && <Link href="/challenges#open-challenges" className="ml-3 inline-flex min-h-11 items-center rounded text-sm font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{locale === "de" ? "Andere Herausforderungen" : "Find another challenge"}</Link>}{!record && !user && error === "unauthorized" && <div className="mt-4 max-w-md"><AccountPanel /></div>}</div>}
+      {success && <p role="status" className="mt-3 text-[15px] font-semibold text-success">{success}</p>}
+      {error && <div className="mt-3 rounded-2xl bg-danger/10 p-4"><p id={`${id}-error`} role="alert" className="text-sm leading-relaxed text-danger">{challengeError(error, locale)}</p>{error !== "invalid_guest_name" && <Button type="button" variant="secondary" disabled={loading || busy !== null} onClick={() => void load()} className="mt-3">{de ? "Erneut laden" : "Try again"}</Button>}</div>}
+      {!record && error && !user && error === "unauthorized" && <div className="mt-5"><AuthForm /></div>}
+      {!record && error && <Link href="/challenges" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline">{de ? "Alle Duelle ansehen" : "See all duels"}</Link>}
+    </div>
   </section>;
 }

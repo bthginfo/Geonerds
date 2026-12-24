@@ -469,7 +469,39 @@ export type TrailCheck =
   | { kind: "found"; word: TrailWord }
   | { kind: "already"; word: TrailWord }
   | { kind: "other-path"; word: TrailWord }
+  /** A name of its own that is only a piece of a longer hidden one, such as Niger in Nigeria. */
+  | { kind: "longer"; name: string }
+  /** A real country or capital that this board does not hide. */
+  | { kind: "stray"; name: string; fits: boolean }
   | { kind: "wrong" };
+
+const nameCache = new Map<Locale, Map<string, string>>();
+
+/** Every country and capital by its grid spelling, so that a real name is never brushed off as nonsense. */
+function placeNames(locale: Locale): Map<string, string> {
+  const cached = nameCache.get(locale);
+  if (cached) return cached;
+  const names = new Map<string, string>();
+  for (const country of COUNTRIES) {
+    const capital = locale === "de" ? CAPITAL_DE_EXTRA[country.cca3] ?? capitalLabel(country, "de") : country.capital;
+    for (const label of [country.name[locale], capital]) {
+      const word = label ? toTrailWord(label) : null;
+      if (word && word.length >= MIN_WORD && !names.has(word)) names.set(word, label!);
+    }
+  }
+  nameCache.set(locale, names);
+  return names;
+}
+
+/** The name of a piece of a hidden trail, if the piece is a word of its own. */
+function pieceName(selection: readonly number[], word: TrailWord, letters: readonly string[], names: Map<string, string>): string | null {
+  const from = word.path.indexOf(selection[0]);
+  const step = word.path[from + 1] === selection[1] ? 1 : -1;
+  if (from < 0 || !selection.every((cell, index) => word.path[from + index * step] === cell)) return null;
+  const cells = step > 0 ? selection : [...selection].reverse();
+  const spelled = cells.map((cell) => letters[cell]).join("");
+  return names.get(spelled) ?? word.label.split(/[\s-]+/).find((part) => toTrailWord(part) === spelled) ?? null;
+}
 
 /**
  * Judges one submitted selection. A theme word counts only on its own hidden
@@ -484,7 +516,15 @@ export function checkSelection(puzzle: TrailPuzzle, selection: readonly number[]
   if (exact) return found.has(exact.id) ? { kind: "already", word: exact } : { kind: "found", word: exact };
   const sameWord = puzzle.words.find((word) => word.word === spelled || word.word === reversed);
   if (sameWord) return found.has(sameWord.id) ? { kind: "already", word: sameWord } : { kind: "other-path", word: sameWord };
-  return { kind: "wrong" };
+  const names = placeNames(puzzle.locale);
+  for (const word of puzzle.words) {
+    const piece = pieceName(selection, word, puzzle.letters, names);
+    if (piece) return { kind: "longer", name: piece };
+  }
+  const traced = names.has(spelled) ? spelled : names.has(reversed) ? reversed : null;
+  if (!traced) return { kind: "wrong" };
+  const fits = allThemes().find((theme) => theme.id === puzzle.theme.id)?.entries.some((entry) => entry.word[puzzle.locale] === traced) ?? false;
+  return { kind: "stray", name: names.get(traced)!, fits };
 }
 
 // ── Scoring ────────────────────────────────────────────────────────────

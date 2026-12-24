@@ -1,6 +1,7 @@
-import { COUNTRIES, getCountryByCca3 } from "@/data/countries";
+import { COUNTRIES } from "@/data/countries";
 import { mulberry32, shuffleWith } from "@/lib/daily";
 import type { Country, Difficulty } from "@/lib/types";
+import { haversineKm } from "@/lib/utils";
 
 export type MinePropertyId =
   | "landlocked"
@@ -50,6 +51,9 @@ function realNeighbors(code: string): string[] {
 }
 const GRAPH_COUNTRIES = COUNTRIES.filter((country) => country.independent && realNeighbors(country.cca3).length > 0);
 const GRAPH_CODES = new Set(GRAPH_COUNTRIES.map((country) => country.cca3));
+/** Smaller than this, a country is a dot on the map; more than one of them per board only makes it crowded. */
+const TINY_KM2 = 3_000;
+const isTiny = (code: string) => (COUNTRY_MAP.get(code)?.area ?? 0) < TINY_KM2;
 
 export function propertyMatches(country: Country, property: MineProperty): boolean {
   switch (property.id) {
@@ -60,7 +64,8 @@ export function propertyMatches(country: Country, property: MineProperty): boole
     case "area-over-500k": return country.area > 500_000;
     case "five-borders": return country.borders.length >= 5;
     case "high-latitude": return Boolean(country.latlng && Math.abs(country.latlng[0]) >= 45);
-    case "euro": return country.currencies.some((currency) => currency.toLocaleLowerCase().includes("euro"));
+    // Zimbabwe lists the euro among nine currencies; only the first one is the money of the country.
+    case "euro": return country.currencies[0]?.toLocaleLowerCase() === "euro";
   }
 }
 
@@ -85,16 +90,26 @@ function edgesFor(codes: readonly string[]): [string, string][] {
   return edges.sort((a, b) => `${a[0]}-${a[1]}`.localeCompare(`${b[0]}-${b[1]}`));
 }
 
+/**
+ * Grows a connected region around a starting country. Countries nearby are
+ * preferred: with Russia as a bridge a board used to reach from Norway to
+ * North Korea, and no map shows that on a phone.
+ */
 function connectedCodes(size: number, rng: () => number): string[] | null {
   const start = GRAPH_COUNTRIES[Math.floor(rng() * GRAPH_COUNTRIES.length)];
   const selected = new Set<string>([start.cca3]);
+  const far = (code: string) => {
+    const at = COUNTRY_MAP.get(code)?.latlng;
+    return at && start.latlng ? haversineKm([start.latlng[1], start.latlng[0]], [at[1], at[0]]) : 20_000;
+  };
   while (selected.size < size) {
-    const frontier = shuffleWith(
-      [...selected].flatMap((code) => realNeighbors(code))
-        .filter((code) => GRAPH_CODES.has(code) && !selected.has(code)),
-      rng
-    );
-    const next = frontier[0];
+    const full = [...selected].some(isTiny);
+    const frontier = new Set([...selected].flatMap((code) => realNeighbors(code)).filter((code) => GRAPH_CODES.has(code) && !selected.has(code) && !(full && isTiny(code))));
+    let next: string | null = null, best = Infinity;
+    for (const code of frontier) {
+      const cost = (far(code) + 150) * (0.55 + rng());
+      if (cost < best) { best = cost; next = code; }
+    }
     if (!next) return null;
     selected.add(next);
   }
@@ -185,36 +200,4 @@ export function generateMinesweeperBoard(seed: number, difficulty: Difficulty): 
   const fallback = fallbackMinesweeperBoard(seed, difficulty);
   if (!fallback) throw new Error(`No valid Geo Minesweeper fallback for ${difficulty}`);
   return fallback;
-}
-
-export interface BoardPosition { x: number; y: number }
-
-export function layoutMinesweeperBoard(codes: readonly string[]): Record<string, BoardPosition> {
-  const raw = codes.map((code) => ({ code, country: getCountryByCca3(code)! })).filter((entry) => entry.country?.latlng);
-  const latitudes = raw.map((entry) => entry.country.latlng![0]);
-  const longitudes = raw.map((entry) => entry.country.latlng![1]);
-  const minLat = Math.min(...latitudes), maxLat = Math.max(...latitudes);
-  const minLng = Math.min(...longitudes), maxLng = Math.max(...longitudes);
-  const positions = Object.fromEntries(raw.map((entry) => [entry.code, {
-    x: 45 + ((entry.country.latlng![1] - minLng) / Math.max(1, maxLng - minLng)) * 300,
-    y: 55 + ((maxLat - entry.country.latlng![0]) / Math.max(1, maxLat - minLat)) * 350,
-  }]));
-  // Deterministic collision relaxation keeps the square controls from covering each other in dense regions.
-  for (let iteration = 0; iteration < 240; iteration++) {
-    for (let left = 0; left < codes.length; left++) for (let right = left + 1; right < codes.length; right++) {
-      const a = positions[codes[left]], b = positions[codes[right]];
-      if (!a || !b) continue;
-      let dx = b.x - a.x, dy = b.y - a.y;
-      const distance = Math.hypot(dx, dy);
-      if (distance >= 74) continue;
-      if (distance < 0.01) { dx = (right - left) % 2 ? 1 : -1; dy = 1; }
-      const push = (74 - Math.max(distance, 1)) / 2;
-      const length = Math.max(1, Math.hypot(dx, dy));
-      a.x = Math.max(30, Math.min(360, a.x - dx / length * push));
-      a.y = Math.max(30, Math.min(430, a.y - dy / length * push));
-      b.x = Math.max(30, Math.min(360, b.x + dx / length * push));
-      b.y = Math.max(30, Math.min(430, b.y + dy / length * push));
-    }
-  }
-  return positions;
 }

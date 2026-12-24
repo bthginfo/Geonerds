@@ -6,7 +6,9 @@ import { ringsBounds, sizeShape, fillLevels, type Rings, type SizeRound } from "
 /**
  * Canvas stage. Both shapes always share one scale: first the scale of a
  * Mercator world map, after the reveal a common equal-area scale. Dragging
- * lifts the small shape but never resizes it.
+ * lifts the small shape but never resizes it. While the player guesses, the
+ * large country is cut into that many slices of equal area, and the lowest
+ * one shows how much room a single copy would take.
  */
 
 export type StagePhase = "play" | "reveal";
@@ -14,9 +16,11 @@ export type StagePhase = "play" | "reveal";
 interface StageProps {
   round: SizeRound;
   phase: StagePhase;
-  /** The player's guess, drawn as a marker line once the shapes are at true size. */
+  /** The player's guess: slices of the large country at first, a marker line once the shapes are at true size. */
   guess: number;
   guessLabel: string;
+  /** Printed on the large country, as on a map. */
+  largeName: string;
   skip: boolean;
   reducedMotion: boolean;
   label: string;
@@ -30,14 +34,18 @@ const MORPH_MS = 1150;
 const ZOOM_MS = 650;
 const FLIGHT_MS = 520;
 const EXTRUDE = 9;
+/** Room for the chips above the shapes. */
+const TOP = 44;
+/** More slices than this would only blur; the lowest one is still shown. */
+const MAX_SLICES = 16;
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
-interface Palette { sea0: string; sea1: string; grid: string; land0: string; land1: string; side: string; edge: string; fillA: string; fillB: string; line: string; ink: string; chip: string }
-const LIGHT: Palette = { sea0: "#dcf3fc", sea1: "#a9d8ee", grid: "rgba(12,84,122,.16)", land0: "#7fdc9c", land1: "#2fa866", side: "#1c7a4a", edge: "#e9fff1", fillA: "#ffc53d", fillB: "#ffa51f", line: "rgba(120,53,15,.45)", ink: "#451a03", chip: "#ffffff" };
-const DARK: Palette = { sea0: "#12344c", sea1: "#081827", grid: "rgba(150,215,250,.13)", land0: "#4cc988", land1: "#17764d", side: "#0b4630", edge: "#c9ffe2", fillA: "#ffc53d", fillB: "#f59a13", line: "rgba(69,26,3,.55)", ink: "#451a03", chip: "#fff7e6" };
+interface Palette { sea0: string; sea1: string; grid: string; land0: string; land1: string; side: string; edge: string; fillA: string; fillB: string; line: string; ink: string; chip: string; name: string; slice: string; cut: string }
+const LIGHT: Palette = { sea0: "#cfe9f8", sea1: "#a5d3ec", grid: "rgba(12,84,122,.16)", land0: "#7fdc9c", land1: "#2fa866", side: "#1c7a4a", edge: "#e9fff1", fillA: "#ffc53d", fillB: "#ffa51f", line: "rgba(120,53,15,.45)", ink: "#451a03", chip: "#ffffff", name: "rgba(4,58,34,.72)", slice: "rgba(255,255,255,.42)", cut: "rgba(255,255,255,.7)" };
+const DARK: Palette = { sea0: "#12344c", sea1: "#081827", grid: "rgba(150,215,250,.13)", land0: "#4cc988", land1: "#17764d", side: "#0b4630", edge: "#c9ffe2", fillA: "#ffc53d", fillB: "#f59a13", line: "rgba(69,26,3,.55)", ink: "#451a03", chip: "#fff7e6", name: "rgba(2,32,20,.78)", slice: "rgba(255,255,255,.3)", cut: "rgba(255,255,255,.5)" };
 
 function tracePath(from: Rings, to: Rings, t: number, k: number): Path2D {
   const path = new Path2D();
@@ -66,7 +74,8 @@ export function SizeStage(props: StageProps) {
     if (!element || !ctx) return;
     const canvas = element, context = ctx;
     const A = sizeShape(round.small.cca3), B = sizeShape(round.large.cca3);
-    const levels = fillLevels(B.trueSize);
+    const levels = fillLevels(B.trueSize), mapLevels = fillLevels(B.mercator);
+    const font = getComputedStyle(canvas).fontFamily;
     const aM = ringsBounds(A.mercator), bM = ringsBounds(B.mercator), aT = ringsBounds(A.trueSize), bT = ringsBounds(B.trueSize);
     const copies = Math.ceil(round.ratio - 1e-9);
     const pourMs = Math.min(3400, 700 + copies * 150);
@@ -97,9 +106,10 @@ export function SizeStage(props: StageProps) {
       width = nextWidth; height = nextHeight;
       dpr = Math.min(2, window.devicePixelRatio || 1);
       canvas.width = width * dpr; canvas.height = height * dpr;
-      const fit = (b: { width: number; height: number }, w: number, h: number) => Math.min((width * w) / b.width, (height * h) / b.height);
-      kMap = Math.min(fit(bM, 0.84, 0.76), fit(aM, 0.7, 0.66));
-      kTrue = Math.min(fit(bT, 0.88, 0.8), fit(aT, 0.88, 0.8));
+      const room = height - TOP - EXTRUDE;
+      const fit = (b: { width: number; height: number }, w: number, h: number) => Math.min((width * w) / b.width, (room * h) / b.height);
+      kMap = Math.min(fit(bM, 0.84, 0.84), fit(aM, 0.7, 0.72));
+      kTrue = Math.min(fit(bT, 0.88, 0.88), fit(aT, 0.88, 0.88));
       if (!placed) { Object.assign(target, home()); pos.x = target.x; pos.y = reducedMotion ? target.y : target.y + 60; placed = true; }
       else { pos.x = target.x = fx * width; pos.y = target.y = fy * height; }
       sticker = null;
@@ -154,7 +164,7 @@ export function SizeStage(props: StageProps) {
       c.stroke();
 
       // Large country: a slab with a lit top.
-      const bx = mix(mix(width * 0.56, width * 0.52, morph), width / 2, zoom), by = mix(height * 0.46, height * 0.48, zoom);
+      const bx = mix(mix(width * 0.56, width * 0.52, morph), width / 2, zoom), by = TOP + (height - TOP - EXTRUDE) * mix(0.47, 0.5, zoom);
       const bPath = tracePath(B.mercator, B.trueSize, morph, k);
       const bh = mix(bM.height, bT.height, morph) * k;
       c.save(); c.translate(bx, by);
@@ -164,6 +174,33 @@ export function SizeStage(props: StageProps) {
       const land = c.createLinearGradient(0, -bh / 2, 0, bh / 2);
       land.addColorStop(0, p.land0); land.addColorStop(1, p.land1);
       c.fillStyle = land; c.fill(bPath, "evenodd");
+
+      // The guess as slices of equal area. They fade as soon as the true size appears.
+      const guessed = live.current.guess, slices = 1 - clamp01(t / 260);
+      if (slices > 0 && guessed > 1) {
+        const left = bM.x0 * kMap - 4, w = bM.width * kMap + 8, bottom = bM.y1 * kMap;
+        c.save(); c.globalAlpha = slices; c.clip(bPath, "evenodd");
+        const first = mapLevels(1 / guessed) * kMap;
+        c.fillStyle = p.slice; c.fillRect(left, first, w, bottom - first + 1);
+        c.strokeStyle = p.cut; c.lineWidth = 1.5; c.beginPath();
+        for (let i = 1; i < guessed - 1e-9 && (guessed <= MAX_SLICES || i === 1); i++) {
+          const y = mapLevels(i / guessed) * kMap;
+          c.moveTo(left, y); c.lineTo(left + w, y);
+        }
+        c.stroke(); c.restore();
+      }
+      if (slices > 0) {
+        const bw = bM.width * kMap;
+        let size = Math.min(30, bw / 5);
+        c.font = `700 ${size}px ${font}`;
+        const text = live.current.largeName, tw = c.measureText(text).width;
+        if (tw > bw * 0.74) size *= (bw * 0.74) / tw;
+        if (size >= 11) {
+          c.save(); c.globalAlpha = slices; c.clip(bPath, "evenodd");
+          c.font = `700 ${size}px ${font}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = p.name;
+          c.fillText(text, 0, 0); c.restore();
+        }
+      }
 
       let landed = 0;
       if (pour >= 0) {
@@ -196,7 +233,7 @@ export function SizeStage(props: StageProps) {
         c.globalAlpha = clamp01(pour / 250);
         c.strokeStyle = p.ink; c.lineWidth = 4; c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke();
         c.strokeStyle = "#fff"; c.lineWidth = 2; c.setLineDash([7, 5]); c.stroke(); c.setLineDash([]);
-        c.font = "700 12px ui-sans-serif, system-ui, sans-serif";
+        c.font = `700 13px ${font}`;
         const text = live.current.guessLabel, tw = c.measureText(text).width + 16;
         const tx = Math.min(x1, width - bx - 8) - tw, ty = Math.max(-by + 6, Math.min(y - 26, height - by - 28));
         c.fillStyle = p.chip; c.beginPath(); c.roundRect(tx, ty, tw, 22, 11); c.fill();
@@ -329,6 +366,7 @@ export function SizeStage(props: StageProps) {
 
   useEffect(() => { if (phase === "reveal") api.current?.reveal(); }, [phase]);
   useEffect(() => { if (skip) api.current?.finish(); }, [skip]);
+  useEffect(() => { api.current?.wake(); }, [props.guess]);
 
   return (
     <canvas
@@ -336,7 +374,7 @@ export function SizeStage(props: StageProps) {
       tabIndex={phase === "play" ? 0 : -1}
       role="img"
       aria-label={props.label}
-      className="block h-full w-full cursor-grab touch-manipulation active:cursor-grabbing"
+      className="absolute inset-0 block h-full w-full cursor-grab touch-manipulation font-display outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-primary active:cursor-grabbing"
       onKeyDown={(e) => {
         const step = e.shiftKey ? 40 : 14;
         const by: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };

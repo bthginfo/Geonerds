@@ -17,13 +17,19 @@ const securityHeaders = [
   },
 ];
 
+/** Pictures, flags and map data rarely change, and rebuilt covers get a new query string. */
+const ASSET_CACHE = [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=2592000" }];
+
 const nextConfig: NextConfig = {
   // Unrelated parent lockfiles must not expand Turbopack's watch and resolve root.
   turbopack: {
     root: process.cwd(),
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/:folder(covers|flags|flags-true|flags1x1|geo|golf|balloon|images)/:path*", headers: ASSET_CACHE },
+    ];
   },
 };
 

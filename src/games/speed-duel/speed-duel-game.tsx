@@ -400,7 +400,7 @@ export function SpeedDuelGame(handlers: PlayHandlers) {
   const running = duel && !duel.outcome ? tally(duel).points : 0;
   return <>
     {/* Leaving after at least one finished duel keeps its points. */}
-    <GameTopBar title={t("games.speed-duel.name")} onExit={finish} compactMobileTitle>
+    <GameTopBar title={t("games.speed-duel.name")} onExit={finish}>
       {duel && <RoundPill current={Math.min(duel.q + 1, duel.length)} total={duel.length} />}
       {!practice && <ScorePill value={score + running} />}
     </GameTopBar>

@@ -1,5 +1,6 @@
 import { getCountryByCca3 } from "@/data/countries";
 import type { Country, Difficulty } from "@/lib/types";
+import { distanceTo, middleOf, sizeOf, type RegionShape, type Spot } from "./region";
 
 export interface NeighborPuzzle {
   anchor: Country;
@@ -119,6 +120,33 @@ export function dropMatchesTarget(
   const nearCentroid = Math.hypot(point.x - target.cx, point.y - target.cy)
     <= presentation.centroidRadius + extra;
   return insideExpandedBounds || nearCentroid;
+}
+
+/** Board size the drop distances above are written for. */
+const BOARD = { width: 760, height: 440 };
+/** How far beside its place a piece may land, as a share of the board. */
+const SLACK: Record<Difficulty, number> = { easy: 0.075, medium: 0.055, hard: 0.04 };
+
+/**
+ * Whether a piece dropped at `point` counts as placed. Besides the rough check
+ * above it must not lie clearly closer to another country: Poland in the place
+ * of Czechia was accepted before, because both are "east of Germany".
+ */
+export function placementFits(point: Spot, code: string, shapes: ReadonlyMap<string, Pick<RegionShape, "rings" | "box">>, board: { width: number; height: number }, difficulty: Difficulty): boolean {
+  const own = shapes.get(code);
+  if (!own) return false;
+  const tiny = sizeOf(own.box) < 24;
+  const slack = SLACK[difficulty] * Math.sqrt(board.width * board.height) + (tiny ? 10 : 0);
+  const [cx, cy] = middleOf(own.box);
+  // Held by its middle: for Croatia that lies in Bosnia.
+  if (Math.hypot(point[0] - cx, point[1] - cy) <= slack * 1.4) return true;
+  const scale = BOARD.width / Math.max(board.width, (board.height * BOARD.width) / BOARD.height);
+  const target: NeighborTarget = { code, cx: cx * scale, cy: cy * scale, bounds: [[own.box[0][0] * scale, own.box[0][1] * scale], [own.box[1][0] * scale, own.box[1][1] * scale]], tiny };
+  if (!dropMatchesTarget({ x: point[0] * scale, y: point[1] * scale }, target, difficulty)) return false;
+  const away = distanceTo(own.rings, point);
+  let nearest = Infinity;
+  for (const [other, shape] of shapes) if (other !== code) nearest = Math.min(nearest, distanceTo(shape.rings, point));
+  return away <= nearest + slack;
 }
 
 export type CompassSector = "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW";

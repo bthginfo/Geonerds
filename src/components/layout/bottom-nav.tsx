@@ -21,7 +21,7 @@ export function BottomNav() {
   if (pathname.startsWith("/play/")) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(12px,env(safe-area-inset-bottom))] lg:hidden">
+    <div className="site-chrome pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(12px,env(safe-area-inset-bottom))] lg:hidden">
       <nav aria-label={locale === "de" ? "Hauptnavigation" : "Main navigation"} className="geo-glass pointer-events-auto mx-auto flex max-w-md items-stretch rounded-[22px] p-1.5">
         {ITEMS.map(({ href, key, icon: Icon }) => {
           const active = pathname === href;
@@ -31,7 +31,7 @@ export function BottomNav() {
               href={href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-0.5 text-[10px] font-semibold leading-tight transition-colors",
+                "flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-0.5 text-[11px] font-semibold leading-tight transition-colors",
                 active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
               )}
             >

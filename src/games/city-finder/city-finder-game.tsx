@@ -447,7 +447,7 @@ export function CityFinderGame(handlers: PlayHandlers) {
 
   return (
     <div className="geo-workbench flex flex-1 flex-col">
-      <GameTopBar title={title} onExit={onExit} compactMobileTitle>
+      <GameTopBar title={title} onExit={onExit}>
         {!practice && <StreakPill value={streak} />}
         {!practice && <ScorePill value={score} />}
         <RoundPill current={index + 1} total={total} />

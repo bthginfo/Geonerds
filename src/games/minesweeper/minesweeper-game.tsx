@@ -1,204 +1,233 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { motion } from "framer-motion";
-import { ArrowRight, CheckCircle2, Eye, EyeOff, Flag, Network, RefreshCw, ShieldAlert } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { Eye, Flag } from "lucide-react";
 import type { PlayHandlers, PlayResult } from "@/components/game/game-shell";
-import { GameTopBar, LivesPill, ScorePill } from "@/components/game/hud";
+import { AnswerDock } from "@/components/game/answer-dock";
+import { GameTopBar, LivesPill, ProgressBar, ScorePill } from "@/components/game/hud";
 import { FlagImage } from "@/components/flag-image";
 import { Button } from "@/components/ui/button";
 import { countryName, getCountryByCca3 } from "@/data/countries";
-import { useT } from "@/i18n/I18nProvider";
-import { haptic } from "@/lib/haptics";
-import { sound } from "@/lib/sound";
-import { cn } from "@/lib/utils";
-import { boardNeighbors, generateMinesweeperBoard, layoutMinesweeperBoard } from "./generator";
 import { useCommitOnLeave } from "@/games/use-commit-on-leave";
 import { useGameTimeouts } from "@/games/use-game-timeouts";
+import { useT } from "@/i18n/I18nProvider";
+import { haptic } from "@/lib/haptics";
+import { createSeededRandom, newRunSeed } from "@/lib/random";
+import { sound } from "@/lib/sound";
+import { cn } from "@/lib/utils";
+import { boardNeighbors, generateMinesweeperBoard } from "./generator";
+import { MineMap, type NodeState } from "./mine-map";
+import { propertyValue, sharedText, taskText } from "./property";
 
 type Tool = "reveal" | "mark";
 type Phase = "playing" | "solved" | "failed";
+type Message = { text: string; tone: "plain" | "good" | "bad" };
 
 const STARTING_LIVES = { easy: 3, medium: 2, hard: 1 } as const;
+const SOLVED_BONUS = { easy: 120, medium: 280, hard: 500 } as const;
+const CLUE = { easy: "exact", medium: "family", hard: "none" } as const;
 
-export function MinesweeperGame({ difficulty, practice, onFinish, onExit }: PlayHandlers) {
+export function MinesweeperGame({ difficulty, practice, seed, challenge, onFinish, onExit }: PlayHandlers) {
   const { t, locale } = useT();
-  const [seed, setSeed] = useState(() => (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0);
-  const board = useMemo(() => generateMinesweeperBoard(seed, difficulty), [seed, difficulty]);
-  const positions = useMemo(() => layoutMinesweeperBoard(board.codes), [board]);
-  const [revealed, setRevealed] = useState(() => new Set(board.initialRevealed));
-  const [marked, setMarked] = useState<Set<string>>(new Set());
-  const [struck, setStruck] = useState<Set<string>>(new Set());
+  const de = locale === "de";
+  const name = (code: string) => countryName(getCountryByCca3(code)!, locale);
+  // "Practise mistakes" deals the same seed again and with it the same board.
+  const [boardSeed] = useState(() => Math.floor(createSeededRandom(`${seed ?? newRunSeed()}:minesweeper`)() * 0xffffffff) >>> 0);
+  const board = useMemo(() => generateMinesweeperBoard(boardSeed, difficulty), [boardSeed, difficulty]);
+  const mines = useMemo(() => new Set(board.mines), [board]);
+
+  const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set(board.initialRevealed));
+  const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
+  const [struck, setStruck] = useState<ReadonlySet<string>>(new Set());
   const [tool, setTool] = useState<Tool>("reveal");
+  const [picked, setPicked] = useState<string | null>(null);
   const [lives, setLives] = useState<number>(STARTING_LIVES[difficulty]);
   const [score, setScore] = useState(0);
-  const [streak, setStreak] = useState(0);
-  const [bestStreak, setBestStreak] = useState(0);
-  const [selected, setSelected] = useState(board.codes[0]);
-  const [feedback, setFeedback] = useState(t("mines.ready"));
+  const [moves, setMoves] = useState(0);
+  const [bonus, setBonus] = useState(0);
   const [phase, setPhase] = useState<Phase>("playing");
-  const startRef = useRef(Date.now());
-  const finishRef = useRef(false);
-  const pendingResult = useRef<PlayResult | null>(null);
-  const continueRef = useRef<HTMLButtonElement>(null);
-  const actionLockRef = useRef(false);
-  const errorsRef = useRef(0);
-  const clickedRef = useRef(new Set<string>());
-  const { schedule, clearTimers } = useGameTimeouts();
+  const [message, setMessage] = useState<Message>({ text: de ? "Jede Zahl sagt, wie viele Nachbarn gesucht sind." : "Each number tells how many neighbours are wanted.", tone: "plain" });
+  const [showDock, setShowDock] = useState(false);
+  const run = useRef({ started: Date.now(), streak: 0, best: 0, errors: 0, over: false, locked: false, opened: new Set<string>(), struck: new Set<string>() });
+  const pending = useRef<PlayResult | null>(null);
+  const { schedule } = useGameTimeouts();
 
-  const mineSet = useMemo(() => new Set(board.mines), [board]);
-  const propertyVisible = difficulty === "easy" || phase !== "playing";
-  const propertyText = propertyVisible
-    ? t(`mines.property.${board.property.id}`)
-    : difficulty === "medium"
-      ? t(`mines.family.${board.property.family}`)
-      : t("mines.property.hidden");
+  const over = phase !== "playing";
+  const values = useMemo(() => (over ? new Map(board.codes.map((code) => [code, propertyValue(getCountryByCca3(code)!, board.property, locale)])) : null), [over, board, locale]);
+  const stateOf = (code: string): NodeState => (struck.has(code) ? "hit" : over && mines.has(code) ? "mine" : marked.has(code) ? "marked" : revealed.has(code) || over ? "safe" : "covered");
 
-  function reset(nextSeed = seed) {
-    clearTimers();
-    clickedRef.current = new Set();
-    const nextBoard = generateMinesweeperBoard(nextSeed, difficulty);
-    setSeed(nextSeed);
-    setRevealed(new Set(nextBoard.initialRevealed));
-    setMarked(new Set()); setStruck(new Set()); setTool("reveal"); setLives(STARTING_LIVES[difficulty]);
-    setScore(0); setStreak(0); setBestStreak(0); setSelected(nextBoard.codes[0]); setFeedback(t("mines.ready")); setPhase("playing");
-    startRef.current = Date.now(); finishRef.current = false; actionLockRef.current = false; errorsRef.current = 0;
+  function label(code: string): string {
+    const state = stateOf(code), own = name(code);
+    if (state === "safe") return de ? `${own}: ${board.clues[code]} gesuchte Nachbarn` : `${own}: ${board.clues[code]} wanted neighbours`;
+    if (state === "covered") return de ? `${own}: verdeckt` : `${own}: covered`;
+    if (state === "marked") return de ? `${own}: markiert` : `${own}: marked`;
+    return de ? `${own}: gesucht` : `${own}: wanted`;
   }
 
-  function finish(solved: boolean, nextScore: number, nextBest: number) {
-    if (finishRef.current) return;
-    finishRef.current = true;
+  function finish(solved: boolean, points: number) {
+    const { current: state } = run;
+    if (state.over) return;
+    state.over = true;
     setPhase(solved ? "solved" : "failed");
-    setFeedback(solved ? t("mines.solved") : t("mines.failed"));
-    if (solved) { sound.finish(); haptic.success(); }
-    else { sound.wrong(); haptic.error(); }
-    // On a loss the board shows where the hidden countries were.
-    if (!solved) { setMarked(new Set(board.mines)); setScore(0); }
-    pendingResult.current = {
-      score: practice ? 0 : nextScore,
+    setPicked(null);
+    if (solved) { setMessage({ text: de ? "Alle gefunden." : "All found.", tone: "good" }); sound.finish(); haptic.success(); } else { sound.wrong(); haptic.error(); setScore(0); }
+    pending.current = {
+      score: practice ? 0 : points,
       correct: solved ? board.mineCount : 0,
       total: board.mineCount,
-      bestStreak: nextBest,
-      durationMs: Math.max(500, Date.now() - startRef.current),
-      mode: solved && errorsRef.current === 0 ? "logic;flawless" : "logic",
+      bestStreak: state.best,
+      durationMs: Math.max(500, Date.now() - state.started),
+      mode: solved && state.errors === 0 ? "logic;flawless" : "logic",
       countryHits: solved ? board.mines : [],
+      wrap: { title: solved ? (de ? "Rätsel gelöst!" : "Puzzle solved!") : de ? "Diesmal nicht" : "Not this time", detail: sharedText(board.property, locale) },
+      review: board.mines.map((code) => ({
+        key: `${boardSeed}:${code}`, good: solved && !state.struck.has(code), answer: name(code), flag: getCountryByCca3(code)!.flag,
+        subject: propertyValue(getCountryByCca3(code)!, board.property, locale),
+        ...(state.struck.has(code) ? { picked: de ? "aufgedeckt statt markiert" : "revealed instead of marked" } : solved ? {} : { picked: marked.has(code) ? (de ? "markiert" : "marked") : de ? "nicht markiert" : "not marked" }),
+      })),
     };
+    schedule(() => setShowDock(true), solved ? 700 : 900);
   }
 
-  /** The solved board stays until the player continues; leaving hands the run over as well. */
+  /** The solved board stays until the player goes on; leaving hands the run over as well. */
   function report() {
-    const result = pendingResult.current;
+    const result = pending.current;
     if (!result) return;
-    pendingResult.current = null;
+    pending.current = null;
     onFinish(result);
   }
   useCommitOnLeave(report, { hiddenMs: 20_000 });
-  useEffect(() => {
-    if (phase !== "playing") continueRef.current?.focus();
-  }, [phase]);
 
-  function loseLife(message: string) {
-    errorsRef.current += 1;
-    setFeedback(message); sound.wrong(); haptic.error(); setStreak(0);
+  function loseLife(text: string) {
+    const { current: state } = run;
+    state.errors += 1; state.streak = 0;
+    setMessage({ text, tone: "bad" });
+    sound.wrong(); haptic.error();
     if (practice) return;
-    const nextLives = Math.max(0, lives - 1);
-    setLives(nextLives);
-    setScore((value) => Math.max(0, value - 60));
-    if (nextLives === 0) finish(false, 0, bestStreak);
+    const left = Math.max(0, lives - 1);
+    setLives(left);
+    setScore((old) => Math.max(0, old - 60));
+    if (left === 0) finish(false, 0);
+  }
+
+  function explain(code: string) {
+    const around = boardNeighbors(board, code), done = around.filter((other) => marked.has(other) || struck.has(other)).length, number = board.clues[code];
+    const text = de
+      ? number ? `${name(code)}: ${number} von ${around.length} Nachbarn ${number === 1 ? "ist" : "sind"} gesucht${done ? `, ${done} ${done === 1 ? "ist" : "sind"} markiert` : ""}.` : `${name(code)}: Kein Nachbar ist gesucht.`
+      : number ? `${name(code)}: ${number} of ${around.length} neighbours ${number === 1 ? "is" : "are"} wanted${done ? `, ${done} marked` : ""}.` : `${name(code)}: no neighbour is wanted.`;
+    setMessage({ text, tone: "plain" });
+  }
+
+  function mark(code: string) {
+    if (run.current.over || struck.has(code)) return;
+    if (revealed.has(code)) { setPicked(code); explain(code); return; }
+    setMoves((old) => old + 1); setPicked(null);
+    if (marked.has(code)) {
+      setMarked((old) => { const next = new Set(old); next.delete(code); return next; });
+      setMessage({ text: de ? `${name(code)}: Markierung entfernt.` : `${name(code)}: mark removed.`, tone: "plain" });
+      haptic.tap();
+      return;
+    }
+    if (marked.size >= board.mineCount) {
+      setMessage({ text: de ? `Mehr als ${board.mineCount} sind es nicht. Nimm erst eine Markierung weg.` : `There are only ${board.mineCount}. Remove a mark first.`, tone: "plain" });
+      return;
+    }
+    setMarked((old) => new Set(old).add(code));
+    setMessage({ text: de ? `${name(code)}: als gesucht markiert.` : `${name(code)}: marked as wanted.`, tone: "plain" });
+    sound.tick(); haptic.tap();
   }
 
   function activate(code: string) {
-    if (phase !== "playing" || finishRef.current) return;
-    setSelected(code);
-    if (revealed.has(code)) { setFeedback(t("mines.alreadyRevealed")); return; }
-    if (tool === "mark") {
-      setMarked((current) => {
-        const next = new Set(current);
-        if (next.has(code)) { next.delete(code); setFeedback(t("mines.unmarked")); }
-        else if (next.size < board.mineCount) { next.add(code); setFeedback(t("mines.marked")); haptic.tap(); }
-        else setFeedback(t("mines.markLimit"));
-        return next;
-      });
+    const { current: state } = run;
+    if (state.over || state.locked) return;
+    if (revealed.has(code)) { setPicked(code); explain(code); return; }
+    if (tool === "mark") { mark(code); return; }
+    if (struck.has(code)) return;
+    setPicked(null);
+    if (marked.has(code)) { setMessage({ text: de ? `${name(code)} ist markiert. Nimm die Markierung weg, um aufzudecken.` : `${name(code)} is marked. Remove the mark to reveal it.`, tone: "plain" }); return; }
+    if (state.opened.has(code)) return;
+    state.opened.add(code);
+    setMoves((old) => old + 1);
+    if (mines.has(code)) {
+      state.struck.add(code);
+      setStruck(new Set(state.struck));
+      setMarked((old) => { const next = new Set(old); if (next.size >= board.mineCount) { const loose = [...next].find((other) => !mines.has(other)); if (loose) next.delete(loose); } return next.add(code); });
+      loseLife(de ? `${name(code)} gehört zu den Gesuchten!${practice ? "" : " Ein Leben weg."}` : `${name(code)} is one of the wanted!${practice ? "" : " One life lost."}`);
       return;
     }
-    if (marked.has(code)) { setFeedback(t("mines.unmarkFirst")); return; }
-    if (clickedRef.current.has(code)) return;
-    clickedRef.current.add(code);
-    if (mineSet.has(code)) {
-      setStruck((current) => new Set(current).add(code));
-      setMarked((current) => new Set(current).add(code));
-      loseLife(t("mines.mineHit"));
+    state.streak += 1; state.best = Math.max(state.best, state.streak);
+    setRevealed((old) => new Set(old).add(code));
+    if (!practice) { const points = 35 + state.streak * 5; setScore((old) => old + points); }
+    const number = board.clues[code];
+    setMessage({ text: de ? `${name(code)} ist sicher. ${number ? `${number} ${number === 1 ? "Nachbar ist" : "Nachbarn sind"} gesucht.` : "Kein Nachbar ist gesucht."}` : `${name(code)} is safe. ${number ? `${number} ${number === 1 ? "neighbour is" : "neighbours are"} wanted.` : "No neighbour is wanted."}`, tone: "good" });
+    sound.correct(); haptic.success();
+  }
+
+  function check() {
+    const { current: state } = run;
+    if (state.over || state.locked || marked.size !== board.mineCount) return;
+    const right = [...marked].filter((code) => mines.has(code)).length;
+    if (right < board.mineCount) {
+      state.locked = true;
+      schedule(() => { state.locked = false; }, 300);
+      loseLife(de ? `${right ? `Nur ${right} von ${board.mineCount} Markierungen stimmen.` : "Keine Markierung stimmt."}${practice ? "" : " Ein Leben weg."}` : `${right ? `Only ${right} of ${board.mineCount} marks are right.` : "No mark is right."}${practice ? "" : " One life lost."}`);
       return;
     }
-    const nextStreak = streak + 1;
-    const nextBest = Math.max(bestStreak, nextStreak);
-    setRevealed((current) => new Set(current).add(code));
-    setStreak(nextStreak); setBestStreak(nextBest);
-    if (!practice) setScore((value) => value + 35 + nextStreak * 5);
-    setFeedback(t("mines.safeReveal", { n: board.clues[code] })); sound.correct(); haptic.success();
+    const extra = practice ? 0 : board.mineCount * 180 + lives * 120 + SOLVED_BONUS[difficulty];
+    state.best = Math.max(state.best, board.mineCount);
+    setBonus(extra); setScore(score + extra);
+    finish(true, score + extra);
   }
 
-  function checkMarks() {
-    if (phase !== "playing" || finishRef.current || marked.size !== board.mineCount || actionLockRef.current) return;
-    actionLockRef.current = true;
-    schedule(() => { actionLockRef.current = false; }, 300);
-    const correct = [...marked].every((code) => mineSet.has(code));
-    if (!correct) { loseLife(t("mines.incorrectMarks")); return; }
-    const difficultyBonus = difficulty === "hard" ? 500 : difficulty === "medium" ? 280 : 120;
-    const solvedScore = practice ? 0 : score + board.mineCount * 180 + lives * 120 + difficultyBonus;
-    setScore(solvedScore);
-    finish(true, solvedScore, Math.max(bestStreak, board.mineCount));
-  }
-
-  const selectedCountry = getCountryByCca3(selected)!;
-  const selectedNeighbors = boardNeighbors(board, selected);
-
+  const left = board.mineCount - marked.size;
+  const settled = [...revealed].length + marked.size;
   return (
-    <div className="geo-workbench flex flex-1 flex-col">
-      <GameTopBar title={t("games.minesweeper.name")} onExit={() => { if (pendingResult.current) report(); else onExit(); }}>
-        {practice ? <span className="rounded-lg bg-muted px-2 py-1 text-xs font-black">∞</span> : <LivesPill lives={lives} max={STARTING_LIVES[difficulty]} />}
+    <div className="flex flex-1 flex-col">
+      <GameTopBar title={t("games.minesweeper.name")} onExit={() => { if (pending.current) report(); else onExit(); }} leave={over ? undefined : { done: moves, total: board.codes.length, practice, challenge }}>
+        {!practice && <LivesPill lives={lives} max={STARTING_LIVES[difficulty]} />}
         {!practice && <ScorePill value={score} />}
       </GameTopBar>
-      <main className="mx-auto grid w-full max-w-5xl flex-1 content-start gap-4 px-3 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-4 lg:grid-cols-[minmax(0,1fr)_310px] lg:items-center lg:px-5 lg:pb-5">
-        <section className="overflow-hidden rounded-3xl border border-cyan-900/20 bg-slate-950 text-white shadow-2xl">
-          <div className="flex items-start justify-between gap-3 border-b border-white/10 px-4 py-3">
-            <div><div className="text-[10px] font-black uppercase tracking-[.18em] text-cyan-300">{t("mines.propertyLabel")}</div><div className="mt-1 text-sm font-bold">{propertyText}</div></div>
-            <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-right"><div className="text-[9px] font-black uppercase tracking-wide text-slate-400">{t("mines.mines")}</div><div className="font-black tabular-nums text-amber-300">{marked.size}/{board.mineCount}</div></div>
+      <ProgressBar value={over ? 1 : settled / board.codes.length} />
+      <div className="map-stage">
+        <div className="area-head">
+          <h2 className="text-balance font-display text-[22px] font-bold leading-[1.05] lg:text-[28px]">{taskText(board.property, board.mineCount, over ? "exact" : CLUE[difficulty], locale)}</h2>
+          <p role="status" aria-live="polite" className={cn("mt-1 line-clamp-2 min-h-9 text-sm leading-tight lg:min-h-10 lg:text-[15px]", message.tone === "bad" ? "font-semibold text-danger" : message.tone === "good" ? "font-semibold text-success" : "text-muted-foreground")}>{message.text}</p>
+        </div>
+        <div className="area-map map-sea">
+          <MineMap board={board} stateOf={stateOf} over={over} values={values} label={label} picked={picked} onPick={setPicked} onReveal={activate} onMark={mark} />
+        </div>
+        <div className="area-panel relative">
+          <div className={cn("grid gap-2.5", showDock && "lg:hidden")}>
+            <div role="group" aria-label={de ? "Was ein Tipp tut" : "What a tap does"} className="grid grid-cols-2 rounded-2xl bg-muted p-1">
+              {([["reveal", Eye, t("mines.reveal")], ["mark", Flag, t("mines.mark")]] as const).map(([id, Icon, text]) => (
+                <button key={id} type="button" aria-pressed={tool === id} disabled={over} onClick={() => setTool(id)} className={cn("flex min-h-12 items-center justify-center gap-2 rounded-xl text-base font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", tool === id ? (id === "mark" ? "bg-amber-400 text-amber-950 shadow-sm" : "bg-card text-foreground shadow-sm") : "text-muted-foreground hover:text-foreground")}>
+                  <Icon className="h-5 w-5" aria-hidden />{text}
+                </button>
+              ))}
+            </div>
+            <Button size="lg" className="w-full" disabled={over || left !== 0} onClick={check}>
+              {left > 0 ? (de ? `Noch ${left} ${left === 1 ? "Markierung" : "Markierungen"}` : `${left} ${left === 1 ? "mark" : "marks"} to go`) : t("mines.checkMarks")}
+            </Button>
+            <ul className="mt-3 hidden gap-2 text-[15px] leading-snug text-muted-foreground lg:grid">
+              <li>{de ? "Linien verbinden Nachbarländer. Zeig auf eine Zahl, dann leuchten sie auf." : "Lines connect neighbouring countries. Point at a number to light them up."}</li>
+              <li>{de ? "Rechtsklick oder M markiert, ohne umzuschalten." : "Right click or M marks without switching."}</li>
+              <li>{de ? "Mit den Pfeiltasten wanderst du von Land zu Land." : "Arrow keys take you from country to country."}</li>
+            </ul>
           </div>
-          <div className="relative mx-auto aspect-[39/46] w-full max-w-[560px] bg-[radial-gradient(circle_at_50%_35%,rgba(8,145,178,.18),transparent_58%)]" role="group" aria-label={t("mines.boardLabel")}>
-            <svg viewBox="0 0 390 460" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
-              {board.edges.map(([left, right]) => <line key={`${left}-${right}`} x1={positions[left].x} y1={positions[left].y} x2={positions[right].x} y2={positions[right].y} stroke="rgba(148,163,184,.34)" strokeWidth="2" strokeDasharray="4 5" />)}
-            </svg>
-            {board.codes.map((code) => {
-              const country = getCountryByCca3(code)!;
-              const isRevealed = revealed.has(code);
-              const isMarked = marked.has(code);
-              const isStruck = struck.has(code);
-              const state = isRevealed ? t("mines.node.revealed", { n: board.clues[code] }) : isMarked ? t("mines.node.marked") : t("mines.node.hidden");
-              return <motion.button key={code} whileTap={{ scale: .93 }} onClick={() => activate(code)} aria-label={`${countryName(country, locale)}. ${state}`} aria-pressed={selected === code} className={cn("absolute z-10 flex aspect-square w-[max(44px,14.4%)] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-2xl border-2 shadow-lg outline-none transition-colors focus-visible:ring-4 focus-visible:ring-cyan-300/60", isStruck ? "border-rose-400 bg-rose-950" : isMarked ? "border-amber-300 bg-amber-950" : isRevealed ? "border-emerald-400 bg-emerald-950" : "border-slate-500 bg-slate-800 hover:border-cyan-300", selected === code && "ring-2 ring-white/50")} style={{ left: `${positions[code].x / 3.9}%`, top: `${positions[code].y / 4.6}%` }}>
-                {isMarked ? <Flag className="h-5 w-5 fill-amber-300 text-amber-300" /> : isRevealed ? <span className="text-xl font-black text-emerald-200">{board.clues[code]}</span> : <FlagImage code={country.flag} alt="" className="aspect-[4/3] w-6 opacity-80" rounded={false} />}
-                <span className="mt-0.5 text-[8px] font-black tracking-wide text-slate-200">{code}</span>
-              </motion.button>;
-            })}
-          </div>
-        </section>
-
-        <aside className="rounded-3xl border border-border bg-card p-4 shadow-lg">
-          <div className="grid grid-cols-2 rounded-2xl border border-border bg-muted/40 p-1" aria-label={t("mines.toolLabel")}>
-            <button className={cn("flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-extrabold transition-colors", tool === "reveal" ? "bg-card text-primary shadow" : "text-muted-foreground")} aria-pressed={tool === "reveal"} onClick={() => setTool("reveal")}><Eye className="h-4 w-4" />{t("mines.reveal")}</button>
-            <button className={cn("flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-extrabold transition-colors", tool === "mark" ? "bg-card text-amber-600 shadow" : "text-muted-foreground")} aria-pressed={tool === "mark"} onClick={() => setTool("mark")}><Flag className="h-4 w-4" />{t("mines.mark")}</button>
-          </div>
-          <div className={cn("mt-3 flex min-h-12 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold", phase === "failed" ? "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300" : phase === "solved" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "border-cyan-500/20 bg-cyan-500/5 text-muted-foreground")} aria-live="polite">{phase === "failed" ? <ShieldAlert className="h-4 w-4 shrink-0" /> : phase === "solved" ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <EyeOff className="h-4 w-4 shrink-0" />}{feedback}</div>
-          {phase === "playing"
-            ? <Button className="mt-3 w-full gap-2" size="lg" disabled={marked.size !== board.mineCount} onClick={checkMarks}><CheckCircle2 className="h-5 w-5" />{t("mines.checkMarks")}</Button>
-            : <Button ref={continueRef} className="mt-3 w-full gap-2" size="lg" onClick={report}>{t("common.continue")}<ArrowRight className="h-5 w-5" aria-hidden /></Button>}
-          <div className="mt-3 rounded-2xl border border-border bg-background p-3">
-            <div className="flex items-center gap-2"><FlagImage code={selectedCountry.flag} alt="" className="aspect-[4/3] w-9" /><div><div className="font-extrabold">{countryName(selectedCountry, locale)}</div><div className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{t("mines.selectedCountry")}</div></div></div>
-            <div className="mt-3 flex items-start gap-2 text-xs text-muted-foreground"><Network className="mt-0.5 h-4 w-4 shrink-0 text-cyan-600" /><span>{t("mines.neighbors")}: {selectedNeighbors.map((code) => countryName(getCountryByCca3(code)!, locale)).join(", ") || t("mines.noBoardNeighbors")}</span></div>
-          </div>
-          <button disabled={phase !== "playing"} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-xs font-bold text-muted-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50" onClick={() => reset((seed + 1) >>> 0)}><RefreshCw className="h-4 w-4" />{t("mines.newBoard")} · {seed}</button>
-        </aside>
-      </main>
+          {showDock && (
+            <div className="absolute inset-x-0 bottom-0 px-4 lg:static lg:px-0">
+              <AnswerDock good={phase === "solved"} title={phase === "solved" ? (de ? "Gelöst!" : "Solved!") : de ? "Keine Leben mehr" : "No lives left"} points={bonus || undefined} last onNext={report}>
+                <p className="text-[15px] font-semibold text-foreground">{sharedText(board.property, locale)}</p>
+                <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
+                  {board.mines.map((code) => (
+                    <li key={code} className="flex items-center gap-1.5"><FlagImage code={getCountryByCca3(code)!.flag} className="w-6 rounded-[3px]" /><span><span className="font-semibold text-foreground">{name(code)}</span> {values?.get(code)}</span></li>
+                  ))}
+                </ul>
+              </AnswerDock>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { geoNaturalEarth1, geoPath, type GeoProjection } from "d3-geo";
+import { geoGraticule, geoNaturalEarth1, geoPath, type GeoProjection } from "d3-geo";
 import { Plus, Minus } from "lucide-react";
 import { loadCountries, type CountryFeature } from "@/lib/geo";
 import { geometryAreaScore, largestPolygonGeometry } from "@/lib/geometry";
@@ -35,6 +35,11 @@ export interface MapDot {
   flag: string;
 }
 
+/** A short arrow on the map: which way to go from here. */
+export interface MapArrow { ccn3: string; lat: number; lng: number; /** Degrees clockwise from north. */ bearing: number; className: string }
+
+const ARROW_PX = 40;
+
 interface PreparedCountry {
   key: string;
   ccn3: string | null;
@@ -60,6 +65,9 @@ export function WorldMap({
   region,
   focusCcn3,
   bottomInset = 0,
+  arrows = [],
+  trail = [],
+  embedded = false,
 }: {
   /** Omit for a map that only illustrates (pan and zoom still work). */
   onPick?: (ccn3: string) => void;
@@ -82,6 +90,11 @@ export function WorldMap({
   focusCcn3?: string | null;
   /** Pixels at the bottom of the map covered by an overlay. */
   bottomInset?: number;
+  arrows?: readonly MapArrow[];
+  /** Countries joined by a line, in travelling order. */
+  trail?: readonly string[];
+  /** The map sits in a page that scrolls: one finger and the wheel belong to the page. */
+  embedded?: boolean;
 }) {
   const { locale } = useT();
   const [features, setFeatures] = useState<CountryFeature[] | null>(null);
@@ -126,7 +139,7 @@ export function WorldMap({
     return [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]];
   }, [projection, region]);
 
-  const { view: t, viewRef, frame, frameRef, moveTo, zoomBy, goHome } = useMapZoom(svgRef, { initialScale: 1.35, home });
+  const { view: t, viewRef, frame, frameRef, touchedRef, moveTo, zoomBy, goHome } = useMapZoom(svgRef, { initialScale: embedded ? 1 : 1.35, home, embedded });
 
   const prepared = useMemo<PreparedCountry[]>(() => {
     if (!features || !projection) return [];
@@ -152,6 +165,8 @@ export function WorldMap({
         };
       });
   }, [features, projection]);
+
+  const graticule = useMemo(() => (projection ? geoPath(projection)(geoGraticule().step([30, 30])()) ?? "" : ""), [projection]);
 
   // Largest part per country (flag placement, on-screen size, camera).
   const mainByCcn3 = useMemo(() => {
@@ -187,10 +202,12 @@ export function WorldMap({
 
   // Auto-zoom to fit a set of countries (e.g. the two endpoints of a route).
   const fitKey = fitToCcn3?.join(",") ?? "";
-  const fittedRef = useRef(false);
-  const ready = frame !== null;
+  const fittedRef = useRef("");
   useEffect(() => {
-    if (!fitKey || !frameRef.current) return;
+    if (!fitKey || !frame) return;
+    // The map got another size: fit again, unless the player has chosen a view.
+    const resized = fittedRef.current === fitKey;
+    if (resized && touchedRef.current) return;
     const ids = fitKey.split(",");
     const boxes = ids.flatMap((ccn3, i) => {
       const c = mainByCcn3.get(ccn3);
@@ -203,9 +220,9 @@ export function WorldMap({
       [Math.min(...boxes.map((b) => b[0][0])), Math.min(...boxes.map((b) => b[0][1]))],
       [Math.max(...boxes.map((b) => b[1][0])), Math.max(...boxes.map((b) => b[1][1]))],
     ];
-    moveTo(fitView(bounds, frameRef.current), fittedRef.current);
-    fittedRef.current = true;
-  }, [fitKey, mainByCcn3, ready, frameRef, moveTo]);
+    moveTo(fitView(bounds, frame, { padding: 0.78 }), fittedRef.current !== "" && !resized);
+    fittedRef.current = fitKey;
+  }, [fitKey, mainByCcn3, frame, touchedRef, moveTo]);
 
   useEffect(() => {
     const currentFrame = frameRef.current;
@@ -303,8 +320,8 @@ export function WorldMap({
     if (visibleSet && (!c.ccn3 || !visibleSet.has(c.ccn3))) return null;
     const isFound = c.ccn3 ? found.has(c.ccn3) : false;
     const isFlash = c.ccn3 != null && flashCcn3 === c.ccn3;
-    let cls = c.ccn3 && onPick ? "fill-muted-foreground/15 hover:fill-primary/30" : "fill-muted-foreground/15";
-    if (isFound) cls = "fill-success/40";
+    let cls = c.ccn3 && onPick ? "map-land-pick" : "map-land";
+    if (isFound) cls = "fill-success/45";
     const custom = c.ccn3 ? getFill?.(c.ccn3) : undefined;
     if (custom) cls = custom;
     if (isFlash) cls = flashOk ? "fill-success/60" : "fill-danger/60";
@@ -313,7 +330,7 @@ export function WorldMap({
         key={c.key}
         data-ccn3={c.ccn3 ?? undefined}
         d={c.d}
-        className={`${cls} stroke-slate-400/80 transition-colors dark:stroke-slate-500/70`}
+        className={`${cls} map-border transition-colors`}
         strokeWidth={0.7}
         vectorEffect="non-scaling-stroke"
         strokeLinejoin="round"
@@ -327,8 +344,8 @@ export function WorldMap({
       <svg
         ref={svgRef}
         viewBox={`0 0 ${W} ${H}`}
-        className="absolute inset-0 h-full w-full touch-none select-none"
-        style={{ touchAction: "none" }}
+        className="absolute inset-0 h-full w-full select-none"
+        style={{ touchAction: embedded ? "pan-y" : "none" }}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
         onPointerCancel={(event) => { pointersRef.current.delete(event.pointerId); tapRef.current = null; }}
@@ -337,6 +354,7 @@ export function WorldMap({
       >
         <rect x={0} y={0} width={W} height={H} className="fill-transparent" />
         <g transform={`translate(${t.x},${t.y}) scale(${t.k})`}>
+          <path d={graticule} className="map-line pointer-events-none" strokeWidth={0.8} vectorEffect="non-scaling-stroke" />
           {land}
 
           {/* Clickable dots for tiny states (so Maldives, Monaco, etc. are findable). */}
@@ -371,6 +389,34 @@ export function WorldMap({
                   strokeWidth={1}
                   vectorEffect="non-scaling-stroke"
                 />
+              </g>
+            );
+          })}
+
+          {trail.length > 1 && (() => {
+            const points = trail.flatMap((ccn3) => { const p = posFor(ccn3); return p ? [p.join(",")] : []; }).join(" ");
+            return (
+              <g className="pointer-events-none" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points={points} className="stroke-white" strokeWidth={7} vectorEffect="non-scaling-stroke" />
+                <polyline points={points} className="stroke-emerald-700" strokeWidth={3.5} vectorEffect="non-scaling-stroke" />
+              </g>
+            );
+          })()}
+
+          {arrows.map((arrow) => {
+            const from = projection?.([arrow.lng, arrow.lat]);
+            if (!from) return null;
+            const turn = arrow.bearing * Math.PI / 180, lat = arrow.lat * Math.PI / 180;
+            const ahead = projection?.([arrow.lng + Math.sin(turn) * 0.4 / Math.max(0.15, Math.cos(lat)), Math.max(-89, Math.min(89, arrow.lat + Math.cos(turn) * 0.4))]) ?? from;
+            const angle = Math.atan2(ahead[1] - from[1], ahead[0] - from[0]) * 180 / Math.PI;
+            return (
+              <g key={`a-${arrow.ccn3}`} transform={`translate(${from[0]},${from[1]}) scale(${1 / unitPx}) rotate(${angle})`} className={`pointer-events-none ${arrow.className}`}>
+                <path d={`M 0 0 H ${ARROW_PX - 9}`} fill="none" stroke="white" strokeWidth={7.5} strokeLinecap="round" />
+                <path d={`M ${ARROW_PX - 14} -9.5 L ${ARROW_PX + 2} 0 L ${ARROW_PX - 14} 9.5 Z`} fill="white" stroke="white" strokeWidth={4} strokeLinejoin="round" />
+                <circle r={6.5} fill="white" />
+                <path d={`M 0 0 H ${ARROW_PX - 9}`} fill="none" stroke="currentColor" strokeWidth={4} strokeLinecap="round" />
+                <path d={`M ${ARROW_PX - 14} -8 L ${ARROW_PX} 0 L ${ARROW_PX - 14} 8 Z`} fill="currentColor" />
+                <circle r={4.5} fill="currentColor" />
               </g>
             );
           })}
@@ -410,7 +456,7 @@ export function WorldMap({
         </span>}
       </div>
 
-      <div className="absolute bottom-3 right-3 z-10 flex flex-col overflow-hidden rounded-xl border border-border bg-card/90 shadow-md backdrop-blur">
+      <div className="absolute right-3 z-10 flex flex-col overflow-hidden rounded-xl border border-border bg-card/90 shadow-md backdrop-blur" style={{ bottom: bottomInset + 12 }}>
         <button
           type="button"
           onClick={() => zoomBy(2)}

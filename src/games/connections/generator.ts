@@ -1,4 +1,6 @@
+import { specialBorder } from "@/games/border-chain/chain";
 import { defensibleLanguages, languageLabel, officialLanguages } from "@/lib/languages";
+import { COUNTRIES } from "@/data/countries";
 import type { Country, Difficulty, Locale } from "@/lib/types";
 
 export type ConnectionRelation = "border" | "language" | "currency" | "subregion";
@@ -58,11 +60,38 @@ export function matchesRelation(a: Country, b: Country, relation: ConnectionRela
   return a.cca3 !== b.cca3 && relationEvidence(a, b, relation) !== null;
 }
 
-/** A wrong option must be clearly wrong: Austria is no trap for "shares a language with Germany". */
+const bordersOf = (subregion: string) => {
+  let codes = BORDERING.get(subregion);
+  if (!codes) BORDERING.set(subregion, codes = new Set(COUNTRIES.filter((country) => country.subregion === subregion).flatMap((country) => country.borders)));
+  return codes;
+};
+const BORDERING = new Map<string, Set<string>>();
+
+/**
+ * A wrong option must be clearly wrong: Austria is no trap for "shares a language
+ * with Germany", and as Germany's neighbour none for "lies in Western Europe" either.
+ */
 export function isClearMismatch(a: Country, b: Country, relation: ConnectionRelation): boolean {
   if (matchesRelation(a, b, relation)) return false;
+  if (relation === "border") return !specialBorder(a.cca3, b.cca3);
+  if (relation === "subregion") return !bordersOf(a.subregion).has(b.cca3);
   return relation !== "language" || !sharedValue([...defensibleLanguages(a)], [...defensibleLanguages(b)]);
 }
+
+/** How many of the wrong options come from the surroundings of the current country, where they are hard to tell apart. */
+const NEARBY: Record<Difficulty, number> = { easy: 1, medium: 2, hard: 4 };
+
+function pickDistractors(anchor: Country, options: readonly Country[], relation: ConnectionRelation, difficulty: Difficulty, count: number, rng: RandomSource): Country[] {
+  const beyond = new Set(COUNTRIES.filter((country) => anchor.borders.includes(country.cca3)).flatMap((country) => country.borders));
+  // For borders the neighbours' neighbours are the doubtful ones, for the rest the same part of the world.
+  const closeness = (country: Country) => (relation === "border" && beyond.has(country.cca3) ? 3 : country.subregion === anchor.subregion ? 2 : country.region === anchor.region ? 1 : 0);
+  const mixed = shuffled(options, rng), near = [...mixed].sort((a, b) => closeness(b) - closeness(a)).slice(0, 8).filter((country) => closeness(country) > 0);
+  const first = shuffled(near, rng).slice(0, Math.min(count, NEARBY[difficulty]));
+  return [...first, ...mixed.filter((country) => !first.includes(country))].slice(0, count);
+}
+
+/** Names a link for the list of mistakes and for spacing repeats. */
+export const connectionKey = (step: Pick<ConnectionStep, "relation" | "anchor" | "answer">) => `${step.relation}:${step.anchor.cca3}-${step.answer.cca3}`;
 
 const SETTINGS: Record<Difficulty, { length: number; candidates: number; relations: ConnectionRelation[] }> = {
   easy: { length: 4, candidates: 3, relations: ["border", "subregion"] },
@@ -77,18 +106,23 @@ export function connectionSettings(difficulty: Difficulty) {
 export function buildConnectionPuzzle(
   countries: readonly Country[],
   difficulty: Difficulty,
-  rng: RandomSource = Math.random
+  rng: RandomSource = Math.random,
+  /** Links asked lately: only used again if nothing else fits. */
+  avoid: ReadonlySet<string> = new Set()
 ): ConnectionPuzzle | null {
   const settings = SETTINGS[difficulty];
   const playable = countries.filter((country) => country.independent && country.name.en && country.subregion);
 
-  function buildFrom(anchor: Country, remaining: number, used: Set<string>): ConnectionStep[] | null {
+  function buildFrom(anchor: Country, remaining: number, used: Set<string>, before?: ConnectionRelation): ConnectionStep[] | null {
     if (remaining === 0) return [];
-    for (const relation of shuffled(settings.relations, rng)) {
+    // The same kind of link twice in a row only if there is no other way on.
+    const relations = shuffled(settings.relations, rng).sort((a, b) => Number(a === before) - Number(b === before));
+    for (const relation of relations) {
+      const seen = (answer: Country) => Number(avoid.has(connectionKey({ relation, anchor, answer })));
       const answers = shuffled(
         playable.filter((candidate) => !used.has(candidate.cca3) && matchesRelation(anchor, candidate, relation)),
         rng
-      ).slice(0, 24);
+      ).sort((a, b) => seen(a) - seen(b)).slice(0, 24);
 
       for (const answer of answers) {
         const distractors = playable.filter(
@@ -99,12 +133,12 @@ export function buildConnectionPuzzle(
         );
         if (distractors.length < settings.candidates - 1) continue;
         const nextUsed = new Set(used).add(answer.cca3);
-        const tail = buildFrom(answer, remaining - 1, nextUsed);
+        const tail = buildFrom(answer, remaining - 1, nextUsed, relation);
         if (!tail) continue;
         const evidence = relationEvidence(anchor, answer, relation);
         if (!evidence) continue;
         const candidates = shuffled(
-          [answer, ...shuffled(distractors, rng).slice(0, settings.candidates - 1)],
+          [answer, ...pickDistractors(anchor, distractors, relation, difficulty, settings.candidates - 1, rng)],
           rng
         );
         return [{ anchor, answer, relation, candidates, evidence }, ...tail];

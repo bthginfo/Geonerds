@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useRef, useState } from "react";
-import { ArrowUp, Check, Radar, Search, Target } from "lucide-react";
+import { ArrowUp, Check, Search, Target } from "lucide-react";
 import { countryName } from "@/data/countries";
 import { FlagImage } from "@/components/flag-image";
 import { Button } from "@/components/ui/button";
@@ -10,17 +10,20 @@ import { newRunSeed } from "@/lib/random";
 import { getFlagPolicyNote } from "@/lib/flag-policy";
 import { cn, formatNumber } from "@/lib/utils";
 import type { Country } from "@/lib/types";
+import { usePracticeRounds } from "@/components/game/game-help";
+import type { MapArrow } from "@/components/map/world-map";
 import { RoundFeedback, VisualGameFrame, useVisualSession, type VisualPlayHandlers, type VisualSessionUI } from "@/games/flag-pie/game-kit";
 import { buildRadarTargets, countrySuggestions, evaluateRadarGuess, RADAR_GUESS_LIMIT, radarDirection, radarLabel, type RadarWarmth } from "./generator";
 import { RadarMap } from "./radar-map";
 
 interface RadarGuess { country: Country; distanceKm: number; bearing: number | null; warmth: RadarWarmth }
-const WARMTH_STYLE: Record<RadarWarmth, string> = {
-  cold: "border-sky-500/35 bg-sky-500/10 text-sky-800 dark:text-sky-300",
-  cool: "border-cyan-500/35 bg-cyan-500/10 text-cyan-800 dark:text-cyan-300",
-  warm: "border-amber-500/40 bg-amber-400/15 text-amber-900 dark:text-amber-200",
-  hot: "border-orange-500/40 bg-orange-500/10 text-orange-800 dark:text-orange-300",
-  burning: "border-rose-500/45 bg-rose-500/10 text-rose-800 dark:text-rose-300",
+/** Badge with the arrow, and the same colour for the arrow on the map. */
+const WARMTH: Record<RadarWarmth, { badge: string; arrow: string; share: number }> = {
+  cold: { badge: "bg-sky-800 text-white", arrow: "text-sky-800", share: 0.12 },
+  cool: { badge: "bg-cyan-700 text-white", arrow: "text-cyan-700", share: 0.32 },
+  warm: { badge: "bg-amber-400 text-slate-950", arrow: "text-amber-500", share: 0.55 },
+  hot: { badge: "bg-orange-600 text-white", arrow: "text-orange-600", share: 0.78 },
+  burning: { badge: "bg-rose-600 text-white", arrow: "text-rose-600", share: 0.94 },
 };
 
 function RadarRoundView({ answer, session, handlers }: { answer: Country; session: VisualSessionUI; handlers: VisualPlayHandlers }) {
@@ -77,77 +80,113 @@ function RadarRoundView({ answer, session, handlers }: { answer: Country; sessio
     focusSearch();
   }
 
-  return <>
-    <header className="text-center">
-      <h1 className="text-xl font-bold sm:text-2xl">{t("countryradar.prompt")}</h1>
-      <p id={noteId} className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-muted-foreground">{t("countryradar.arrowNote")}</p>
-      <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-        <span className="rounded-md border border-primary/25 bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">{t("countryradar.guessesLeft", { n: Math.max(0, limit - guesses.length) })}</span>
-        {handlers.difficulty === "easy" && !revealed && <span className="rounded-md border border-teal-600/25 bg-teal-500/10 px-2.5 py-1 text-xs font-semibold text-teal-800 dark:text-teal-200">{t("countryradar.continentClue", { continent: t(`scope.${answer.region}`) })}</span>}
+  const de = locale === "de";
+  const left = Math.max(0, limit - guesses.length);
+  const arrows = useMemo<MapArrow[]>(() => guesses.flatMap((guess) => (guess.bearing != null && guess.country.ccn3 && guess.country.latlng
+    ? [{ ccn3: String(guess.country.ccn3), lat: guess.country.latlng[0], lng: guess.country.latlng[1], bearing: guess.bearing, className: WARMTH[guess.warmth].arrow }] : [])), [guesses]);
+  const lastGuess = guesses.at(-1);
+
+  return (
+    <div className="map-stage">
+      <div className="area-head text-center lg:text-left">
+        <h2 className="text-balance font-display text-[22px] font-bold leading-tight lg:text-3xl">{t("countryradar.prompt")}</h2>
+        <p id={noteId} className="mt-0.5 text-sm leading-snug text-muted-foreground">
+          {revealed ? null : guesses.length === 0
+            ? (de ? "Rate ein Land. Der Pfeil weist dir den Weg." : "Guess a country. The arrow shows the way.")
+            : (de ? `Noch ${left} ${left === 1 ? "Tipp" : "Tipps"}` : `${left} ${left === 1 ? "guess" : "guesses"} left`)}
+          {handlers.difficulty === "easy" && !revealed && <span className="ml-1.5 font-semibold text-foreground">{t("countryradar.continentClue", { continent: t(`scope.${answer.region}`) })}</span>}
+        </p>
       </div>
-    </header>
-    {!revealed && <form onSubmit={(event) => { event.preventDefault(); if (selected ?? highlighted) makeGuess((selected ?? highlighted)!); }} className="relative">
-      <label className="sr-only" htmlFor={`radar-search-${listId}`}>{t("countryradar.searchLabel")}</label>
-      <div className="flex gap-2">
-        <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-4 h-5 w-5 text-muted-foreground" aria-hidden />
-          <input ref={inputRef} id={`radar-search-${listId}`} role="combobox" aria-autocomplete="list" aria-expanded={suggestions.length > 0}
-            aria-controls={listId} aria-describedby={noteId} aria-activedescendant={highlighted ? `${listId}-${highlighted.cca3}` : undefined}
-            value={query} placeholder={t("countryradar.searchPlaceholder")} autoComplete="off" autoCorrect="off" autoCapitalize="words" spellCheck={false}
-            onChange={(event) => { setQuery(event.target.value); setSelected(null); setActive(0); setNotice(null); }}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowDown") { event.preventDefault(); setActive((value) => (value + 1) % Math.max(1, suggestions.length)); }
-              if (event.key === "ArrowUp") { event.preventDefault(); setActive((value) => (value - 1 + suggestions.length) % Math.max(1, suggestions.length)); }
-              if (event.key === "Escape") { setQuery(""); setSelected(null); }
-            }}
-            className="h-14 w-full rounded-xl border-2 border-border bg-card pl-10 pr-3 text-base outline-none focus:border-primary" />
-        </div>
-        <Button type="submit" size="lg" className="shrink-0 px-4" disabled={!selected && !highlighted}><Target className="hidden h-4 w-4 min-[420px]:block" aria-hidden />{t("countryradar.guess")}</Button>
+
+      <div className="area-map map-sea">
+        <RadarMap guesses={guesses} arrows={revealed ? [] : arrows} answer={answer} revealed={revealed} onSelect={selectOnMap} selected={revealed ? null : selected} onGuess={makeGuess} />
       </div>
-      {suggestions.length > 0 && <div id={listId} role="listbox" aria-label={t("countryradar.suggestions")} className="absolute left-0 right-0 top-full z-40 mt-1 max-h-72 overflow-y-auto rounded-xl border-2 border-primary/35 bg-card shadow-xl">
-        {suggestions.map((country, index) => <button key={country.cca3} id={`${listId}-${country.cca3}`} role="option" aria-selected={highlighted?.cca3 === country.cca3}
-          type="button" onClick={() => makeGuess(country)} onMouseEnter={() => setActive(index)} className={cn("flex min-h-12 w-full items-center justify-between gap-3 border-b border-border/50 px-4 py-3 text-left text-sm font-semibold last:border-b-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary", highlighted?.cca3 === country.cca3 ? "bg-primary/10 text-primary" : "hover:bg-muted")}>
-          <span>{countryName(country, locale)}</span><span className="text-xs font-normal text-muted-foreground">{country.cca3}</span>
-        </button>)}
-      </div>}
-      {query && !selected && suggestions.length === 0 && <p role="status" className="mt-2 text-xs text-muted-foreground">{t("countryradar.noMatches")}</p>}
-      {notice && <p role="status" className="mt-2 text-xs font-semibold text-amber-800 dark:text-amber-200">{notice}</p>}
-    </form>}
-    <RoundFeedback session={session} answerLabel={countryName(answer, locale)}>
-      <FlagImage code={answer.flag} alt={countryName(answer, locale)} className="mx-auto w-full max-w-[160px] shadow-sm" />
-      {getFlagPolicyNote(answer.flag, locale) && <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs leading-relaxed text-muted-foreground">{getFlagPolicyNote(answer.flag, locale)}</p>}
-      {!session.answer?.correct && <p className="mt-3 text-center text-xs text-muted-foreground">{t("countryradar.exhausted", { n: limit })}</p>}
-    </RoundFeedback>
-    <RadarMap guesses={guesses} answer={answer} revealed={revealed} onSelect={selectOnMap} selected={revealed ? null : selected} onGuess={makeGuess} />
-    <section aria-label={t("countryradar.history")}>
-      {guesses.length === 0 ? <div className="flex items-center gap-4 rounded-2xl border border-dashed border-primary/30 bg-primary/5 px-5 py-4"><Radar className="h-8 w-8 shrink-0 text-primary/65" aria-hidden /><p className="text-xs leading-relaxed text-muted-foreground">{t("countryradar.startHint")}</p></div>
-        : <ol reversed className="space-y-2" aria-live="polite" aria-relevant="additions">
-          {/* Newest clue first, right below the map. */}
-          {guesses.map((guess, index) => ({ guess, index })).reverse().map(({ guess, index }) => {
-            const correct = guess.country.cca3 === answer.cca3;
-            const previous = guesses[index - 1];
-            const trend = previous ? guess.distanceKm < previous.distanceKm - 1 ? "warmer" : guess.distanceKm > previous.distanceKm + 1 ? "colder" : "same" : null;
-            return <li key={guess.country.cca3} className={cn("grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border px-3 py-3", correct ? "border-emerald-600/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300" : WARMTH_STYLE[guess.warmth])}>
-              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-card/70 text-xs font-bold tabular-nums">{index + 1}</span>
-              <div className="min-w-0"><p className="break-words text-sm font-bold">{countryName(guess.country, locale)}</p><p className="mt-0.5 text-[11px] tabular-nums">{formatNumber(guess.distanceKm, locale)} km · {t(correct ? "countryradar.found" : `countryradar.warmth.${guess.warmth}`)}{!correct && trend ? ` · ${t(`countryradar.${trend}`)}` : ""}</p></div>
-              {correct ? <Check className="h-6 w-6" aria-label={t("countryradar.found")} /> : guess.bearing != null ? <div role="img" className="flex min-w-11 flex-col items-center gap-1" aria-label={t("countryradar.bearingLabel", { direction: t(`countryradar.direction.${radarDirection(guess.bearing)}`), n: Math.round(guess.bearing) })}>
-                <ArrowUp className="h-6 w-6" style={{ transform: `rotate(${guess.bearing}deg)` }} aria-hidden /><span className="text-xs font-bold">{radarLabel(radarDirection(guess.bearing), locale)}</span>
-              </div> : null}
-            </li>;
-          })}
-        </ol>}
-    </section>
-    <p className="text-center text-xs leading-relaxed text-muted-foreground">{t("countryradar.centersNote")}</p>
-  </>;
+
+      <div className="area-panel flex flex-col gap-2.5">
+        {!revealed && <form onSubmit={(event) => { event.preventDefault(); if (selected ?? highlighted) makeGuess((selected ?? highlighted)!); }} className="relative">
+          <label className="sr-only" htmlFor={`radar-search-${listId}`}>{t("countryradar.searchLabel")}</label>
+          <div className="flex gap-2">
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-4 h-5 w-5 text-muted-foreground" aria-hidden />
+              <input ref={inputRef} id={`radar-search-${listId}`} role="combobox" aria-autocomplete="list" aria-expanded={suggestions.length > 0}
+                aria-controls={listId} aria-describedby={noteId} aria-activedescendant={highlighted ? `${listId}-${highlighted.cca3}` : undefined}
+                value={query} placeholder={t("countryradar.searchPlaceholder")} autoComplete="off" autoCorrect="off" autoCapitalize="words" enterKeyHint="go" spellCheck={false}
+                onChange={(event) => { setQuery(event.target.value); setSelected(null); setActive(0); setNotice(null); }}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowDown") { event.preventDefault(); setActive((value) => (value + 1) % Math.max(1, suggestions.length)); }
+                  if (event.key === "ArrowUp") { event.preventDefault(); setActive((value) => (value - 1 + suggestions.length) % Math.max(1, suggestions.length)); }
+                  if (event.key === "Escape") { setQuery(""); setSelected(null); }
+                }}
+                className="h-13 w-full rounded-2xl border-2 border-border bg-card pl-11 pr-3 text-base font-semibold outline-none placeholder:font-normal focus:border-primary" />
+            </div>
+            <Button type="submit" size="lg" className="h-13 shrink-0 rounded-2xl px-5" disabled={!selected && !highlighted}><Target className="hidden h-4 w-4 min-[420px]:block" aria-hidden />{t("countryradar.guess")}</Button>
+          </div>
+          {/* Opens upwards on a phone: the keyboard covers what is below the field. */}
+          {suggestions.length > 0 && <div id={listId} role="listbox" aria-label={t("countryradar.suggestions")} className="absolute inset-x-0 bottom-full z-40 mb-1.5 flex max-h-64 flex-col-reverse overflow-y-auto rounded-2xl bg-card shadow-2xl ring-1 ring-border lg:bottom-auto lg:top-full lg:mb-0 lg:mt-1.5 lg:max-h-80 lg:flex-col">
+            {suggestions.map((country, index) => <button key={country.cca3} id={`${listId}-${country.cca3}`} role="option" aria-selected={highlighted?.cca3 === country.cca3}
+              type="button" onClick={() => makeGuess(country)} onMouseEnter={() => setActive(index)} className={cn("flex min-h-12 w-full shrink-0 items-center gap-3 px-4 py-2 text-left text-[15px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary", highlighted?.cca3 === country.cca3 ? "bg-primary/12" : "hover:bg-muted")}>
+              <FlagImage code={country.flag} className="w-8 shrink-0 rounded-[4px]" /><span className="min-w-0 flex-1">{countryName(country, locale)}</span>
+            </button>)}
+          </div>}
+          {query && !selected && suggestions.length === 0 && <p role="status" className="mt-2 text-xs text-muted-foreground">{t("countryradar.noMatches")}</p>}
+          {notice && <p role="status" className="mt-2 text-xs font-semibold text-amber-800 dark:text-amber-200">{notice}</p>}
+        </form>}
+
+        {revealed && (
+          <RoundFeedback session={session} practice={handlers.practice} answerLabel={countryName(answer, locale)} flag={answer.flag}
+            picked={!session.answer?.correct && lastGuess ? { label: `${countryName(lastGuess.country, locale)}, ${formatNumber(lastGuess.distanceKm, locale)} km`, flag: lastGuess.country.flag } : undefined}>
+            {session.answer?.correct && <p>{de ? `Gefunden mit ${guesses.length} von ${limit} Tipps.` : `Found with ${guesses.length} of ${limit} guesses.`}</p>}
+            {getFlagPolicyNote(answer.flag, locale) && <p>{getFlagPolicyNote(answer.flag, locale)}</p>}
+          </RoundFeedback>
+        )}
+
+        {guesses.length > 0 && (
+          <ol reversed aria-label={t("countryradar.history")} aria-live="polite" aria-relevant="additions" className="space-y-1.5">
+            {/* Newest clue first, right below the map. */}
+            {guesses.map((guess, index) => ({ guess, index })).reverse().map(({ guess, index }) => {
+              const correct = guess.country.cca3 === answer.cca3;
+              const previous = guesses[index - 1];
+              const trend = previous ? guess.distanceKm < previous.distanceKm - 1 ? "warmer" : guess.distanceKm > previous.distanceKm + 1 ? "colder" : "same" : null;
+              const look = WARMTH[guess.warmth];
+              return (
+                <li key={guess.country.cca3} className={cn("flex items-center gap-3 rounded-2xl bg-card px-3 py-2 shadow-sm ring-1 ring-inset ring-border/60", index === guesses.length - 1 && "dock-in")}>
+                  <FlagImage code={guess.country.flag} className="w-9 shrink-0 rounded-[4px]" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[15px] font-bold leading-tight">{countryName(guess.country, locale)}</p>
+                    <div className="mt-1 flex items-center gap-2">
+                      <span aria-hidden className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-muted"><span className={cn("block h-full origin-left rounded-full", correct ? "bg-success" : look.badge)} style={{ transform: `scaleX(${correct ? 1 : look.share})` }} /></span>
+                      <span className="text-xs text-muted-foreground">{t(correct ? "countryradar.found" : `countryradar.warmth.${guess.warmth}`)}{!correct && trend && trend !== "same" ? `, ${t(`countryradar.${trend}`)}` : ""}</span>
+                    </div>
+                  </div>
+                  <span className="font-display text-lg font-bold tabular-nums">{formatNumber(guess.distanceKm, locale)} km</span>
+                  {correct ? <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-success text-white dark:text-emerald-950"><Check className="h-5 w-5" strokeWidth={3} aria-label={t("countryradar.found")} /></span>
+                    : guess.bearing != null && (
+                      <span role="img" className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full", look.badge)} aria-label={t("countryradar.bearingLabel", { direction: t(`countryradar.direction.${radarDirection(guess.bearing)}`), n: Math.round(guess.bearing) })} title={radarLabel(radarDirection(guess.bearing), locale)}>
+                        <ArrowUp className="h-6 w-6" strokeWidth={2.6} style={{ transform: `rotate(${guess.bearing}deg)` }} aria-hidden />
+                      </span>
+                    )}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </div>
+    </div>
+  );
 }
 
 export function CountryRadarGame(handlers: VisualPlayHandlers) {
+  const { locale } = useT();
   const [seed] = useState(() => handlers.seed ?? newRunSeed());
-  const targets = useMemo(() => buildRadarTargets(handlers.difficulty, handlers.roundCount, seed), [handlers.difficulty, handlers.roundCount, seed]);
+  const all = useMemo(() => buildRadarTargets(handlers.difficulty, handlers.roundCount, seed), [handlers.difficulty, handlers.roundCount, seed]);
+  const targets = usePracticeRounds(all, (country) => country.cca3);
   const hits = useMemo(() => targets.map((country) => country.cca3), [targets]);
-  const session = useVisualSession({ ...handlers, mode: "type", total: targets.length, hits });
+  const session = useVisualSession({
+    ...handlers, mode: "type", total: targets.length, hits,
+    describe: (index) => ({ key: targets[index].cca3, answer: countryName(targets[index], locale), flag: targets[index].flag }),
+  });
   const answer = targets[session.index];
-  return <VisualGameFrame gameId="country-radar" session={session} handlers={handlers} wide>
+  return <VisualGameFrame gameId="country-radar" session={session} handlers={handlers}>
     {answer && <RadarRoundView key={answer.cca3} answer={answer} session={session} handlers={handlers} />}
   </VisualGameFrame>;
 }

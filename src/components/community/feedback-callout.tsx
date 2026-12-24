@@ -75,17 +75,14 @@ export function FeedbackCallout() {
 
   return (
     <>
-      <section aria-labelledby="feedback-callout-title" className="mb-6 flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-primary/5 px-4 py-2.5 sm:flex-nowrap">
-        <span aria-hidden="true" className="hidden shrink-0 text-primary sm:block">
-          <MessageCircleHeart className="h-[18px] w-[18px]" />
-        </span>
-        <div className="min-w-0 flex-1 basis-48">
-          <h2 id="feedback-callout-title" className="text-sm font-semibold leading-5 text-foreground">{locale === "de" ? "Deine Ideen machen GeoNerds besser" : "Your ideas make GeoNerds better"}</h2>
-          <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{locale === "de" ? "Was fehlt dir noch? Teile einen Wunsch, eine Spielidee oder eine Verbesserung." : "What's missing? Share a wish, a game idea, or a small improvement."}</p>
+      <section aria-labelledby="feedback-callout-title" className="w-full">
+        <div className="min-w-0">
+          <h2 id="feedback-callout-title" className="flex items-center gap-2 font-display text-xl font-bold leading-tight"><MessageCircleHeart className="h-5 w-5 shrink-0 text-primary" aria-hidden />{locale === "de" ? "Deine Ideen machen GeoNerds besser" : "Your ideas make GeoNerds better"}</h2>
+          <p className="mt-1.5 text-[15px] leading-relaxed text-muted-foreground">{locale === "de" ? "Was fehlt dir noch? Teile einen Wunsch, eine Spielidee oder eine Verbesserung." : "What's missing? Share a wish, a game idea, or a small improvement."}</p>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-1 sm:flex-col sm:items-end">
-          <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(true)} className="shrink-0 whitespace-nowrap text-xs text-primary hover:bg-primary/10">{locale === "de" ? "Idee teilen" : "Share an idea"}</Button>
-          {isCreator && <Link href="/admin/feedback" className="inline-flex min-h-8 max-w-full items-center gap-1 rounded-md text-[11px] leading-4 text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span className="min-w-0">{locale === "de" ? "Einsendungen ansehen" : "View submissions"}</span><ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0" /></Link>}
+        <div className="mt-3 flex min-w-0 flex-wrap items-center gap-3">
+          <Button type="button" variant="secondary" onClick={() => setOpen(true)} className="shrink-0 whitespace-nowrap">{locale === "de" ? "Idee teilen" : "Share an idea"}</Button>
+          {isCreator && <Link href="/admin/feedback" className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-md text-sm leading-4 text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span className="min-w-0">{locale === "de" ? "Einsendungen ansehen" : "View submissions"}</span><ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0" /></Link>}
         </div>
       </section>
 

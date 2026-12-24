@@ -38,11 +38,11 @@ export function LocatorMap({ country, options, revealed, correct, picked, hidden
   }, [features, country, options]);
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="block max-h-[190px] w-full rounded-xl bg-sky-100 dark:bg-slate-900">
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="block max-h-[190px] w-full rounded-xl bg-[var(--map-sea)]">
       {shapes.map((s) => (
-        <path key={s.key} d={s.d!} strokeWidth="0.8" className={s.own ? "fill-blue-600 stroke-white dark:fill-sky-400 dark:stroke-slate-950" : "fill-stone-300 stroke-white dark:fill-slate-600 dark:stroke-slate-900"} />
+        <path key={s.key} d={s.d!} strokeWidth="0.8" className={cn("stroke-[var(--map-border)]", s.own ? "fill-primary" : "fill-[var(--map-land)]")} />
       ))}
-      <circle cx={centre[0]} cy={centre[1]} r="4" strokeWidth="1.5" className="fill-blue-600 stroke-white dark:fill-sky-400 dark:stroke-slate-950" />
+      <circle cx={centre[0]} cy={centre[1]} r="4" strokeWidth="1.5" className="fill-primary stroke-white dark:stroke-slate-950" />
       {markers.map(([x, y], i) => {
         const right = revealed && i === correct, wrong = revealed && i === picked && i !== correct;
         return (
@@ -58,12 +58,12 @@ export function LocatorMap({ country, options, revealed, correct, picked, hidden
   );
 }
 
-export function OutlineTile({ cca3, label }: { cca3: string; label: string }) {
+export function OutlineTile({ cca3, label, bright = false }: { cca3: string; label: string; bright?: boolean }) {
   const [feature, setFeature] = useState<CountryFeature | null>(null);
   useEffect(() => {
     let active = true;
     featuresByCcn3("50m").then((map) => { if (active) setFeature(map.get(getCountryByCca3(cca3)?.ccn3 ?? "") ?? null); }).catch(() => undefined);
     return () => { active = false; };
   }, [cca3]);
-  return <div className="mx-auto h-[72px] w-[104px]">{feature && <CountrySilhouette feature={feature} label={label} className="text-foreground/60" fillClassName="fill-foreground/80" />}</div>;
+  return <div className="mx-auto h-16 w-[104px]">{feature && <CountrySilhouette feature={feature} label={label} className={bright ? "text-white dark:text-slate-950" : "text-foreground/60"} fillClassName={bright ? "fill-white dark:fill-slate-950" : "fill-foreground/80"} />}</div>;
 }

@@ -74,6 +74,8 @@ export type GameId =
   | "five-pins"
   | "sky-courier"
   | "size-up"
+  | "country-golf"
+  | "balloon-voyage"
   | "world-empire"
   | "speed-duel"
   | "sleigh-drop"

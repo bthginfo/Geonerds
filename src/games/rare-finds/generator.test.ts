@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { getCountryByCca3 } from "@/data/countries";
+import { COUNTRIES, getCountryByCca3 } from "@/data/countries";
 import { translate } from "@/i18n/messages";
 import { puzzleSeed } from "@/games/puzzle-kit";
 import { isDirectMatch, rareSuggestions, resolveTyped } from "./answer-input";
-import { MIN_CERTAIN, PROMPTS_PER_BOARD, RARE_PROMPTS, commonExamples, generateRareBoard, getRarePrompt, isAcceptedAnswer, rareExamples } from "./generator";
+import { whyNot } from "./explain";
+import { spreadFlags } from "./finds-map";
+import { MIN_CERTAIN, PROMPTS_PER_BOARD, RARE_PROMPTS, commonExamples, freshBoard, generateRareBoard, getRarePrompt, isAcceptedAnswer, rareExamples } from "./generator";
 import { PRIOR_ANSWERS, blendedShare, buildShareText, livePoints, liveWeight, longestValidRun, priorShare, rarityEmoji, rarityFallback, rarityShare, scoreAnswer } from "./scoring";
 import { acceptedDays, dailyBoardForDay, dailySeedForDay, isDayKey, summarizeDistribution, validateRareQuery, validateRareSubmission } from "./validate";
 
@@ -102,6 +104,71 @@ describe("Rare Finds board", () => {
     const start = performance.now();
     for (const seed of SEEDS) generateRareBoard(`speed-${seed}`);
     expect((performance.now() - start) / SEEDS.length).toBeLessThan(5);
+  });
+});
+
+describe("Rare Finds endless boards", () => {
+  it("prefers prompts the player has not had lately", () => {
+    let plain = 0, fresh = 0;
+    for (const seed of SEEDS.slice(0, 60)) {
+      const seen = generateRareBoard(`${seed}:before`).promptIds.map((id) => id.toLowerCase());
+      const repeats = (ids: readonly string[]) => ids.filter((id) => seen.includes(id.toLowerCase())).length;
+      plain += repeats(generateRareBoard(seed).promptIds);
+      fresh += repeats(freshBoard(seed, seen).promptIds);
+    }
+    expect(plain).toBeGreaterThan(20);
+    expect(fresh).toBeLessThan(plain / 5);
+  });
+
+  it("keeps the plain board when nothing repeats", () => {
+    for (const seed of SEEDS.slice(0, 40)) expect(freshBoard(seed, [])).toEqual(generateRareBoard(seed));
+  });
+});
+
+describe("Rare Finds explanations", () => {
+  it("says for every country that does not fit why, in both languages", () => {
+    for (const prompt of RARE_PROMPTS) for (const country of COUNTRIES) {
+      if (isAcceptedAnswer(prompt, country.cca3)) continue;
+      for (const locale of ["en", "de"] as const) {
+        const reason = whyNot(prompt, country, locale);
+        // Population and area answer with the number itself.
+        if (!reason) { expect(prompt.fact, `${prompt.id} ${country.cca3}`).toBeDefined(); continue; }
+        const text = translate(locale, reason.key, reason.vars);
+        expect(text, reason.key).not.toBe(reason.key);
+        expect(text, `${prompt.id} ${country.cca3}`).not.toMatch(/[{}]|undefined/);
+      }
+    }
+  });
+
+  it("never gives a reason that would make the country fit", () => {
+    const reason = (id: string, cca3: string) => whyNot(getRarePrompt(id)!, getCountryByCca3(cca3)!, "en")?.key;
+    expect(reason("landlocked-africa", "DZA")).toBe("rarefinds.why.coast");
+    expect(reason("landlocked-africa", "CHE")).toBe("rarefinds.why.region");
+    expect(reason("no-land-borders", "PRT")).toBe("rarefinds.why.oneNeighbour");
+    expect(reason("one-neighbour", "ISL")).toBe("rarefinds.why.noNeighbour");
+    expect(reason("cur-usd", "CAN")).toBe("rarefinds.why.sameUnit");
+    expect(reason("cur-usd", "JPN")).toBe("rarefinds.why.currency");
+    expect(reason("borders-RUS", "RUS")).toBe("rarefinds.why.itself");
+  });
+});
+
+describe("Rare Finds map flags", () => {
+  const overlaps = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.abs(a.x - b.x) < 31 && Math.abs(a.y - b.y) < 24;
+
+  it("moves flags of neighbouring places apart and away from the pick", () => {
+    const places = [{ cca3: "KNA", x: 100, y: 100 }, { cca3: "ATG", x: 106, y: 101 }, { cca3: "DMA", x: 107, y: 112 }, { cca3: "LCA", x: 108, y: 118 }];
+    const pick = { x: 110, y: 90, w: 48, h: 48 };
+    const spots = spreadFlags(places, [pick]).map(({ dx, dy }, index) => ({ x: places[index].x + dx, y: places[index].y + dy }));
+    for (const [index, spot] of spots.entries()) {
+      expect(Math.abs(spot.x - pick.x) * 2 >= 48 + 31 || Math.abs(spot.y - pick.y) * 2 >= 48 + 24).toBe(true);
+      for (const other of spots.slice(index + 1)) expect(overlaps(spot, other)).toBe(false);
+    }
+  });
+
+  it("stands a flag above its place if there is room, and inside the map at its edge", () => {
+    expect(spreadFlags([{ cca3: "MNG", x: 200, y: 200 }], [])).toEqual([{ cca3: "MNG", dx: 0, dy: -19 }]);
+    const [edge] = spreadFlags([{ cca3: "MHL", x: 385, y: 60 }], [], { x0: 0, y0: 0, x1: 390, y1: 300 });
+    expect(385 + edge.dx + 15.5).toBeLessThanOrEqual(390);
   });
 });
 

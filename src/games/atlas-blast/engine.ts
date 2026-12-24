@@ -197,7 +197,7 @@ export function namingChoices(seed: string, difficulty: Difficulty, index: numbe
 // ---------------------------------------------------------------------------
 // Board
 
-/** 64 cells, row-major. 0 = empty, otherwise the placement id. */
+/** 81 cells, row-major. 0 = empty, otherwise the placement id. */
 export type Board = readonly number[];
 
 export const emptyBoard = (): number[] => Array(BOARD_SIZE * BOARD_SIZE).fill(0);
@@ -269,12 +269,12 @@ export function clearLines(board: Board, lines: FullLines): { board: number[]; c
   return { board: next, cleared: [...cleared].sort((a, b) => a - b) };
 }
 
-/** Cells that a hypothetical placement would clear (for the ghost preview). */
 /** True when the piece fits somewhere in any of its four rotations. */
 export function pieceFits(board: Board, cca3: string): boolean {
   return ROTATIONS.some((rotation) => fitsAnywhere(board, orientedShape(cca3, rotation)));
 }
 
+/** Cells that a hypothetical placement would clear (for the ghost preview). */
 export function previewClear(board: Board, shape: Pick<PieceShape, "cells">, row: number, col: number): number[] {
   if (!canPlace(board, shape, row, col)) return [];
   const placed = placeOnBoard(board, shape, row, col, -1);
@@ -304,6 +304,15 @@ export function placementPoints(input: { cells: number; named: boolean; lines: n
 
 export type NamingState = "unknown" | "correct" | "wrong";
 
+/** Correct names in a row that earn a tide, and how many can be kept. */
+export const TIDE_EVERY = 3;
+export const TIDE_LIMIT = 3;
+/** The square of cells a tide washes free; it may cover land. */
+export const TIDE_SHAPE: PieceShape = {
+  cca3: "", w: 3, h: 3, outline: "", box: [0, 0, 30, 30],
+  cells: Array.from({ length: 9 }, (_, i) => [Math.floor(i / 3), i % 3] as const),
+};
+
 export interface TrayPiece {
   /** Position in the run's piece sequence. */
   index: number;
@@ -312,7 +321,7 @@ export interface TrayPiece {
   rotation: Rotation;
 }
 
-export interface Placement { id: number; cca3: string; named: boolean; row: number; col: number; rotation: Rotation }
+export interface Placement { id: number; cca3: string; flag: string; named: boolean; row: number; col: number; rotation: Rotation }
 
 export const trayShape = (piece: Pick<TrayPiece, "cca3" | "rotation">) => orientedShape(piece.cca3, piece.rotation);
 
@@ -332,6 +341,8 @@ export interface BlastState {
   seed: string;
   difficulty: Difficulty;
   practice: boolean;
+  /** Practice only: countries dealt before the seeded ones. */
+  first: readonly string[];
   board: number[];
   placements: Record<number, Placement>;
   tray: (TrayPiece | null)[];
@@ -347,27 +358,41 @@ export interface BlastState {
   bestNamingStreak: number;
   attempts: number;
   hits: string[];
+  /** Every name the player gave, in order. */
+  named: { cca3: string; pick: string }[];
+  /** Tides in hand. */
+  tides: number;
   over: boolean;
   last: LastMove | null;
 }
 
-function drawTray(seed: string, difficulty: Difficulty, from: number): TrayPiece[] {
-  return Array.from({ length: TRAY_SIZE }, (_, offset) => ({ index: from + offset, cca3: pieceAt(seed, difficulty, from + offset), naming: "unknown" as const, rotation: 0 as const }));
+function drawTray(seed: string, difficulty: Difficulty, from: number, first: readonly string[] = []): TrayPiece[] {
+  return Array.from({ length: TRAY_SIZE }, (_, offset) => ({ index: from + offset, cca3: first[from + offset] ?? pieceAt(seed, difficulty, from + offset), naming: "unknown" as const, rotation: 0 as const }));
 }
 
 export function anyTrayFits(board: Board, tray: readonly (TrayPiece | null)[]): boolean {
   return tray.some((piece) => piece !== null && pieceFits(board, piece.cca3));
 }
 
-export function createRun(seed: string, difficulty: Difficulty, practice = false): BlastState {
+/**
+ * The run ends when no piece fits, unless a tide is in hand or the pieces on
+ * the tray can still earn one.
+ */
+function isOver(board: Board, tray: readonly (TrayPiece | null)[], tides: number, namingStreak: number): boolean {
+  if (tides > 0 || anyTrayFits(board, tray)) return false;
+  return tray.filter((piece) => piece?.naming === "unknown").length < TIDE_EVERY - (namingStreak % TIDE_EVERY);
+}
+
+export function createRun(seed: string, difficulty: Difficulty, practice = false, wanted: Iterable<string> = []): BlastState {
   const board = emptyBoard();
-  const tray = drawTray(seed, difficulty, 0);
+  const first = practice ? [...wanted].filter((cca3) => PIECES[cca3]) : [];
+  const tray = drawTray(seed, difficulty, 0, first);
   // Every piece is at most 5×5, so the first tray always fits the empty 9×9 board.
   if (!anyTrayFits(board, tray)) throw new Error("First Atlas Blast tray does not fit");
   return {
-    seed, difficulty, practice, board, placements: {}, tray, drawn: TRAY_SIZE,
+    seed, difficulty, practice, first, board, placements: {}, tray, drawn: TRAY_SIZE,
     score: 0, lines: 0, combo: 0, bestCombo: 0, placed: 0, namedPlaced: 0,
-    namingStreak: 0, bestNamingStreak: 0, attempts: 0, hits: [], over: false, last: null,
+    namingStreak: 0, bestNamingStreak: 0, attempts: 0, hits: [], named: [], tides: 0, over: false, last: null,
   };
 }
 
@@ -383,9 +408,13 @@ export function nameTrayPiece(state: BlastState, slot: number, guess: string): B
   const correct = guess === piece.cca3;
   const tray = state.tray.map((entry, i) => (i === slot && entry ? { ...entry, naming: correct ? "correct" as const : "wrong" as const } : entry));
   const namingStreak = correct ? state.namingStreak + 1 : 0;
+  const tides = Math.min(TIDE_LIMIT, state.tides + (correct && namingStreak % TIDE_EVERY === 0 ? 1 : 0));
   return {
     ...state,
     tray,
+    tides,
+    named: [...state.named, { cca3: piece.cca3, pick: guess }],
+    over: isOver(state.board, tray, tides, namingStreak),
     attempts: state.attempts + 1,
     namingStreak,
     bestNamingStreak: Math.max(state.bestNamingStreak, namingStreak),
@@ -418,13 +447,13 @@ export function placeTrayPiece(state: BlastState, slot: number, row: number, col
   let tray = state.tray.map((entry, i) => (i === slot ? null : entry));
   let drawn = state.drawn;
   if (tray.every((entry) => entry === null)) {
-    tray = drawTray(state.seed, state.difficulty, drawn);
+    tray = drawTray(state.seed, state.difficulty, drawn, state.first);
     drawn += TRAY_SIZE;
   }
   return {
     ...state,
     board,
-    placements: { ...state.placements, [id]: { id, cca3: piece.cca3, named, row, col, rotation: piece.rotation } },
+    placements: { ...state.placements, [id]: { id, cca3: piece.cca3, flag: getCountryByCca3(piece.cca3)?.flag ?? "", named, row, col, rotation: piece.rotation } },
     tray,
     drawn,
     score: state.practice ? 0 : state.score + points.total,
@@ -433,12 +462,40 @@ export function placeTrayPiece(state: BlastState, slot: number, row: number, col
     bestCombo: Math.max(state.bestCombo, combo),
     placed: state.placed + 1,
     namedPlaced: state.namedPlaced + (named ? 1 : 0),
-    over: !anyTrayFits(board, tray),
+    over: isOver(board, tray, state.tides, state.namingStreak),
     last: {
       placementId: id, cca3: piece.cca3, row, col, linesCleared: lineCount, combo, points,
       cleared: cleared.map((index) => ({ index, id: placedBoard[index] })),
     },
   };
+}
+
+/** Washes a 3 × 3 square free. Returns null when there is no tide or nothing to clear. */
+export function spendTide(state: BlastState, row: number, col: number): { state: BlastState; cleared: { index: number; id: number }[] } | null {
+  if (state.over || state.tides < 1) return null;
+  const cleared = tideCells(state.board, row, col).map((index) => ({ index, id: state.board[index] }));
+  if (!cleared.length) return null;
+  const board = [...state.board];
+  for (const { index } of cleared) board[index] = 0;
+  const tides = state.tides - 1;
+  return { state: { ...state, board, tides, over: isOver(board, state.tray, tides, state.namingStreak) }, cleared };
+}
+
+/** Land under a tide at this place. */
+export function tideCells(board: Board, row: number, col: number): number[] {
+  return TIDE_SHAPE.cells.map(([r, c]) => cellIndex(row + r, col + c)).filter((index) => board[index] !== 0);
+}
+
+/** The place where a tide frees the most cells. */
+export function suggestTide(board: Board): { row: number; col: number } {
+  let best = { row: 3, col: 3, cells: 0 };
+  for (let row = 0; row <= BOARD_SIZE - 3; row++) {
+    for (let col = 0; col <= BOARD_SIZE - 3; col++) {
+      const cells = tideCells(board, row, col).length;
+      if (cells > best.cells) best = { row, col, cells };
+    }
+  }
+  return { row: best.row, col: best.col };
 }
 
 export interface BlastSummary { score: number; correct: number; total: number; bestStreak: number; countryHits: string[] }

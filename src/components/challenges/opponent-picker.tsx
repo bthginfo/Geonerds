@@ -150,7 +150,7 @@ function OpponentField({ value, onChange, disabled = false, userId, selfName }: 
   }
 
   return <div className="min-w-0">
-    <label htmlFor={`${id}-opponent`} className="block text-xs font-semibold">{locale === "de" ? "Benutzername deines Gegenübers" : "Your opponent’s username"}</label>
+    <label htmlFor={`${id}-opponent`} className="block text-[15px] font-semibold">{locale === "de" ? "Benutzername deines Gegenübers" : "Your opponent’s username"}</label>
     <input
       ref={opponentRef}
       id={`${id}-opponent`}
@@ -167,46 +167,46 @@ function OpponentField({ value, onChange, disabled = false, userId, selfName }: 
       className="geo-control mt-2 w-full min-w-0"
       placeholder={locale === "de" ? "z. B. AtlasFan" : "e.g. AtlasFan"}
     />
-    <p id={`${id}-help`} className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">{locale === "de" ? "Nutze den bestehenden GeoNerds-Kontonamen, keine E-Mail-Adresse." : "Use an existing GeoNerds account name, not an email address."}</p>
-    <Button ref={toggleRef} type="button" variant="outline" disabled={disabled || !userId} aria-expanded={open} aria-controls={`${id}-directory`} onClick={togglePicker} className="mt-2 h-auto min-h-11 max-w-full gap-2 rounded-xl px-3 py-2 text-xs leading-snug">
+    <p id={`${id}-help`} className="mt-1.5 text-[13px] leading-snug text-muted-foreground">{locale === "de" ? "Nutze den bestehenden GeoNerds-Kontonamen, keine E-Mail-Adresse." : "Use an existing GeoNerds account name, not an email address."}</p>
+    <Button ref={toggleRef} type="button" variant="outline" disabled={disabled || !userId} aria-expanded={open} aria-controls={`${id}-directory`} onClick={togglePicker} className="mt-2 h-auto min-h-11 max-w-full gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold leading-snug">
       <UsersRound aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />
       <span className="min-w-0 whitespace-normal text-left">{open ? (locale === "de" ? "Spielerliste schließen" : "Close player list") : (locale === "de" ? "Aus Spielerliste wählen" : "Choose from players")}</span>
       <ChevronDown aria-hidden="true" className={cn("h-4 w-4 shrink-0 transition-transform", open && "rotate-180")} />
     </Button>
-    <p role="status" aria-live="polite" className={cn("break-words text-[11px] leading-relaxed text-primary", selected && "mt-2")}>
+    <p role="status" aria-live="polite" className={cn("break-words text-[13px] leading-snug text-primary", selected && "mt-2")}>
       {selected ? (locale === "de" ? `${selectedName} ausgewählt. Die Einladung ist noch nicht gesendet.` : `${selectedName} selected. The invitation has not been sent.`) : ""}
     </p>
 
-    {open && <section id={`${id}-directory`} aria-labelledby={`${id}-title`} className="mt-3 min-w-0 rounded-xl border border-border bg-muted/30 p-3">
+    {open && <section id={`${id}-directory`} aria-labelledby={`${id}-title`} className="mt-3 min-w-0 rounded-2xl bg-muted/50 p-3.5">
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 pt-1"><h3 id={`${id}-title`} className="text-xs font-semibold">{locale === "de" ? "Spieler auswählen" : "Choose a player"}</h3><p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{locale === "de" ? "Registrierte Konten, alphabetisch" : "Registered accounts, A–Z"}</p></div>
+        <div className="min-w-0 pt-1"><h3 id={`${id}-title`} className="font-display text-lg font-bold leading-tight">{locale === "de" ? "Spieler auswählen" : "Choose a player"}</h3><p className="mt-1 text-[13px] leading-snug text-muted-foreground">{locale === "de" ? "Alle Konten, alphabetisch" : "All accounts, A–Z"}</p></div>
         <Button type="button" variant="ghost" size="icon" disabled={disabled} onClick={() => closePicker()} aria-label={locale === "de" ? "Spielerliste schließen" : "Close player list"} className="-mr-1 -mt-1 shrink-0"><X aria-hidden="true" className="h-4 w-4" /></Button>
       </div>
-      <label htmlFor={`${id}-search`} className="mt-3 block text-xs font-semibold">{locale === "de" ? "Nach Benutzername suchen" : "Search by username"}</label>
+      <label htmlFor={`${id}-search`} className="mt-3 block text-sm font-semibold">{locale === "de" ? "Nach Benutzername suchen" : "Search by username"}</label>
       <div className="relative mt-1.5">
         <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" />
         <input ref={searchRef} id={`${id}-search`} type="search" autoComplete="off" autoCapitalize="none" maxLength={20} disabled={disabled} value={query} onChange={(event) => searchPlayers(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.stopPropagation(); } if (event.key === "Escape") { event.preventDefault(); closePicker(); } }} placeholder={locale === "de" ? "Name oder Teil des Namens" : "Name or part of a name"} className="geo-control w-full min-w-0 pl-9" />
       </div>
 
-      <p role="status" aria-live="polite" className="mt-3 flex min-h-4 items-center gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
+      <p role="status" aria-live="polite" className="mt-3 flex min-h-4 items-center gap-1.5 text-[13px] leading-snug text-muted-foreground">
         {loading && <Loader2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 animate-spin" />}
         {loading === "initial" ? (locale === "de" ? "Spieler werden geladen…" : "Loading players…") : loading === "more" ? (locale === "de" ? "Weitere Spieler werden geladen…" : "Loading more players…") : error ? "" : players.length ? (locale === "de" ? `${players.length} Spieler geladen` : `${players.length} players loaded`) : (query ? (locale === "de" ? "Keine passenden Konten gefunden. Versuche einen anderen Namen." : "No matching accounts. Try a different name.") : (locale === "de" ? "Noch keine anderen Konten gefunden." : "No other accounts found yet."))}
       </p>
       {players.length > 0 && <ul aria-label={locale === "de" ? "Verfügbare Spieler" : "Available players"} aria-busy={loading !== null} className="mt-2 max-h-64 space-y-1 overflow-y-auto overscroll-contain p-1">
         {players.map((player) => <li key={player.name}>
-          <button type="button" disabled={disabled || loading === "initial"} aria-pressed={Boolean(selected && selectedName === player.name)} onClick={() => selectPlayer(player.name)} className={cn("flex min-h-11 w-full items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left transition-colors hover:border-primary/35 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50", selected && selectedName === player.name ? "border-primary/40 bg-primary/5" : "border-border bg-card")}>
-            <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-semibold text-muted-foreground">{Array.from(player.name.trim())[0]?.toLocaleUpperCase(locale)}</span>
-            <span className="min-w-0 flex-1 break-words text-sm font-medium [overflow-wrap:anywhere]">{player.name}</span>
+          <button type="button" disabled={disabled || loading === "initial"} aria-pressed={Boolean(selected && selectedName === player.name)} onClick={() => selectPlayer(player.name)} className={cn("flex min-h-11 w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50", selected && selectedName === player.name ? "border-primary bg-card" : "border-transparent bg-card")}>
+            <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-bold text-muted-foreground">{Array.from(player.name.trim())[0]?.toLocaleUpperCase(locale)}</span>
+            <span className="min-w-0 flex-1 break-words text-[15px] font-semibold [overflow-wrap:anywhere]">{player.name}</span>
             {selected && selectedName === player.name && <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />}
           </button>
         </li>)}
       </ul>}
-      {error && <div className="mt-2 rounded-lg border border-danger/20 bg-danger/5 p-3">
-        <p role="alert" className="text-xs leading-relaxed text-danger">{directoryErrorMessage(error, locale)}</p>
-        <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">{locale === "de" ? "Du kannst den Kontonamen weiterhin direkt eintragen." : "You can still enter the account name directly."}</p>
-        <Button type="button" variant="outline" disabled={disabled || loading !== null} onClick={() => void loadPlayers(query, error.cursor)} className="mt-2 h-auto min-h-11 w-full rounded-lg px-3 py-2 text-xs">{locale === "de" ? "Erneut laden" : "Try again"}</Button>
+      {error && <div className="mt-2 rounded-xl bg-danger/10 p-3">
+        <p role="alert" className="text-sm leading-snug text-danger">{directoryErrorMessage(error, locale)}</p>
+        <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">{locale === "de" ? "Du kannst den Kontonamen weiterhin direkt eintragen." : "You can still enter the account name directly."}</p>
+        <Button type="button" variant="outline" disabled={disabled || loading !== null} onClick={() => void loadPlayers(query, error.cursor)} className="mt-2 h-auto min-h-11 w-full rounded-xl px-3 py-2 text-sm">{locale === "de" ? "Erneut laden" : "Try again"}</Button>
       </div>}
-      {nextCursor && !error && <Button type="button" variant="outline" disabled={disabled || loading !== null} onClick={() => void loadPlayers(query, nextCursor)} className="mt-2 h-auto min-h-11 w-full rounded-lg px-3 py-2 text-xs">{loading === "more" ? (locale === "de" ? "Wird geladen…" : "Loading…") : (locale === "de" ? "Weitere Spieler laden" : "Load more players")}</Button>}
+      {nextCursor && !error && <Button type="button" variant="outline" disabled={disabled || loading !== null} onClick={() => void loadPlayers(query, nextCursor)} className="mt-2 h-auto min-h-11 w-full rounded-xl px-3 py-2 text-sm">{loading === "more" ? (locale === "de" ? "Wird geladen…" : "Loading…") : (locale === "de" ? "Weitere Spieler laden" : "Load more players")}</Button>}
     </section>}
   </div>;
 }

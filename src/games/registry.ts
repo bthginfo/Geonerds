@@ -41,6 +41,8 @@ import {
   DoorOpen,
   Clock12,
   PartyPopper,
+  LandPlot,
+  Wind,
   type LucideIcon,
 } from "lucide-react";
 import type { AnswerMode, GameId } from "@/lib/types";
@@ -67,6 +69,8 @@ export interface GameConfig {
   variants?: { labelKey: string; default: string; options: string[] };
   /** Optional short note shown on the setup screen (i18n key). */
   setupNoteKey?: string;
+  /** False when a run cannot be dealt from single missed questions. */
+  practiseMistakes?: boolean;
 }
 
 export const GAMES: GameConfig[] = [
@@ -169,6 +173,7 @@ export const GAMES: GameConfig[] = [
     gradient: "from-slate-700 via-cyan-600 to-emerald-500",
     supportsDifficulty: true,
     setupNoteKey: "mines.setupNote",
+    practiseMistakes: false,
   },
   {
     id: "ranking",
@@ -401,6 +406,26 @@ export const GAMES: GameConfig[] = [
     setupNoteKey: "sizeup.setupNote",
   },
   {
+    id: "country-golf",
+    featuredSince: "2026-12-24T12:00:00Z",
+    icon: LandPlot,
+    gradient: "from-lime-500 via-emerald-600 to-sky-600",
+    supportsDifficulty: true,
+    supportsTimed: false,
+    variants: { labelKey: "puzzle.variantLabel", default: "daily", options: ["daily", "endless"] },
+    setupNoteKey: "countrygolf.setupNote",
+  },
+  {
+    id: "balloon-voyage",
+    featuredSince: "2026-12-24T12:00:00Z",
+    icon: Wind,
+    gradient: "from-amber-400 via-orange-500 to-sky-600",
+    supportsDifficulty: true,
+    supportsTimed: false,
+    variants: { labelKey: "puzzle.variantLabel", default: "daily", options: ["daily", "endless"] },
+    setupNoteKey: "balloonvoyage.setupNote",
+  },
+  {
     id: "world-empire",
     featuredSince: "2026-12-21T12:00:00Z",
     icon: Castle,
@@ -408,6 +433,7 @@ export const GAMES: GameConfig[] = [
     supportsDifficulty: true,
     supportsTimed: false,
     setupNoteKey: "worldempire.setupNote",
+    practiseMistakes: false,
   },
   {
     id: "speed-duel",

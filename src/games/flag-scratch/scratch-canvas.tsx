@@ -69,7 +69,7 @@ function paintFoil(ctx: CanvasRenderingContext2D, width: number, height: number,
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = dark ? "rgba(255,255,255,0.32)" : "rgba(30,41,59,0.38)";
-  ctx.fillText(label.toUpperCase(), width / 2, height / 2, width * 0.86);
+  ctx.fillText(label, width / 2, height / 2, width * 0.86);
 }
 
 function eraseStroke(ctx: CanvasRenderingContext2D, stroke: Stroke, width: number, height: number) {

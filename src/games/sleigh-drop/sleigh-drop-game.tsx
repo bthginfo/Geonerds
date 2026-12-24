@@ -4,15 +4,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Gift, Loader2, Pause, Play } from "lucide-react";
 import { FlagImage } from "@/components/flag-image";
+import { useGameInfo } from "@/components/game/game-help";
 import type { PlayHandlers } from "@/components/game/game-shell";
 import { GameTopBar, RoundPill, ScorePill } from "@/components/game/hud";
 import { Button } from "@/components/ui/button";
 import { countryName, getCountryByCca3 } from "@/data/countries";
-import { SeasonEnd, useRunLog } from "@/games/season-kit";
+import { useRunLog } from "@/games/season-kit";
 import { useT } from "@/i18n/I18nProvider";
 import { haptic } from "@/lib/haptics";
 import { newRunSeed } from "@/lib/random";
-import { cn, formatNumber } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { SleighPainter } from "./painter";
 import { SleighSim, WISHES, type Wish } from "./sim";
 import { buildWorld } from "./world";
@@ -29,8 +30,12 @@ export function SleighDropGame(handlers: PlayHandlers) {
   const [paused, setPaused] = useState(false);
   const [hint, setHint] = useState(true);
   const [coarse, setCoarse] = useState(true);
-  const log = useRunLog(handlers, WISHES);
-  const { add, end, begin } = log;
+  // Practising mistakes: only the countries that were missed.
+  const only = useGameInfo()?.only, total = only?.size ?? WISHES;
+  const log = useRunLog(handlers, total, { name: t("games.sleigh-drop.name"), icon: "🎁" });
+  const { add, begin } = log;
+  const finish = useRef(log.finish);
+  useEffect(() => { finish.current = log.finish; });
   const canvas = useRef<HTMLCanvasElement>(null);
   const top = useRef<HTMLDivElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
@@ -40,27 +45,27 @@ export function SleighDropGame(handlers: PlayHandlers) {
   useEffect(() => { live.current.paused = paused; }, [paused]);
 
   const nameOf = useCallback((cca3: string) => { const c = getCountryByCca3(cca3); return c ? countryName(c, locale) : ""; }, [locale]);
-  const noteFor = (w: Wish) => (w.good ? undefined : w.missed ? t("sleighdrop.note.missed") : w.landed === w.cca3 || !w.landed ? t("sleighdrop.note.sea") : t("sleighdrop.note.landed", { country: nameOf(w.landed) }));
+  const landedOn = useCallback((w: Wish) => (w.good ? undefined : w.missed ? t("sleighdrop.note.missed") : w.landed === w.cca3 || !w.landed ? t("sleighdrop.note.sea") : t("sleighdrop.note.landed", { country: nameOf(w.landed) })), [nameOf, t]);
 
   useEffect(() => {
     let alive = true;
     setCoarse(window.matchMedia("(pointer: coarse)").matches);
     fetch("/geo/countries-110m.json").then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then((topology) => {
       if (!alive) return;
-      const next = new SleighSim(buildWorld(topology), handlers.difficulty, seed);
+      const next = new SleighSim(buildWorld(topology), handlers.difficulty, seed, only);
       setSim(next);
       setWish(next.wish);
       begin();
     }).catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
-  }, [attempt, handlers.difficulty, seed, begin]);
+  }, [attempt, handlers.difficulty, seed, only, begin]);
 
   const onSettled = useCallback((settled: Wish) => {
-    add({ good: Boolean(settled.good), points: settled.points, cca3: settled.cca3 });
+    add({ good: Boolean(settled.good), points: settled.points, cca3: settled.cca3, key: settled.cca3, answer: nameOf(settled.cca3), flag: getCountryByCca3(settled.cca3)?.flag, picked: landedOn(settled) });
     const country = nameOf(settled.landed || settled.cca3);
     setToast({ id: Date.now(), good: Boolean(settled.good), points: settled.points, text: settled.good ? `${t("sleighdrop.hit")} ${nameOf(settled.cca3)}` : settled.missed ? t("sleighdrop.missed", { country: nameOf(settled.cca3) }) : settled.landed ? t("sleighdrop.wrong", { country }) : t("sleighdrop.sea") });
     setHint(false);
-  }, [add, nameOf, t]);
+  }, [add, nameOf, landedOn, t]);
   const settledRef = useRef(onSettled);
   useEffect(() => { settledRef.current = onSettled; });
 
@@ -87,14 +92,14 @@ export function SleighDropGame(handlers: PlayHandlers) {
           settledRef.current(settled);
           if (!sim.over) setWish(sim.wish);
         }
-      } else if (sim.over && !ending) ending = window.setTimeout(end, 1300);
+      } else if (sim.over && !ending) ending = window.setTimeout(() => finish.current(), 1300);
       const close = handlers.difficulty === "easy" && !sim.over && sim.distance < 26 ? sim.wish.cca3 : null;
       next.draw(sim, still ? 0 : dt, close, handlers.difficulty !== "hard");
     };
     frame = requestAnimationFrame(loop);
     if (process.env.NODE_ENV !== "production" || new URLSearchParams(window.location.search).has("autotest")) (window as unknown as { __sleigh?: SleighSim }).__sleigh = sim;
     return () => { cancelAnimationFrame(frame); window.clearTimeout(ending); observer.disconnect(); painter.current = null; };
-  }, [sim, reduced, handlers.difficulty, end]);
+  }, [sim, reduced, handlers.difficulty]);
 
   const drop = useCallback(() => { if (!live.current.paused && sim?.drop()) { haptic.tap(); setHint(false); } }, [sim]);
 
@@ -104,7 +109,7 @@ export function SleighDropGame(handlers: PlayHandlers) {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const flying = Boolean(sim) && !log.done;
+  const flying = Boolean(sim) && !log.complete;
   useEffect(() => {
     if (!flying) return;
     const overflow = document.body.style.overflow;
@@ -132,17 +137,6 @@ export function SleighDropGame(handlers: PlayHandlers) {
     };
   }, [flying, drop]);
 
-  if (log.done && sim) {
-    return <>
-      <GameTopBar title={t("games.sleigh-drop.name")} onExit={log.finish}>{!handlers.practice && <ScorePill value={log.score} />}</GameTopBar>
-      <main className="mx-auto w-full max-w-2xl px-4 pb-10 pt-4">
-        <SeasonEnd log={log} handlers={handlers} name={t("games.sleigh-drop.name")} icon="🎁"
-          detail={t(handlers.practice ? "sleighdrop.detailPractice" : "sleighdrop.detail", { n: log.correct, total: WISHES, score: formatNumber(log.score, locale) })}
-          items={sim.wishes.map((w) => ({ label: nameOf(w.cca3), flag: getCountryByCca3(w.cca3)?.flag, good: Boolean(w.good), note: noteFor(w) }))} />
-      </main>
-    </>;
-  }
-
   const country = wish ? getCountryByCca3(wish.cca3) : undefined;
   return (
     <div className="dark fixed inset-0 z-[45] flex select-none flex-col bg-[#0d1b44] text-foreground">
@@ -155,8 +149,8 @@ export function SleighDropGame(handlers: PlayHandlers) {
       />
       <div ref={top} className="pointer-events-none relative z-10">
         <div className="pointer-events-auto pt-[env(safe-area-inset-top,0px)]">
-          <GameTopBar title={t("games.sleigh-drop.name")} onExit={handlers.onExit} compactMobileTitle>
-            <RoundPill current={Math.min(log.marks.length + 1, WISHES)} total={WISHES} />
+          <GameTopBar title={t("games.sleigh-drop.name")} onExit={handlers.onExit} leave={log.leave}>
+            <RoundPill current={Math.min(log.marks.length + 1, total)} total={total} />
             {!handlers.practice && <ScorePill value={log.score} />}
             <button type="button" aria-label={t(paused ? "sleighdrop.resume" : "sleighdrop.pause")} onClick={() => setPaused((p) => !p)} className="grid h-11 w-11 place-items-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">{paused ? <Play className="h-5 w-5" aria-hidden /> : <Pause className="h-5 w-5" aria-hidden />}</button>
           </GameTopBar>
@@ -165,7 +159,7 @@ export function SleighDropGame(handlers: PlayHandlers) {
           <div className="mx-auto max-w-md px-3 pt-2" aria-live="polite">
             <motion.div key={country.cca3} initial={reduced ? false : { opacity: 0, x: -36 }} animate={{ opacity: 1, x: 0 }} className="flex items-center gap-3 rounded-3xl border border-white/10 bg-slate-950/75 px-3.5 py-2.5 shadow-2xl backdrop-blur-md">
               <FlagImage code={country.flag} className="w-11 shrink-0 rounded" />
-              <div className="min-w-0 flex-1"><p className="flex items-center gap-1 text-xs font-semibold text-slate-300"><Gift className="h-3.5 w-3.5" aria-hidden />{t("sleighdrop.to")}</p><p className="text-xl font-extrabold leading-tight tracking-tight text-white">{countryName(country, locale)}</p></div>
+              <div className="min-w-0 flex-1"><p className="flex items-center gap-1 text-[13px] font-medium text-slate-300"><Gift className="h-3.5 w-3.5" aria-hidden />{t("sleighdrop.to")}</p><p className="font-display text-2xl font-bold leading-none text-white">{countryName(country, locale)}</p></div>
             </motion.div>
           </div>
         )}
@@ -176,7 +170,7 @@ export function SleighDropGame(handlers: PlayHandlers) {
           <AnimatePresence mode="wait">
             {toast ? (
               <motion.p key={toast.id} initial={reduced ? false : { opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className={cn("rounded-2xl px-4 py-2 text-center text-sm font-bold shadow-xl", toast.good ? "bg-emerald-400 text-slate-950" : "bg-rose-600 text-white")}>{toast.text}{toast.good && !handlers.practice && <span className="ml-2 tabular-nums">+{toast.points}</span>}</motion.p>
-            ) : hint && sim ? <motion.p key="hint" exit={{ opacity: 0 }} className="max-w-xs rounded-2xl bg-slate-950/80 px-3.5 py-2 text-center text-xs font-semibold leading-relaxed text-white">{t(coarse ? "sleighdrop.hint" : "sleighdrop.hintKeys")}</motion.p> : null}
+            ) : hint && sim ? <motion.p key="hint" exit={{ opacity: 0 }} className="max-w-xs rounded-2xl bg-slate-950/80 px-3.5 py-2 text-center text-sm font-medium leading-snug text-white">{t(coarse ? "sleighdrop.hint" : "sleighdrop.hintKeys")}</motion.p> : null}
           </AnimatePresence>
         </div>
       </div>
@@ -187,7 +181,7 @@ export function SleighDropGame(handlers: PlayHandlers) {
       {(!sim || paused) && (
         <div className="absolute inset-0 z-20 grid place-items-center bg-slate-950/55 p-4">
           <div className="w-full max-w-xs rounded-3xl border border-white/10 bg-slate-950/90 p-5 text-center text-white" role="status">
-            {sim ? <><h2 className="text-xl font-extrabold">{t("sleighdrop.paused")}</h2><Button autoFocus size="lg" className="mt-4 w-full" onClick={() => setPaused(false)}><Play className="h-5 w-5" aria-hidden />{t("sleighdrop.resume")}</Button></>
+            {sim ? <><h2 className="font-display text-2xl font-bold">{t("sleighdrop.paused")}</h2><Button autoFocus size="lg" className="mt-4 w-full" onClick={() => setPaused(false)}><Play className="h-5 w-5" aria-hidden />{t("sleighdrop.resume")}</Button></>
               : failed ? <><p className="text-sm">{t("sleighdrop.failed")}</p><Button className="mt-4 w-full" onClick={() => { setFailed(false); setAttempt((n) => n + 1); }}>{t("sleighdrop.retry")}</Button></>
                 : <p className="flex items-center justify-center gap-2 text-sm"><Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden />{t("sleighdrop.loading")}</p>}
           </div>

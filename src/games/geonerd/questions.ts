@@ -1,260 +1,337 @@
 import type { Country, Locale } from "@/lib/types";
 import { COUNTRIES, countryName, getCountryByCca3 } from "@/data/countries";
 import { capitalLabel } from "@/games/aliases";
-import { translate } from "@/i18n/messages";
+import { CITIES } from "@/games/capitals/cities";
+import { formatMetric, metricValue, type Metric } from "@/games/higher-lower/pairs";
+import type { Recent } from "@/games/recent";
+import { crossesEquator, flagTwin, hasDisputedNeighbourCount, landNeighbourCount, secondRegion } from "@/games/round-utils";
 import { currencyLabel, simplifyCurrency } from "@/lib/currency";
-import { defensibleLanguages, languageLabel, officialLanguages } from "@/lib/languages";
-import { crossesEquator, hasDisputedNeighbourCount, landNeighbourCount, secondRegion } from "@/games/round-utils";
 import { FACT_QUESTIONS } from "@/lib/fact-questions";
-import { sample, shuffle, pickOne } from "@/lib/utils";
+import { defensibleLanguages, languageLabel, officialLanguages } from "@/lib/languages";
+import { createSeededRandom } from "@/lib/random";
+import { regionLabel } from "@/lib/regions";
+import { pickOne, sample, shuffle } from "@/lib/utils";
 
 export interface GnQuestion {
+  /** The same in every language, e.g. "capital:DEU". */
+  key: string;
   text: string;
+  /** What the question is about, shown above it: names never have to be bent into a sentence. */
+  about?: string;
+  /** Flag of that country, or the flag to be recognised. */
+  flag?: string;
+  /** The flag is the question. */
+  flagOnly?: boolean;
   options: string[];
   correctIndex: number;
+  /** Countries behind the options; their flags appear with the answer. */
+  optionCodes?: (string | undefined)[];
+  /** A word on every option once the question is settled: the wrong ones teach something too. */
+  notes?: string[];
+  /** One sentence for the explanation. */
+  explain?: string;
   points: number;
-  /** Country this question is about — used to show a fun fact after answering. */
+  /** Country this question is about: it is located on the globe and counts for the collection. */
   factCca3?: string;
 }
 
+interface Context {
+  pool: Country[];
+  locale: Locale;
+  round: number;
+  factTier: 1 | 2 | 3;
+  random: () => number;
+}
+type Draft = Omit<GnQuestion, "points">;
+type Builder = (context: Context) => Draft | null;
+
 const CONTINENTS = ["Africa", "Americas", "Asia", "Europe", "Oceania"];
+/** Reaching across so many latitudes that "further north" would be a matter of taste. */
+const VAST_KM2 = 1_500_000;
 
-function build(options: string[], correct: string): { options: string[]; correctIndex: number } {
-  const opts = shuffle(options);
-  return { options: opts, correctIndex: opts.indexOf(correct) };
+const say = (locale: Locale, de: string, en: string) => (locale === "de" ? de : en);
+const codes = (countries: readonly Country[]) => countries.map((country) => country.cca3).sort().join("-");
+
+/** The higher up, the closer the wrong answers lie to the right one. */
+function others(answer: Country, candidates: readonly Country[], { round, random }: Context, count = 3): Country[] {
+  const rest = candidates.filter((country) => country !== answer);
+  const near = round >= 9 ? rest.filter((country) => country.subregion === answer.subregion) : round >= 4 ? rest.filter((country) => country.region === answer.region) : [];
+  const picked = sample(near, count, random);
+  return picked.length === count ? picked : [...picked, ...sample(rest.filter((country) => !picked.includes(country)), count - picked.length, random)];
 }
 
-type Builder = (pool: Country[], locale: Locale, maxFactTier: 1 | 2 | 3) => Omit<GnQuestion, "points"> | null;
-
-function uniqueMaximum(pool: readonly Country[], value: (country: Country) => number): Country | null {
-  if (pool.length < 4) return null;
-  const sorted = [...pool].sort((a, b) => value(b) - value(a));
-  return value(sorted[0]) === value(sorted[1]) ? null : sorted[0];
+/** Four countries to choose from. */
+function countryQuestion(kind: string, text: string, answer: Country, wrong: readonly Country[], { locale, random }: Context, extra: Partial<Draft> & { note?: (country: Country) => string } = {}): Draft | null {
+  if (wrong.length < 3) return null;
+  const { note, ...rest } = extra;
+  const order = shuffle([answer, ...wrong.slice(0, 3)], random);
+  return {
+    key: `${kind}:${codes(order)}`, text, options: order.map((country) => countryName(country, locale)), correctIndex: order.indexOf(answer),
+    optionCodes: order.map((country) => country.cca3), notes: note && order.map(note), factCca3: answer.cca3, ...rest,
+  };
 }
+
+/** Four words or numbers to choose from, about one country. */
+function wordQuestion(kind: string, text: string, about: Country, answer: string, wrong: readonly string[], { locale, random }: Context, extra: Partial<Draft> = {}): Draft | null {
+  const options = shuffle([answer, ...wrong], random);
+  if (new Set(options).size !== 4) return null;
+  return { key: `${kind}:${about.cca3}`, text, about: countryName(about, locale), flag: about.flag, options, correctIndex: options.indexOf(answer), factCca3: about.cca3, ...extra };
+}
+
+/** How clearly the winner of a comparison stands out: never a coin toss, less and less of a giveaway. */
+function gapFor(round: number): { min: number; max: number } {
+  if (round < 3) return { min: 1.6, max: 60 };
+  if (round < 6) return { min: 1.4, max: 15 };
+  if (round < 10) return { min: 1.25, max: 7 };
+  return { min: 1.15, max: 3.5 };
+}
+
+function extreme(metric: Metric, kind: string, text: (locale: Locale) => string, most: boolean): Builder {
+  return (context) => {
+    const { pool, locale, round, random } = context, { min, max } = gapFor(round);
+    const candidates = pool.filter((country) => metricValue(country, metric) > 0);
+    for (let tries = 0; tries < 14; tries++) {
+      const four = sample(candidates, 4, random).sort((a, b) => (metricValue(b, metric) - metricValue(a, metric)) * (most ? 1 : -1));
+      if (four.length < 4) return null;
+      const first = metricValue(four[0], metric), second = metricValue(four[1], metric), ratio = most ? first / second : second / first;
+      if (ratio < min || ratio > max) continue;
+      return countryQuestion(kind, text(locale), four[0], four.slice(1), context, { note: (country) => formatMetric(metricValue(country, metric), metric, locale) });
+    }
+    return null;
+  };
+}
+
+function outermost(kind: string, text: (locale: Locale) => string, sign: 1 | -1): Builder {
+  return (context) => {
+    const { pool, locale, random } = context;
+    const candidates = pool.filter((country) => country.latlng && country.area < VAST_KM2);
+    for (let tries = 0; tries < 14; tries++) {
+      const four = sample(candidates, 4, random).sort((a, b) => (b.latlng![0] - a.latlng![0]) * sign);
+      if (four.length < 4) return null;
+      if ((four[0].latlng![0] - four[1].latlng![0]) * sign < 6) continue;
+      return countryQuestion(kind, text(locale), four[0], four.slice(1), context, { note: (country) => latitude(country.latlng![0], locale) });
+    }
+    return null;
+  };
+}
+
+function latitude(value: number, locale: Locale): string {
+  const degrees = Math.round(Math.abs(value));
+  if (!degrees) return say(locale, "am Äquator", "on the equator");
+  return `${degrees}° ${value > 0 ? say(locale, "Nord", "north") : say(locale, "Süd", "south")}`;
+}
+
+const neighboursOf = (country: Country) => country.borders.map((code) => getCountryByCca3(code)).filter((entry): entry is Country => Boolean(entry));
 
 const builders: Record<string, Builder> = {
-  capital(pool, locale) {
-    const withCap = pool.filter((c) => c.capital);
-    if (withCap.length < 4) return null;
-    const c = pickOne(withCap);
-    const distract = sample(withCap.filter((x) => x.cca3 !== c.cca3), 3).map((x) => capitalLabel(x, locale));
-    const correct = capitalLabel(c, locale);
-    if (distract.includes(correct)) return null;
-    const { options, correctIndex } = build([correct, ...distract], correct);
-    return { text: translate(locale, "gn.q.capital", { c: countryName(c, locale) }), options, correctIndex, factCca3: c.cca3 };
+  capital(context) {
+    const { pool, locale, round, random } = context, withCapital = pool.filter((country) => country.capital);
+    if (withCapital.length < 4) return null;
+    const answer = pickOne(withCapital, random), correct = capitalLabel(answer, locale);
+    const wrong = others(answer, withCapital, context);
+    const labels = wrong.map((country) => capitalLabel(country, locale)), homes = wrong.map((country) => countryName(country, locale)), flags: (string | undefined)[] = wrong.map((country) => country.cca3);
+    // Higher up, the country's own big city is among the choices: Zurich, Sydney, Istanbul.
+    const big = CITIES[answer.cca3]?.filter((city) => (city.tier ?? 1) < 3), city = big?.length ? pickOne(big, random) : undefined;
+    const trick = city && (locale === "de" ? city.de ?? city.en : city.en);
+    if (round >= 5 && trick && !labels.includes(trick)) { labels[0] = trick; homes[0] = say(locale, "keine Hauptstadt", "not the capital"); flags[0] = answer.cca3; }
+    const options = shuffle([correct, ...labels], random);
+    if (new Set(options).size !== 4) return null;
+    const at = (label: string) => labels.indexOf(label);
+    return {
+      key: `capital:${answer.cca3}`, text: say(locale, "Wie heißt die Hauptstadt?", "What is the capital?"), about: countryName(answer, locale), flag: answer.flag, options, correctIndex: options.indexOf(correct),
+      optionCodes: options.map((label) => (label === correct ? answer.cca3 : flags[at(label)])), notes: options.map((label) => (label === correct ? countryName(answer, locale) : homes[at(label)])), factCca3: answer.cca3,
+    };
   },
-  countryByCapital(pool, locale) {
-    const withCap = pool.filter((c) => c.capital);
-    if (withCap.length < 4) return null;
-    const c = pickOne(withCap);
-    const distract = sample(withCap.filter((x) => x.cca3 !== c.cca3), 3).map((x) => countryName(x, locale));
-    const correct = countryName(c, locale);
-    const { options, correctIndex } = build([correct, ...distract], correct);
-    return { text: translate(locale, "gn.q.countryByCapital", { cap: capitalLabel(c, locale) }), options, correctIndex, factCca3: c.cca3 };
+  countryByCapital(context) {
+    const { pool, locale, random } = context, withCapital = pool.filter((country) => country.capital);
+    if (withCapital.length < 4) return null;
+    // Mexico City or Kuwait City would give themselves away.
+    const answer = pickOne(withCapital.filter((country) => !tellsCountry(country)), random);
+    if (!answer) return null;
+    return countryQuestion("countryByCapital", say(locale, `Welches Land hat die Hauptstadt ${capitalLabel(answer, locale)}?`, `Which country has the capital ${capitalLabel(answer, locale)}?`), answer, others(answer, withCapital, context), context, { key: `countryByCapital:${answer.cca3}`, note: (country) => capitalLabel(country, locale) });
   },
-  continent(pool, locale) {
-    const c = pickOne(pool.filter((x) => CONTINENTS.includes(x.region)));
-    if (!c) return null;
-    const others = CONTINENTS.filter((r) => r !== c.region && r !== secondRegion(c));
-    const opts = [c.region, ...sample(others, 3)].map((r) => translate(locale, `scope.${r}`));
-    const correct = translate(locale, `scope.${c.region}`);
-    const { options, correctIndex } = build(opts, correct);
-    return { text: translate(locale, "gn.q.continent", { c: countryName(c, locale) }), options, correctIndex, factCca3: c.cca3 };
+  flag(context) {
+    const { pool, locale, random } = context, answer = pickOne(pool, random);
+    if (!answer) return null;
+    const wrong = others(answer, pool.filter((country) => country.cca3 !== flagTwin(answer.cca3)), context);
+    return countryQuestion("flag", say(locale, "Zu welchem Land gehört diese Flagge?", "Which country has this flag?"), answer, wrong, context, { key: `flag:${answer.cca3}`, flag: answer.flag, flagOnly: true });
   },
-  currency(pool, locale) {
-    const withCur = pool.filter((c) => c.currencies.length);
-    if (withCur.length < 4) return null;
-    const c = pickOne(withCur);
-    // Use the base unit so the country adjective never gives the answer away.
-    const correct = simplifyCurrency(c.currencies[0]);
-    const distract = Array.from(
-      new Set(
-        withCur
-          .filter((x) => x.cca3 !== c.cca3)
-          .map((x) => simplifyCurrency(x.currencies[0]))
-          .filter((u) => u !== correct)
-      )
-    );
-    if (distract.length < 3) return null;
-    const label = currencyLabel(c.currencies[0], locale);
-    const { options, correctIndex } = build([label, ...sample(distract, 3).map((unit) => currencyLabel(unit, locale))], label);
-    return { text: translate(locale, "gn.q.currency", { c: countryName(c, locale) }), options, correctIndex, factCca3: c.cca3 };
+  continent(context) {
+    const { pool, locale, random } = context, answer = pickOne(pool.filter((country) => CONTINENTS.includes(country.region)), random);
+    if (!answer) return null;
+    const wrong = sample(CONTINENTS.filter((region) => region !== answer.region && region !== secondRegion(answer)), 3, random);
+    return wordQuestion("continent", say(locale, "Auf welchem Kontinent liegt dieses Land?", "Which continent is this country on?"), answer, regionLabel(answer.region, locale), wrong.map((region) => regionLabel(region, locale)), context);
   },
-  language(pool, locale) {
-    const withLang = pool.filter((c) => c.languages.length);
-    if (withLang.length < 4) return null;
-    const c = pickOne(withLang);
-    const correct = languageLabel(officialLanguages(c)[0], locale);
-    const own = defensibleLanguages(c);
-    const candidates = [...new Set(withLang.flatMap(officialLanguages))].filter((language) => !own.has(language));
-    const distract = sample(candidates, 3).map((language) => languageLabel(language, locale));
-    if (distract.length < 3) return null;
-    const { options, correctIndex } = build([correct, ...distract], correct);
-    return { text: translate(locale, "gn.q.language", { c: countryName(c, locale) }), options, correctIndex, factCca3: c.cca3 };
+  notInRegion(context) {
+    const { pool, locale, random } = context, region = pickOne(CONTINENTS, random);
+    const inside = pool.filter((country) => country.region === region), outside = pool.filter((country) => country.region !== region && secondRegion(country) !== region);
+    if (inside.length < 3 || !outside.length) return null;
+    const answer = pickOne(outside, random), name = regionLabel(region, locale);
+    return countryQuestion("notInRegion", say(locale, `Welches dieser Länder liegt nicht in ${name}?`, `Which of these countries is not in ${region === "Americas" ? "the Americas" : name}?`), answer, sample(inside, 3, random), context, { note: (country) => regionLabel(country.region, locale) });
   },
-  largestArea(pool, locale) {
-    const four = sample(pool.filter((c) => c.area > 0), 4);
-    if (four.length < 4) return null;
-    const correct = four.reduce((a, b) => (b.area > a.area ? b : a));
-    const { options, correctIndex } = build(four.map((c) => countryName(c, locale)), countryName(correct, locale));
-    return { text: translate(locale, "gn.q.largestArea"), options, correctIndex, factCca3: correct.cca3 };
+  currency(context) {
+    const { pool, locale, random } = context, withCurrency = pool.filter((country) => country.currencies.length);
+    const answer = pickOne(withCurrency, random);
+    if (!answer) return null;
+    // The base unit only, so the adjective never gives the country away.
+    const unit = simplifyCurrency(answer.currencies[0]);
+    const wrong = [...new Set(withCurrency.map((country) => simplifyCurrency(country.currencies[0])))].filter((other) => !answer.currencies.map(simplifyCurrency).includes(other));
+    return wordQuestion("currency", say(locale, "Womit bezahlt man hier?", "What do people pay with here?"), answer, currencyLabel(unit, locale), sample(wrong, 3, random).map((other) => currencyLabel(other, locale)), context);
   },
-  largestPop(pool, locale) {
-    const four = sample(pool.filter((c) => c.population > 0), 4);
-    if (four.length < 4) return null;
-    const correct = four.reduce((a, b) => (b.population > a.population ? b : a));
-    const { options, correctIndex } = build(four.map((c) => countryName(c, locale)), countryName(correct, locale));
-    return { text: translate(locale, "gn.q.largestPop"), options, correctIndex, factCca3: correct.cca3 };
+  language(context) {
+    const { pool, locale, round, random } = context, answer = pickOne(pool.filter((country) => country.languages.length), random);
+    if (!answer) return null;
+    const own = defensibleLanguages(answer), near = round >= 9 ? COUNTRIES.filter((country) => country.region === answer.region) : pool;
+    const wrong = [...new Set(near.flatMap(officialLanguages))].filter((language) => !own.has(language));
+    const spoken = officialLanguages(answer).map((language) => languageLabel(language, locale));
+    return wordQuestion("language", say(locale, "Welche Sprache ist hier Amtssprache?", "Which language is official here?"), answer, spoken[0], sample(wrong, 3, random).map((language) => languageLabel(language, locale)), context,
+      spoken.length > 1 ? { explain: `${say(locale, "Amtssprachen", "Official languages")}: ${spoken.join(", ")}` } : {});
   },
-  highestDensity(pool, locale) {
-    const four = sample(pool.filter((country) => country.population > 0 && country.area > 0), 4);
-    const correct = uniqueMaximum(four, (country) => country.population / country.area);
-    if (!correct) return null;
-    const { options, correctIndex } = build(four.map((country) => countryName(country, locale)), countryName(correct, locale));
-    return { text: translate(locale, "gn.q.highestDensity"), options, correctIndex, factCca3: correct.cca3 };
+  largestArea: extreme("area", "largestArea", (locale) => say(locale, "Welches dieser Länder ist am größten?", "Which of these countries is the largest?"), true),
+  smallestArea: extreme("area", "smallestArea", (locale) => say(locale, "Welches dieser Länder ist am kleinsten?", "Which of these countries is the smallest?"), false),
+  largestPop: extreme("population", "largestPop", (locale) => say(locale, "Wo leben die meisten Menschen?", "Where do the most people live?"), true),
+  smallestPop: extreme("population", "smallestPop", (locale) => say(locale, "Wo leben die wenigsten Menschen?", "Where do the fewest people live?"), false),
+  highestDensity: extreme("density", "highestDensity", (locale) => say(locale, "Welches Land ist am dichtesten besiedelt?", "Which country is the most densely populated?"), true),
+  largestGdp: extreme("gdp", "largestGdp", (locale) => say(locale, "Welches Land hat die größte Wirtschaftsleistung?", "Which country has the largest economy?"), true),
+  richest: extreme("gdpPerHead", "richest", (locale) => say(locale, "Wo ist die Wirtschaftsleistung pro Kopf am höchsten?", "Where is economic output per person the highest?"), true),
+  northernmost: outermost("northernmost", (locale) => say(locale, "Welches dieser Länder liegt am weitesten im Norden?", "Which of these countries lies furthest north?"), 1),
+  southernmost: outermost("southernmost", (locale) => say(locale, "Welches dieser Länder liegt am weitesten im Süden?", "Which of these countries lies furthest south?"), -1),
+  neighbor(context) {
+    const { pool, locale, random } = context, about = pickOne(pool.filter((country) => neighboursOf(country).length), random);
+    if (!about) return null;
+    const answer = pickOne(neighboursOf(about), random);
+    const wrong = others(answer, COUNTRIES.filter((country) => country !== about && country.borders.length > 0 && !about.borders.includes(country.cca3) && country.difficulty <= Math.max(2, about.difficulty)), context);
+    return countryQuestion("neighbor", say(locale, "Welches Land grenzt daran?", "Which country borders it?"), answer, wrong, context, { key: `neighbor:${about.cca3}`, about: countryName(about, locale), flag: about.flag, factCca3: about.cca3, explain: neighbourList(about, locale) });
   },
-  largestGdp(pool, locale) {
-    const four = sample(pool.filter((country) => (country.gdp ?? 0) > 0), 4);
-    const correct = uniqueMaximum(four, (country) => country.gdp ?? 0);
-    if (!correct) return null;
-    const { options, correctIndex } = build(four.map((country) => countryName(country, locale)), countryName(correct, locale));
-    return { text: translate(locale, "gn.q.largestGdp"), options, correctIndex, factCca3: correct.cca3 };
+  bordersBoth(context) {
+    const { pool, locale, random } = context, answer = pickOne(pool.filter((country) => neighboursOf(country).length >= 2), random);
+    if (!answer) return null;
+    const [one, two] = sample(neighboursOf(answer), 2, random);
+    const wrong = COUNTRIES.filter((country) => country !== answer && country !== one && country !== two && !(country.borders.includes(one.cca3) && country.borders.includes(two.cca3)));
+    // Those that touch only one of the two are the tempting ones.
+    const tempting = wrong.filter((country) => country.borders.includes(one.cca3) || country.borders.includes(two.cca3));
+    const picked = sample(tempting, 3, random);
+    return countryQuestion("bordersBoth", say(locale, "Welches Land grenzt an beide?", "Which country borders both?"), answer, [...picked, ...sample(wrong.filter((country) => !picked.includes(country) && country.region === answer.region), 3 - picked.length, random)], context,
+      { key: `bordersBoth:${answer.cca3}:${codes([one, two])}`, about: say(locale, `${countryName(one, locale)} und ${countryName(two, locale)}`, `${countryName(one, locale)} and ${countryName(two, locale)}`) });
   },
-  northernmost(pool, locale) {
-    const four = sample(pool.filter((country) => country.latlng && Number.isFinite(country.latlng[0])), 4);
-    const correct = uniqueMaximum(four, (country) => country.latlng?.[0] ?? -90);
-    if (!correct) return null;
-    const { options, correctIndex } = build(four.map((country) => countryName(country, locale)), countryName(correct, locale));
-    return { text: translate(locale, "gn.q.northernmost"), options, correctIndex, factCca3: correct.cca3 };
+  landlocked(context) {
+    const { pool, locale, random } = context, inland = pool.filter((country) => country.landlocked), coast = pool.filter((country) => !country.landlocked && country.borders.length > 0);
+    if (!inland.length) return null;
+    const answer = pickOne(inland, random);
+    return countryQuestion("landlocked", say(locale, "Welches dieser Länder hat keinen Zugang zum Ozean?", "Which of these countries has no access to the ocean?"), answer, others(answer, coast, context), context, { explain: neighbourList(answer, locale) });
   },
-  neighbor(pool, locale) {
-    const c = pickOne(pool.filter((x) => x.borders.length));
-    if (!c) return null;
-    const nb = pickOne(c.borders.map((b) => getCountryByCca3(b)).filter((country): country is Country => Boolean(country)));
-    if (!nb) return null;
-    const nonNeighbors = COUNTRIES.filter((x) => x.cca3 !== c.cca3 && !c.borders.includes(x.cca3));
-    const distract = sample(nonNeighbors, 3).map((x) => countryName(x, locale));
-    const correct = countryName(nb, locale);
-    const { options, correctIndex } = build([correct, ...distract], correct);
-    return { text: translate(locale, "gn.q.neighbor", { c: countryName(c, locale) }), options, correctIndex, factCca3: c.cca3 };
+  mostNeighbours(context) {
+    const { pool, locale, random } = context, candidates = pool.filter((country) => country.borders.length > 0 && !hasDisputedNeighbourCount(country));
+    const four = sample(candidates, 4, random).sort((a, b) => landNeighbourCount(b) - landNeighbourCount(a));
+    if (four.length < 4 || landNeighbourCount(four[0]) === landNeighbourCount(four[1])) return null;
+    return countryQuestion("mostNeighbours", say(locale, "Welches dieser Länder hat die meisten Nachbarländer?", "Which of these countries has the most neighbours?"), four[0], four.slice(1), context, { note: (country) => String(landNeighbourCount(country)), explain: neighbourList(four[0], locale) });
   },
-  landlocked(pool, locale) {
-    const land = pool.filter((c) => c.landlocked);
-    const coast = pool.filter((c) => !c.landlocked && c.borders.length > 0);
-    if (!land.length || coast.length < 3) return null;
-    const correct = pickOne(land);
-    const distract = sample(coast, 3);
-    const { options, correctIndex } = build(
-      [correct, ...distract].map((c) => countryName(c, locale)),
-      countryName(correct, locale)
-    );
-    return { text: translate(locale, "gn.q.landlocked"), options, correctIndex, factCca3: correct.cca3 };
+  island(context) {
+    const { pool, locale, random } = context, islands = pool.filter((country) => country.borders.length === 0 && !country.landlocked), mainland = pool.filter((country) => country.borders.length > 0);
+    if (!islands.length) return null;
+    const answer = pickOne(islands, random);
+    return countryQuestion("island", say(locale, "Welches dieser Länder hat keine Landgrenze?", "Which of these countries has no land border?"), answer, others(answer, mainland, context), context);
   },
-  smallestArea(pool, locale) {
-    const four = sample(pool.filter((c) => c.area > 0), 4);
-    if (four.length < 4) return null;
-    const correct = four.reduce((a, b) => (b.area < a.area ? b : a));
-    if (four.filter((c) => c.area === correct.area).length > 1) return null;
-    const { options, correctIndex } = build(four.map((c) => countryName(c, locale)), countryName(correct, locale));
-    return { text: translate(locale, "gn.q.smallestArea"), options, correctIndex, factCca3: correct.cca3 };
+  southern(context) {
+    const { pool, locale, random } = context, south = pool.filter((country) => country.latlng && country.latlng[0] < 0 && !crossesEquator(country)), north = pool.filter((country) => country.latlng && country.latlng[0] > 0 && !crossesEquator(country));
+    if (!south.length) return null;
+    const answer = pickOne(south, random);
+    return countryQuestion("southern", say(locale, "Welches dieser Länder liegt auf der Südhalbkugel?", "Which of these countries is in the southern hemisphere?"), answer, sample(north, 3, random), context, { note: (country) => latitude(country.latlng![0], locale) });
   },
-  smallestPop(pool, locale) {
-    const four = sample(pool.filter((c) => c.population > 0), 4);
-    if (four.length < 4) return null;
-    const correct = four.reduce((a, b) => (b.population < a.population ? b : a));
-    if (four.filter((c) => c.population === correct.population).length > 1) return null;
-    const { options, correctIndex } = build(four.map((c) => countryName(c, locale)), countryName(correct, locale));
-    return { text: translate(locale, "gn.q.smallestPop"), options, correctIndex, factCca3: correct.cca3 };
+  borderCount(context) {
+    const { pool, locale, random } = context, about = pickOne(pool.filter((country) => country.borders.length > 0 && !hasDisputedNeighbourCount(country)), random);
+    if (!about) return null;
+    const real = landNeighbourCount(about), first = Math.max(1, real - Math.floor(random() * 4));
+    // In order, and the right number is not always in the same place.
+    const options = Array.from({ length: 4 }, (_, index) => String(first + index));
+    return { key: `borderCount:${about.cca3}`, text: say(locale, "An wie viele Länder grenzt dieses Land?", "How many countries does this country border?"), about: countryName(about, locale), flag: about.flag, options, correctIndex: options.indexOf(String(real)), factCca3: about.cca3, explain: neighbourList(about, locale) };
   },
-  mostNeighbours(pool, locale) {
-    const four = sample(pool.filter((c) => c.borders.length > 0), 4);
-    if (four.length < 4) return null;
-    const correct = four.reduce((a, b) => (landNeighbourCount(b) > landNeighbourCount(a) ? b : a));
-    if (four.filter((c) => landNeighbourCount(c) === landNeighbourCount(correct)).length > 1) return null;
-    const { options, correctIndex } = build(four.map((c) => countryName(c, locale)), countryName(correct, locale));
-    return { text: translate(locale, "gn.q.mostNeighbours"), options, correctIndex, factCca3: correct.cca3 };
+  populationOf(context) {
+    const { pool, locale, round, random } = context, about = pickOne(pool, random);
+    if (!about) return null;
+    const step = round < 10 ? 3 : 2.2, place = Math.floor(random() * 4);
+    const options = Array.from({ length: 4 }, (_, index) => formatMetric(Number((about.population * step ** (index - place)).toPrecision(2)), "population", locale));
+    if (new Set(options).size !== 4) return null;
+    return { key: `populationOf:${about.cca3}`, text: say(locale, "Wie viele Menschen leben hier ungefähr?", "Roughly how many people live here?"), about: countryName(about, locale), flag: about.flag, options, correctIndex: place, factCca3: about.cca3 };
   },
-  island(pool, locale) {
-    const islands = pool.filter((c) => c.borders.length === 0 && !c.landlocked);
-    const mainland = pool.filter((c) => c.borders.length > 0);
-    if (!islands.length || mainland.length < 3) return null;
-    const correct = pickOne(islands);
-    const distract = sample(mainland, 3);
-    const { options, correctIndex } = build(
-      [correct, ...distract].map((c) => countryName(c, locale)),
-      countryName(correct, locale)
-    );
-    return { text: translate(locale, "gn.q.island"), options, correctIndex, factCca3: correct.cca3 };
-  },
-  southern(pool, locale) {
-    const south = pool.filter((c) => c.latlng && c.latlng[0] < 0);
-    const north = pool.filter((c) => c.latlng && c.latlng[0] > 0 && !crossesEquator(c));
-    if (!south.length || north.length < 3) return null;
-    const correct = pickOne(south);
-    const distract = sample(north, 3);
-    const { options, correctIndex } = build(
-      [correct, ...distract].map((c) => countryName(c, locale)),
-      countryName(correct, locale)
-    );
-    return { text: translate(locale, "gn.q.southern"), options, correctIndex, factCca3: correct.cca3 };
-  },
-  borderCount(pool, locale) {
-    const c = pickOne(pool.filter((x) => x.borders.length >= 1 && !hasDisputedNeighbourCount(x)));
-    if (!c) return null;
-    const real = landNeighbourCount(c);
-    const opts = new Set<number>([real]);
-    let guard = 0;
-    while (opts.size < 4 && guard++ < 40) {
-      const d = real + pickOne([-3, -2, -1, 1, 2, 3, 4]);
-      if (d >= 1) opts.add(d);
-    }
-    if (opts.size < 4) return null;
-    const correct = String(real);
-    const { options, correctIndex } = build([...opts].map(String), correct);
-    return { text: translate(locale, "gn.q.borderCount", { c: countryName(c, locale) }), options, correctIndex, factCca3: c.cca3 };
-  },
-  // Curated "did you know" fact question — the answer is a country.
-  factTrivia(pool, locale, maxFactTier) {
-    const poolSet = new Set(pool.map((c) => c.cca3));
-    const candidates = FACT_QUESTIONS.filter((fq) => fq.tier <= maxFactTier && poolSet.has(fq.cca3) && getCountryByCca3(fq.cca3));
-    if (!candidates.length) return null;
-    const fq = pickOne(candidates);
-    const answer = getCountryByCca3(fq.cca3)!;
-    const distract = sample(pool.filter((c) => c.cca3 !== answer.cca3), 3);
-    if (distract.length < 3) return null;
-    const correct = countryName(answer, locale);
-    const { options, correctIndex } = build([correct, ...distract.map((c) => countryName(c, locale))], correct);
-    return { text: locale === "de" ? fq.q.de : fq.q.en, options, correctIndex, factCca3: answer.cca3 };
+  // Curated "did you know" question; the answer is a country.
+  factTrivia(context) {
+    const { pool, locale, factTier, random } = context, inPool = new Set(pool.map((country) => country.cca3));
+    const at = pickOne(FACT_QUESTIONS.map((_, index) => index).filter((index) => FACT_QUESTIONS[index].tier <= factTier && inPool.has(FACT_QUESTIONS[index].cca3)), random);
+    if (at === undefined) return null;
+    const fact = FACT_QUESTIONS[at], answer = getCountryByCca3(fact.cca3)!;
+    return countryQuestion("fact", locale === "de" ? fact.q.de : fact.q.en, answer, others(answer, pool, context), context, { key: `fact:${fact.cca3}:${at}` });
   },
 };
 
 export const GN_BUILDER_COUNT = Object.keys(builders).length;
 
-function allowedBuilders(round: number): string[] {
-  if (round < 3) return ["capital", "continent", "largestArea", "smallestArea", "factTrivia"];
-  if (round < 6)
-    return ["capital", "continent", "currency", "countryByCapital", "largestArea", "largestPop", "highestDensity", "smallestArea", "smallestPop", "island", "factTrivia"];
-  if (round < 10)
-    return ["capital", "countryByCapital", "currency", "language", "largestArea", "largestPop", "highestDensity", "largestGdp", "northernmost", "smallestArea", "smallestPop", "neighbor", "landlocked", "island", "southern", "mostNeighbours", "borderCount", "factTrivia"];
-  // Late game leans on the trickier builders.
-  return ["countryByCapital", "currency", "language", "neighbor", "landlocked", "capital", "smallestPop", "southern", "mostNeighbours", "borderCount", "highestDensity", "largestGdp", "northernmost", "factTrivia"];
+/** Kuwait and Kuwait City, Mexico and Mexico City: no question at all, in either language. */
+function tellsCountry(country: Country): boolean {
+  return (["de", "en"] as const).some((locale) => {
+    const capital = capitalLabel(country, locale).toLowerCase(), name = countryName(country, locale).toLowerCase();
+    return capital.includes(name.slice(0, 5)) || name.includes(capital.slice(0, 5));
+  });
 }
 
-export function generateQuestion(round: number, locale: Locale, seen: ReadonlySet<string> = new Set()): GnQuestion {
-  // The more questions you clear, the harder and more obscure the countries get.
-  const maxTier = Math.min(4, 1 + Math.floor(round / 2));
-  // From the mid-game on, also drop the easiest countries so it stays challenging.
-  const minTier = round >= 12 ? 3 : round >= 8 ? 2 : 1;
-  let pool = COUNTRIES.filter((c) => c.difficulty <= maxTier && c.difficulty >= minTier);
-  if (pool.length < 8) pool = COUNTRIES.filter((c) => c.difficulty <= maxTier);
-  const points = 100 + round * 50;
-  const maxFactTier: 1 | 2 | 3 = round < 3 ? 1 : round < 8 ? 2 : 3;
-  const names = allowedBuilders(round);
-  for (let i = 0; i < 30; i++) {
-    const q = builders[pickOne(names)](pool, locale, maxFactTier);
-    if (q && !seen.has(q.text)) return { ...q, points };
+function neighbourList(country: Country, locale: Locale): string {
+  const list = neighboursOf(country);
+  return `${say(locale, "Nachbarn", "Neighbours")}: ${list.map((entry) => countryName(entry, locale)).join(", ")}`;
+}
+
+const WARM_UP = ["capital", "continent", "flag", "largestArea", "largestPop", "factTrivia"];
+const MIDDLE = [...WARM_UP, "currency", "countryByCapital", "smallestArea", "island", "notInRegion"];
+const UPPER = ["capital", "flag", "countryByCapital", "currency", "language", "largestArea", "largestPop", "highestDensity", "largestGdp", "northernmost", "southernmost", "smallestArea", "smallestPop", "neighbor", "landlocked", "southern", "notInRegion", "populationOf", "factTrivia"];
+const TOP = ["capital", "flag", "countryByCapital", "currency", "language", "neighbor", "bordersBoth", "landlocked", "smallestPop", "southern", "mostNeighbours", "borderCount", "highestDensity", "richest", "largestGdp", "northernmost", "southernmost", "populationOf", "factTrivia"];
+const kindsFor = (round: number) => (round < 3 ? WARM_UP : round < 6 ? MIDDLE : round < 10 ? UPPER : TOP);
+
+/** The first questions are about countries everybody knows, the last ones about those hardly anybody does. */
+function poolFor(round: number): Country[] {
+  const max = round < 2 ? 1 : round < 5 ? 2 : round < 9 ? 3 : 4, min = round < 10 ? 1 : round < 14 ? 2 : 3;
+  return COUNTRIES.filter((country) => country.difficulty >= min && country.difficulty <= max);
+}
+
+export const kindOf = (key: string) => key.split(":")[0];
+
+export function generateQuestion(round: number, locale: Locale, seen: ReadonlySet<string> = new Set(), random: () => number = Math.random, avoidKinds: readonly string[] = []): GnQuestion {
+  const context: Context = { pool: poolFor(round), locale, round, factTier: round < 3 ? 1 : round < 8 ? 2 : 3, random };
+  const points = 100 + round * 50, kinds = kindsFor(round);
+  for (let tries = 0; tries < 40; tries++) {
+    const question = builders[pickOne(kinds, random)](context);
+    if (question && !seen.has(question.key) && (tries > 24 || !avoidKinds.includes(kindOf(question.key)))) return { ...question, points };
   }
-  // Fallback: capital from the whole world.
-  const q = builders.capital(COUNTRIES, locale, maxFactTier)!;
-  return { ...q, points };
+  // Every kind failed or was asked before: a capital from anywhere.
+  for (;;) {
+    const question = builders.capital({ ...context, pool: COUNTRIES });
+    if (question) return { ...question, points };
+  }
+}
+
+/**
+ * All questions of a run. They depend only on the seed and the history: the
+ * question that replaces a swapped one waits in reserve, so the same run can be
+ * dealt again to practise its mistakes.
+ */
+export function questionDeck(seed: string, locale: Locale, recent?: Recent): (round: number, spare?: boolean) => GnQuestion {
+  const dealt: { main: GnQuestion; spare: GnQuestion }[] = [], seen = new Set(recent?.seen), kinds: string[] = [];
+  return (round, spare = false) => {
+    while (dealt.length <= round) {
+      const at = dealt.length, random = createSeededRandom(`${seed}:quiz-show:${at}`);
+      const deal = () => {
+        const question = generateQuestion(at, locale, seen, random, kinds.slice(-3));
+        seen.add(question.key);
+        kinds.push(kindOf(question.key));
+        return question;
+      };
+      dealt.push({ main: deal(), spare: deal() });
+    }
+    return spare ? dealt[round].spare : dealt[round].main;
+  };
+}
+
+/** The questions with these keys, in the order of the run. */
+export function pickFromDeck(deck: (round: number, spare?: boolean) => GnQuestion, keys: ReadonlySet<string>, limit = 120): GnQuestion[] {
+  const found: GnQuestion[] = [];
+  for (let round = 0; round < limit && found.length < keys.size; round++) for (const spare of [false, true]) { const question = deck(round, spare); if (keys.has(question.key)) found.push(question); }
+  return found;
 }

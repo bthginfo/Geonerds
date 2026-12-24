@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHead } from "@/components/layout/page-head";
 import { useT } from "@/i18n/I18nProvider";
 
 const CONTACT = {
@@ -14,11 +15,10 @@ export default function PrivacyPage() {
   const de = locale === "de";
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-10 pb-24">
-      <h1 className="text-2xl font-bold">{t("legal.privacy.title")}</h1>
-      <p className="mt-1 text-xs text-muted-foreground">{t("legal.lastUpdated")}</p>
+    <div className="geo-page flex-1 !max-w-3xl">
+      <PageHead title={t("legal.privacy.title")} text={t("legal.lastUpdated")} />
 
-      <div className="prose-legal mt-6 space-y-6 text-sm leading-relaxed text-muted-foreground [&_h2]:mt-6 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:text-foreground [&_a]:text-primary [&_a]:underline-offset-2 hover:[&_a]:underline">
+      <div className="prose-legal mt-6 space-y-7 text-[15px] leading-relaxed text-muted-foreground [&_p+p]:mt-3 [&_h2]:mb-1.5 [&_h2]:font-display [&_h2]:text-xl [&_h2]:font-bold [&_h2]:leading-tight [&_h2]:text-foreground [&_a]:text-primary [&_a]:underline-offset-2 hover:[&_a]:underline">
         {de ? (
           <>
             <section>
@@ -53,7 +53,9 @@ export default function PrivacyPage() {
               <p>
                 Wenn du dich freiwillig anmeldest, speichern wir den von dir gewählten Namen, einen
                 verschlüsselten Zugangscode sowie deine eingereichten Spielergebnisse auf unserem
-                Server, um die globale Bestenliste anzuzeigen. Gib bitte keinen Klarnamen an, wenn du
+                Server, um die globale Bestenliste anzuzeigen. Ergebnisse aus den eingestellten
+                Bereichen Poke-Nerds und Wine-Nerds zeigen wir nicht mehr an; sie werden spätestens
+                mit dem Konto gelöscht. Gib bitte keinen Klarnamen an, wenn du
                 anonym bleiben möchtest. Du kannst die Löschung deines Kontos jederzeit per E-Mail
                 anfragen.
               </p>

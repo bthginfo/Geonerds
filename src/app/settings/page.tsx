@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTheme } from "next-themes";
-import { ArrowLeft, Languages, Palette, Volume2, Database, Vibrate, Loader2, ShieldCheck, Snowflake } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { AccountPanel } from "@/components/account/account-panel";
+import { PageHead } from "@/components/layout/page-head";
 import { useT } from "@/i18n/I18nProvider";
 import { useSettings } from "@/store/settings";
 import { useConsent } from "@/store/consent";
@@ -19,7 +20,7 @@ export default function SettingsPage() {
   const consent = useConsent((state) => state.choice);
   const setConsent = useConsent((state) => state.setChoice);
   const { t, locale } = useT();
-  const { setLocale, sound, setSound, haptics, setHaptics, festive, setFestive } = useSettings();
+  const { setLocale, sound, setSound, haptics, setHaptics, festive, setFestive, quickNext, setQuickNext } = useSettings();
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -46,34 +47,24 @@ export default function SettingsPage() {
     }
   }
 
-  return <div className="mx-auto w-full min-w-0 max-w-2xl px-4 py-6 pb-28 sm:py-8">
-    <Link href="/profile" className="mb-3 inline-flex min-h-11 items-center gap-2 rounded-xl text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ArrowLeft className="h-4 w-4" aria-hidden />{t("nav.profile")}</Link>
-    <h1 className="text-2xl font-bold tracking-tight">{t("settings.title")}</h1>
-    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{de ? "Mach GeoNerds zu deinem Ort zum Spielen." : "Make GeoNerds feel right for you."}</p>
-    <section className="mt-7" aria-labelledby="settings-account-title"><h2 id="settings-account-title" className="mb-3 text-base font-semibold">{t("account.title")}</h2><AccountPanel /></section>
-    <section className="mt-7" aria-labelledby="settings-preferences-title">
-      <h2 id="settings-preferences-title" className="mb-3 text-base font-semibold">{de ? "Anzeige & Sprache" : "Appearance & language"}</h2>
-      <div className="geo-surface divide-y divide-border">
-        <Section icon={<Languages className="h-5 w-5" />} title={t("settings.language")}><Segmented label={t("settings.language")} value={locale} options={[{ value: "en", label: "English" }, { value: "de", label: "Deutsch" }]} onChange={(value) => setLocale(value as Locale)} /></Section>
-        <Section icon={<Palette className="h-5 w-5" />} title={t("settings.theme")} description={de ? "„System“ folgt dem Modus deines Geräts." : "System follows your device’s appearance."}><Segmented label={t("settings.theme")} value={mounted ? theme ?? "system" : "system"} options={[{ value: "light", label: t("settings.theme.light") }, { value: "dark", label: t("settings.theme.dark") }, { value: "system", label: t("settings.theme.system") }]} onChange={setTheme} /></Section>
-        <Section icon={<Snowflake className="h-5 w-5" />} title={de ? "Festliche Deko" : "Festive decorations"} description={de ? "Schnee, Lichter und Feuerwerk rund um Weihnachten und Silvester." : "Snow, lights and fireworks around Christmas and New Year."}><Switch label={de ? "Festliche Deko" : "Festive decorations"} checked={festive} onChange={setFestive} /></Section>
-      </div>
-    </section>
-    <section className="mt-7" aria-labelledby="settings-feedback-title">
-      <h2 id="settings-feedback-title" className="mb-3 text-base font-semibold">{de ? "Spiel-Feedback" : "Game feedback"}</h2>
-      <div className="geo-surface divide-y divide-border">
-        <Section icon={<Volume2 className="h-5 w-5" />} title={t("settings.sound")} description={de ? "Kurze Töne bei Antworten und Erfolgen." : "Short sounds for answers and achievements."}><Switch label={t("settings.sound")} checked={sound} onChange={setSound} /></Section>
-        <Section icon={<Vibrate className="h-5 w-5" />} title={t("settings.haptics")} description={de ? "Sanfte Vibration, wenn dein Gerät sie unterstützt." : "Gentle vibration where your device supports it."}><Switch label={t("settings.haptics")} checked={haptics} onChange={setHaptics} /></Section>
-      </div>
-    </section>
-    <section className="mt-7" aria-labelledby="settings-privacy-title">
-      <h2 id="settings-privacy-title" className="mb-3 text-base font-semibold">{de ? "Datenschutz" : "Privacy"}</h2>
-      <div className="geo-surface">
-        <Section icon={<ShieldCheck className="h-5 w-5" />} title={de ? "Anonyme Nutzungsstatistik" : "Anonymous usage statistics"} description={de ? "Seitenaufrufe mit Vercel Web Analytics zählen, ohne Cookies und ohne Profil. Abschalten wirkt nach dem nächsten Laden." : "Count page views with Vercel Web Analytics, without cookies or a profile. Turning it off applies after the next page load."}><Switch label={de ? "Anonyme Nutzungsstatistik" : "Anonymous usage statistics"} checked={consent === "accepted"} onChange={(on) => setConsent(on ? "accepted" : "necessary")} /></Section>
-      </div>
-      <p className="mt-2 px-1 text-xs text-muted-foreground"><Link href="/privacy" className="font-medium text-primary underline-offset-2 hover:underline">{de ? "Datenschutzerklärung" : "Privacy policy"}</Link></p>
-    </section>
-    <details className="geo-surface mt-7 p-4 sm:p-5"><summary className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Database className="h-5 w-5 text-muted-foreground" aria-hidden />{t("settings.data")}</summary><p className="mb-4 mt-3 text-sm leading-relaxed text-muted-foreground">{de ? "Lokale Spielstände und Einstellungen dieses Browsers verwalten. Dein Online-Konto wird hierdurch nicht gelöscht." : "Manage saved games and settings in this browser. This does not delete your online account."}</p><Button variant="outline" className="text-danger" onClick={() => { setClearError(false); setConfirmOpen(true); }}>{t("settings.clearData")}</Button></details>
+  return <div className="geo-page flex-1 !max-w-3xl">
+    <PageHead title={t("settings.title")} back={{ href: "/profile", label: t("nav.profile") }} />
+    <section id="account" className="mt-6 scroll-mt-24" aria-labelledby="settings-account-title"><h2 id="settings-account-title" className="geo-section-title mb-3">{t("account.title")}</h2><AccountPanel /></section>
+    <Group title={de ? "Anzeige und Sprache" : "Display and language"}>
+      <Setting title={t("settings.language")} wide><Segmented label={t("settings.language")} value={locale} options={[{ value: "en", label: "English" }, { value: "de", label: "Deutsch" }]} onChange={(value) => setLocale(value as Locale)} /></Setting>
+      <Setting title={t("settings.theme")} wide><Segmented label={t("settings.theme")} value={mounted ? theme ?? "system" : "system"} options={[{ value: "light", label: t("settings.theme.light") }, { value: "dark", label: t("settings.theme.dark") }, { value: "system", label: de ? "Wie Gerät" : "Like device" }]} onChange={setTheme} /></Setting>
+      <Setting title={de ? "Festliche Deko" : "Festive decorations"} description={de ? "Schnee, Lichter und Feuerwerk rund um Weihnachten und Silvester" : "Snow, lights and fireworks around Christmas and New Year"}><Switch label={de ? "Festliche Deko" : "Festive decorations"} checked={festive} onChange={setFestive} /></Setting>
+    </Group>
+    <Group title={de ? "Beim Spielen" : "While playing"}>
+      <Setting title={de ? "Schnell weiter" : "Quick next"} description={de ? "Nach richtigen Antworten kommt sofort die nächste Frage" : "After right answers the next question follows at once"}><Switch label={de ? "Schnell weiter" : "Quick next"} checked={quickNext} onChange={setQuickNext} /></Setting>
+      <Setting title={de ? "Töne" : "Sounds"} description={de ? "Kurze Töne bei Antworten und Erfolgen" : "Short sounds for answers and achievements"}><Switch label={de ? "Töne" : "Sounds"} checked={sound} onChange={setSound} /></Setting>
+      <Setting title={de ? "Vibration" : "Vibration"} description={de ? "Leichtes Vibrieren, wenn dein Gerät das kann" : "A light vibration if your device supports it"}><Switch label={de ? "Vibration" : "Vibration"} checked={haptics} onChange={setHaptics} /></Setting>
+    </Group>
+    <Group title={de ? "Daten auf diesem Gerät" : "Data on this device"}>
+      <Setting title={de ? "Anonyme Besuchsstatistik" : "Anonymous visitor statistics"} description={de ? "Zählt Seitenaufrufe mit Vercel Web Analytics, ohne Cookies und ohne Profil. Ausschalten wirkt nach dem nächsten Laden." : "Counts page views with Vercel Web Analytics, without cookies or a profile. Switching it off takes effect after the next page load."}><Switch label={de ? "Anonyme Besuchsstatistik" : "Anonymous visitor statistics"} checked={consent === "accepted"} onChange={(on) => setConsent(on ? "accepted" : "necessary")} /></Setting>
+      <Setting title={de ? "Spielstände löschen" : "Delete saved games"} description={de ? "Entfernt Punkte, Sammlung, Abzeichen und Einstellungen aus diesem Browser. Dein Online-Konto bleibt." : "Removes scores, collection, badges and settings from this browser. Your online account stays."}><Button variant="secondary" className="text-danger" onClick={() => setConfirmOpen(true)}>{de ? "Löschen" : "Delete"}</Button></Setting>
+    </Group>
+    <p className="mt-6 text-sm"><Link href="/privacy" className="font-semibold text-primary hover:underline">{de ? "Datenschutzerklärung" : "Privacy policy"}</Link></p>
     <Modal open={confirmOpen} onClose={() => { if (!clearing) setConfirmOpen(false); }} title={de ? "Daten auf diesem Gerät löschen?" : "Clear data on this device?"}>
       <p className="text-sm leading-relaxed text-muted-foreground">{t("settings.clearConfirm")}</p><p className="mt-3 text-sm leading-relaxed text-muted-foreground">{de ? "Dein Online-Konto und veröffentlichte Ergebnisse bleiben bestehen. Lokale Fortschritte lassen sich nicht wiederherstellen." : "Your online account and published scores remain. Local progress cannot be restored."}</p>
       {clearError && <p role="alert" className="mt-4 text-sm text-danger">{de ? "Die Daten konnten nicht vollständig gelöscht werden. Bitte versuche es erneut." : "The data could not be fully cleared. Please try again."}</p>}
@@ -82,12 +73,17 @@ export default function SettingsPage() {
   </div>;
 }
 
-function Section({ icon, title, description, children }: { icon: React.ReactNode; title: string; description?: string; children: React.ReactNode }) {
-  return <div className="flex min-w-0 flex-col items-stretch gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:p-5"><div className="flex min-w-0 flex-1 items-start gap-3"><span className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden>{icon}</span><div className="min-w-0"><p className="font-medium">{title}</p>{description && <p className="mt-1 max-w-sm text-xs leading-relaxed text-muted-foreground">{description}</p>}</div></div><div className="max-w-full self-end sm:self-auto">{children}</div></div>;
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return <section className="mt-8" aria-label={title}><h2 className="geo-section-title mb-3">{title}</h2><div className="divide-y divide-border rounded-3xl bg-card px-4 ring-1 ring-inset ring-border/60 sm:px-5">{children}</div></section>;
+}
+
+/** Name and explanation on the left, the control on the right; wide controls drop below on phones. */
+function Setting({ title, description, wide = false, children }: { title: string; description?: string; wide?: boolean; children: React.ReactNode }) {
+  return <div className={cn("flex min-w-0 justify-between gap-x-4 gap-y-2.5 py-3.5", wide ? "flex-col sm:flex-row sm:items-center" : "items-center")}><div className="min-w-0"><p className="font-semibold">{title}</p>{description && <p className="mt-0.5 max-w-md text-sm leading-snug text-muted-foreground">{description}</p>}</div><div className="shrink-0">{children}</div></div>;
 }
 
 function Segmented({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
-  return <div className="geo-segmented flex max-w-full flex-wrap" aria-label={label}>{options.map((option) => <button key={option.value} type="button" aria-pressed={value === option.value} onClick={() => onChange(option.value)} className="geo-segment flex-1">{option.label}</button>)}</div>;
+  return <div role="group" className="geo-segmented grid auto-cols-fr grid-flow-col" aria-label={label}>{options.map((option) => <button key={option.value} type="button" aria-pressed={value === option.value} onClick={() => onChange(option.value)} className="geo-segment whitespace-nowrap">{option.label}</button>)}</div>;
 }
 
 function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {

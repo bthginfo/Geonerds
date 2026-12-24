@@ -1,9 +1,10 @@
 import type { Country, Difficulty } from "@/lib/types";
 import { sample, shuffle } from "@/lib/utils";
+import { countryKey, pickFresh, type Recent } from "./recent";
 
-/** Pick `count` unique countries to ask about. */
-export function pickQuestions(pool: Country[], count: number, random: () => number = Math.random): Country[] {
-  return sample(pool, Math.min(count, pool.length), random);
+/** Pick `count` unique countries to ask about; with a history, those not seen lately first. */
+export function pickQuestions(pool: Country[], count: number, random: () => number = Math.random, recent?: Recent): Country[] {
+  return pickFresh(pool, countryKey, count, random, recent);
 }
 
 /**

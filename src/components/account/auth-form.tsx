@@ -7,12 +7,12 @@ import { useT } from "@/i18n/I18nProvider";
 import { Button } from "@/components/ui/button";
 import { validateName } from "@/lib/validate";
 
-export function AuthForm({ onDone }: { onDone?: () => void }) {
+export function AuthForm({ onDone, initialMode = "signin" }: { onDone?: () => void; initialMode?: "signin" | "signup" }) {
   const { t, locale } = useT();
   const id = useId();
   const login = useAuth((s) => s.login);
   const signup = useAuth((s) => s.signup);
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup">(initialMode);
   const [name, setName] = useState("");
   const [passcode, setPasscode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +39,7 @@ export function AuthForm({ onDone }: { onDone?: () => void }) {
       }
       onDone?.();
     } catch {
-      setError(locale === "de" ? "Die Verbindung hat nicht geklappt. Deine Eingaben sind noch da – versuche es erneut." : "We couldn’t connect. Your details are still here — please try again.");
+      setError(locale === "de" ? "Die Verbindung hat nicht geklappt. Deine Eingaben sind noch da. Versuche es noch einmal." : "We could not connect. Your details are still here, please try again.");
     } finally {
       submitLock.current = false;
       setBusy(false);
@@ -69,7 +69,7 @@ export function AuthForm({ onDone }: { onDone?: () => void }) {
           aria-describedby={`${id}-name-hint`}
           className="geo-control w-full"
         />
-        <p id={`${id}-name-hint`} className="mt-2 text-xs leading-relaxed text-muted-foreground">{locale === "de" ? "2–20 Zeichen. Buchstaben, Zahlen, Leerzeichen, Punkt, Bindestrich und Unterstrich." : "2–20 characters. Letters, numbers, spaces, periods, hyphens and underscores."}</p>
+        <p id={`${id}-name-hint`} className="mt-2 text-[13px] leading-relaxed text-muted-foreground">{locale === "de" ? "2 bis 20 Zeichen: Buchstaben, Zahlen, Leerzeichen, Punkt, Bindestrich und Unterstrich." : "2 to 20 characters: letters, numbers, spaces, periods, hyphens and underscores."}</p>
       </div>
       <div>
         <label htmlFor={`${id}-passcode`} className="mb-2 block text-sm font-semibold">{t("account.passcode")}</label>
@@ -91,7 +91,7 @@ export function AuthForm({ onDone }: { onDone?: () => void }) {
           <button type="button" disabled={busy} onClick={() => setShowPasscode((value) => !value)} aria-label={showPasscode ? (locale === "de" ? "Passcode ausblenden" : "Hide passcode") : (locale === "de" ? "Passcode anzeigen" : "Show passcode")} aria-pressed={showPasscode} className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-xl text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{showPasscode ? <EyeOff className="h-5 w-5" aria-hidden /> : <Eye className="h-5 w-5" aria-hidden />}</button>
         </div>
         {mode === "signup" && (
-          <p id={`${id}-passcode-hint`} className="mt-2 text-xs leading-relaxed text-muted-foreground">{t("account.passcodeHint")}</p>
+          <p id={`${id}-passcode-hint`} className="mt-2 text-[13px] leading-relaxed text-muted-foreground">{t("account.passcodeHint")}</p>
         )}
       </div>
 
@@ -101,7 +101,7 @@ export function AuthForm({ onDone }: { onDone?: () => void }) {
         {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
         {busy ? (locale === "de" ? "Einen Moment …" : "One moment …") : mode === "signin" ? t("account.signIn") : t("account.signUp")}
       </Button>
-      <p className="text-xs leading-relaxed text-muted-foreground">{locale === "de" ? "Deine bisherigen Ergebnisse auf diesem Gerät bleiben erhalten." : "Your existing results on this device stay safe."}</p>
+      <p className="text-[13px] leading-relaxed text-muted-foreground">{locale === "de" ? "Was du auf diesem Gerät schon gespielt hast, bleibt erhalten." : "What you have already played on this device stays."}</p>
     </form>
   );
 }

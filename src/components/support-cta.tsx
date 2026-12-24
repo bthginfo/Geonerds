@@ -29,16 +29,16 @@ export function SupportLink({ className }: { className?: string }) {
 export function SupportCard() {
   const { t } = useT();
   return (
-    <div className="border-t border-border px-3 pt-4">
-      <h3 className="text-sm font-semibold">{t("support.title")}</h3>
-      <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+    <div className="mt-8 border-t border-border pt-7">
+      <h2 className="font-display text-xl font-bold leading-tight">{t("support.title")}</h2>
+      <p className="mt-1.5 text-[15px] leading-relaxed text-muted-foreground">
         {t("support.text")}
       </p>
       <a
         href={PAYPAL_URL}
         target="_blank"
         rel="noopener noreferrer"
-        className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg text-xs font-semibold text-primary hover:underline"
+        className="mt-1.5 inline-flex min-h-11 items-center gap-2 rounded-lg text-[15px] font-semibold text-primary hover:underline"
       >
         <Coffee className="h-4 w-4" />
         {t("support.cta")}

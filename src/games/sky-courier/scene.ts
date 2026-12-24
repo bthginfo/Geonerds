@@ -183,7 +183,7 @@ export class CourierScene implements GlobeSceneHandle {
 
   private addStop(text: string, at: Vec3) {
     const element = document.createElement("div");
-    element.className = "pointer-events-none absolute left-0 top-0 grid h-5 min-w-5 place-items-center rounded-full bg-emerald-400 px-1 text-[11px] font-extrabold text-slate-950 shadow-lg";
+    element.className = "pointer-events-none absolute left-0 top-0 grid h-6 min-w-6 place-items-center rounded-full bg-emerald-400 px-1 text-[13px] font-bold text-slate-950 shadow-lg";
     element.textContent = text;
     this.options.container.append(element);
     this.stopLabels.push({ element, at });
@@ -405,7 +405,7 @@ export class CourierScene implements GlobeSceneHandle {
     if (hud.fuel) { hud.fuel.style.transform = `scaleX(${sim.fuelShare.toFixed(3)})`; hud.fuel.dataset.low = sim.fuelShare < 0.25 ? "true" : "false"; }
     if (hud.express) hud.express.style.transform = `scaleX(${clamp(1 - sim.job.clock / sim.job.express, 0, 1).toFixed(3)})`;
     if (hud.compass) hud.compass.style.transform = `rotate(${(sim.bearingTo([0, 1, 0]) / DEG).toFixed(1)}deg)`;
-    const helps = sim.difficulty === "easy" || sim.beamOn;
+    const helps = sim.difficulty === "easy" || sim.beamOn || Boolean(sim.practice);
     if (hud.arrow) { hud.arrow.style.transform = `rotate(${(sim.bearingTo(sim.job.at) / DEG).toFixed(1)}deg)`; hud.arrow.style.opacity = helps ? (sim.beamOn ? "1" : "0.55") : "0"; }
     if (hud.distance) {
       const text = helps ? `${(Math.round(sim.distanceKm / 50) * 50).toLocaleString(this.options.locale)} km` : "";
