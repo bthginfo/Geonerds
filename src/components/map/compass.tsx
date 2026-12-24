@@ -7,7 +7,7 @@ export function Compass() {
   const { locale } = useT();
   const east = locale === "de" ? "O" : "E";
   return (
-    <div className="pointer-events-none absolute inset-0 z-10 select-none text-[11px] font-bold text-foreground/45">
+    <div className="pointer-events-none absolute inset-0 z-10 select-none text-xs font-bold text-foreground/45">
       <span className="absolute left-1/2 top-1 -translate-x-1/2">N</span>
       <span className="absolute bottom-1 left-1/2 -translate-x-1/2">S</span>
       <span className="absolute right-1.5 top-1/2 -translate-y-1/2">{east}</span>

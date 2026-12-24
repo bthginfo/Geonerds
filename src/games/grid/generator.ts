@@ -1,3 +1,5 @@
+import { getCountryByCca3 } from "@/data/countries";
+import { specialBorder } from "@/games/border-chain/chain";
 import type { Country, Difficulty } from "@/lib/types";
 
 export type GridConstraintKind =
@@ -27,7 +29,10 @@ export interface GridPuzzle {
 }
 
 const MIN_CANDIDATES: Record<Difficulty, number> = { easy: 4, medium: 2, hard: 1 };
-const RETRIES = 240;
+/** Cells where one of the two clues says nothing new ("borders Lithuania" and "Northern Hemisphere"). */
+const MAX_IDLE: Record<Difficulty, number> = { easy: 0, medium: 0, hard: 1 };
+const MAX_OF_A_KIND = 2;
+const RETRIES = 400;
 
 export function seededRandom(seed: number): () => number {
   let state = seed >>> 0;
@@ -49,26 +54,35 @@ function shuffle<T>(items: readonly T[], random: () => number): T[] {
   return out;
 }
 
+/** Countries on two continents, or counted among both: an entry must not cost a life because of the atlas used. */
+const ALSO_REGION: Record<string, string> = { TUR: "Europe", RUS: "Asia", KAZ: "Europe", GEO: "Europe", AZE: "Europe", ARM: "Europe", CYP: "Asia", EGY: "Asia" };
+/** The equator runs through these. */
+const ON_EQUATOR = new Set(["ECU", "COL", "BRA", "STP", "GAB", "COG", "COD", "UGA", "KEN", "SOM", "MDV", "IDN", "KIR"]);
+/** Figures differ between sources and years; this close to a limit both sides count. */
+const MARGIN = 0.015;
+
+function inBand(value: number, band: string, low: number, high: number): boolean {
+  const over = (limit: number) => value >= limit * (1 - MARGIN), under = (limit: number) => value < limit * (1 + MARGIN);
+  return band === "small" ? under(low) : band === "large" ? over(high) : over(low) && under(high);
+}
+const countBand = (count: number) => (count <= 2 ? "few" : count >= 5 ? "many" : "medium");
+
 export function matchesGridConstraint(country: Country, constraint: GridConstraint): boolean {
-  const n = Number(constraint.value);
+  const { value } = constraint;
   switch (constraint.kind) {
-    case "region": return country.region === constraint.value;
-    case "subregion": return country.subregion === constraint.value;
-    case "border": return country.borders.includes(constraint.value);
-    case "coast": return constraint.value === "landlocked" ? country.landlocked : !country.landlocked;
-    case "hemisphere": return !!country.latlng && (constraint.value === "north" ? country.latlng[0] >= 0 : country.latlng[0] < 0);
-    case "population":
-      return constraint.value === "small" ? country.population < 10_000_000
-        : constraint.value === "large" ? country.population >= 50_000_000 : country.population >= 10_000_000 && country.population < 50_000_000;
-    case "area":
-      return constraint.value === "small" ? country.area < 100_000
-        : constraint.value === "large" ? country.area >= 500_000 : country.area >= 100_000 && country.area < 500_000;
-    case "borders":
-      return constraint.value === "few" ? country.borders.length <= 2
-        : constraint.value === "many" ? country.borders.length >= 5 : country.borders.length >= 3 && country.borders.length <= 4;
-    case "language": return country.languages.includes(constraint.value);
-    case "currency": return country.currencies.includes(constraint.value);
-    default: return Number.isFinite(n) && false;
+    case "region": return country.region === value || ALSO_REGION[country.cca3] === value;
+    case "subregion": return country.subregion === value;
+    // Brazil does border France, by way of French Guiana.
+    case "border": return country.borders.includes(value) || !!specialBorder(country.cca3, value);
+    case "coast": return value === "landlocked" ? country.landlocked : !country.landlocked;
+    case "hemisphere": return !!country.latlng && (ON_EQUATOR.has(country.cca3) || (value === "north" ? country.latlng[0] >= 0 : country.latlng[0] < 0));
+    case "population": return inBand(country.population, value, 10_000_000, 50_000_000);
+    case "area": return inBand(country.area, value, 100_000, 500_000);
+    // Kosovo and Western Sahara are borders for some and not for others.
+    case "borders": return countBand(country.borders.length) === value || countBand(country.borders.filter((code) => getCountryByCca3(code)).length) === value;
+    case "language": return country.languages.includes(value);
+    // Zimbabwe lists nine currencies.
+    case "currency": return country.currencies.length < 4 && country.currencies.includes(value);
   }
 }
 
@@ -100,11 +114,11 @@ function constraintsFor(countries: Country[], difficulty: Difficulty): GridConst
   return base;
 }
 
-function perfectMatching(candidateCodes: string[][], random: () => number): string[] | null {
+function perfectMatching(candidateCodes: string[][], random: (() => number) | null): string[] | null {
   const order = candidateCodes.map((_, index) => index).sort((a, b) => candidateCodes[a].length - candidateCodes[b].length);
   const answer = Array<string>(candidateCodes.length);
   const owner = new Map<string, number>();
-  const options = candidateCodes.map((codes) => shuffle(codes, random));
+  const options = random ? candidateCodes.map((codes) => shuffle(codes, random)) : candidateCodes;
   function augment(cell: number, seen: Set<string>): boolean {
     for (const code of options[cell]) {
       if (seen.has(code)) continue;
@@ -122,13 +136,23 @@ function perfectMatching(candidateCodes: string[][], random: () => number): stri
   return answer;
 }
 
+/** Two clues that cannot share a cell: nobody lives in a country with both 10 to 50 million and more than 50 million people. */
+function clash(a: GridConstraint, b: GridConstraint): boolean {
+  if (a.kind === b.kind) return a.kind !== "language" && a.kind !== "border";
+  return (a.kind === "region" && b.kind === "subregion") || (a.kind === "subregion" && b.kind === "region");
+}
+
+const kindsAreMixed = (clues: readonly GridConstraint[]) => clues.every((clue) => clues.filter((other) => other.kind === clue.kind).length <= MAX_OF_A_KIND);
+
 function tryBoard(countries: Country[], difficulty: Difficulty, rows: GridConstraint[], columns: GridConstraint[], random: () => number, seed: number, fallback: boolean): GridPuzzle | null {
   const floor = MIN_CANDIDATES[difficulty];
   const cells: GridCell[] = [];
   for (let row = 0; row < 3; row++) for (let column = 0; column < 3; column++) {
-    const candidates = countries.filter((country) => matchesGridConstraint(country, rows[row]) && matchesGridConstraint(country, columns[column])).map((country) => country.cca3);
-    if (candidates.length < floor) return null;
-    cells.push({ row, column, candidates });
+    const fitting = countries.filter((country) => matchesGridConstraint(country, rows[row]) && matchesGridConstraint(country, columns[column]));
+    if (fitting.length < floor) return null;
+    // On easy nobody should need Nauru or Comoros to go on.
+    if (difficulty === "easy" && !fallback && (!fitting.some((country) => country.difficulty === 1) || fitting.filter((country) => country.difficulty <= 2).length < 3)) return null;
+    cells.push({ row, column, candidates: fitting.map((country) => country.cca3) });
   }
   const witness = perfectMatching(cells.map((cell) => cell.candidates), random);
   return witness ? { seed, difficulty, rows, columns, cells, witness, fallback } : null;
@@ -163,18 +187,22 @@ export function generateGrid(countries: Country[], difficulty: Difficulty, seed:
   const rowPool = pool.filter((constraint) => memberships.get(constraint.id)!.size >= floor * 3);
   for (let attempt = 0; attempt < RETRIES; attempt++) {
     const rows = shuffle(rowPool, random).slice(0, 3);
-    if (rows.length !== 3) continue;
+    if (rows.length !== 3 || !kindsAreMixed(rows)) continue;
     const rowIds = new Set(rows.map((constraint) => constraint.id));
+    const idle = new Map<string, number>();
     const compatible = shuffle(pool.filter((column) => !rowIds.has(column.id) && rows.every((row) => {
-      const columnCodes = memberships.get(column.id)!;
+      if (clash(row, column)) return false;
+      const rowCodes = memberships.get(row.id)!, columnCodes = memberships.get(column.id)!;
       let overlap = 0;
-      for (const code of memberships.get(row.id)!) if (columnCodes.has(code)) overlap++;
-      return overlap >= floor;
+      for (const code of rowCodes) if (columnCodes.has(code)) overlap++;
+      if (overlap === rowCodes.size || overlap === columnCodes.size) idle.set(column.id, (idle.get(column.id) ?? 0) + 1);
+      return overlap >= floor && (idle.get(column.id) ?? 0) <= MAX_IDLE[difficulty];
     })), random);
     if (compatible.length < 3) continue;
     // A few different column triples handle overlap without unbounded search.
     for (let start = 0; start < Math.min(compatible.length - 2, 6); start++) {
       const columns = compatible.slice(start, start + 3);
+      if (!kindsAreMixed([...rows, ...columns]) || columns.reduce((sum, column) => sum + (idle.get(column.id) ?? 0), 0) > MAX_IDLE[difficulty]) continue;
       const puzzle = tryBoard(clean, difficulty, rows, columns, random, seed >>> 0, false);
       if (puzzle) return puzzle;
     }
@@ -200,4 +228,13 @@ export function validateGridEntry(puzzle: GridPuzzle, countries: Country[], row:
     .map((cell) => cell.candidates.filter((code) => !occupied.has(code)));
   if (remaining.some((options) => options.length === 0) || !perfectMatching(remaining, seededRandom(puzzle.seed ^ chosenIndex))) return "deadEnd";
   return "valid";
+}
+
+/** One possible country for every open cell, the best-known ones first. Shown when the lives are gone. */
+export function exampleSolution(puzzle: GridPuzzle, countries: Country[], answers: Readonly<Record<number, string>>): Record<number, string> {
+  const used = new Set(Object.values(answers)), open = puzzle.cells.flatMap((_, index) => (answers[index] ? [] : [index]));
+  const known = new Map(countries.map((country) => [country.cca3, country.difficulty * 1e4 - Math.sqrt(country.population)]));
+  const options = open.map((index) => puzzle.cells[index].candidates.filter((code) => !used.has(code)).sort((a, b) => (known.get(a) ?? 0) - (known.get(b) ?? 0)));
+  const match = perfectMatching(options, null);
+  return Object.fromEntries(open.flatMap((index, i) => (match?.[i] ? [[index, match[i]]] : [])));
 }

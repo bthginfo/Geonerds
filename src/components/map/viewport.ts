@@ -39,6 +39,12 @@ export function centredView(scale: number): View {
   return { k: scale, x: ((1 - scale) * MAP_W) / 2, y: ((1 - scale) * MAP_H) / 2 };
 }
 
+/** Start scale for a whole world map: a tall phone screen gets a larger world that is cut left and right. */
+export function openingScale(least: number, frame: MapFrame | null): number {
+  if (!frame) return least;
+  return Math.max(least, Math.min(1.9, (0.7 * (frame.box[1][1] - frame.box[0][1])) / MAP_H));
+}
+
 /** Whether `bounds` is on screen with a margin (in pixels) in the given view. */
 export function boundsVisible([[x0, y0], [x1, y1]]: Bounds, view: View, frame: MapFrame, marginPx: number): boolean {
   const margin = marginPx / frame.unit;
@@ -49,11 +55,13 @@ export function boundsVisible([[x0, y0], [x1, y1]]: Bounds, view: View, frame: M
 }
 
 /** d3-zoom (wheel, drag, pinch) plus animated moves for a letterboxed world map. */
-export function useMapZoom(svgRef: RefObject<SVGSVGElement | null>, { initialScale, home, translateExtent }: {
+export function useMapZoom(svgRef: RefObject<SVGSVGElement | null>, { initialScale, home, translateExtent, embedded = false }: {
   initialScale: number;
   /** Bounds of the start view; the whole world when omitted. */
   home?: Bounds | null;
   translateExtent?: Bounds;
+  /** The map sits in a page that scrolls: one finger and the wheel belong to the page. */
+  embedded?: boolean;
 }) {
   const [view, setView] = useState<View>(() => centredView(initialScale));
   const [frame, setFrame] = useState<MapFrame | null>(null);
@@ -62,6 +70,8 @@ export function useMapZoom(svgRef: RefObject<SVGSVGElement | null>, { initialSca
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const tweenRef = useRef<number | null>(null);
   const targetRef = useRef<View>(view);
+  /** The player has dragged or zoomed since the last automatic move: leave the view alone. */
+  const touchedRef = useRef(false);
 
   const stop = useCallback(() => {
     if (tweenRef.current != null) cancelAnimationFrame(tweenRef.current);
@@ -90,25 +100,27 @@ export function useMapZoom(svgRef: RefObject<SVGSVGElement | null>, { initialSca
       .extent(() => frameRef.current?.box ?? [[0, 0], [MAP_W, MAP_H]])
       .scaleExtent([1, MAX_ZOOM])
       .translateExtent(extent ?? [[-16, -16], [MAP_W + 16, MAP_H + 48]])
-      .on("start", (event) => { if (event.sourceEvent) stop(); })
+      .on("start", (event) => { if (event.sourceEvent) { stop(); touchedRef.current = true; } })
       .on("zoom", (event) => {
         const next = { k: event.transform.k, x: event.transform.x, y: event.transform.y };
         viewRef.current = next;
         setView(next);
       });
+    if (embedded) behavior.filter((event: Event & { ctrlKey?: boolean; button?: number; touches?: TouchList }) => event.type === "wheel" ? !!event.ctrlKey : event.touches ? event.touches.length > 1 : !event.button);
     zoomRef.current = behavior;
     selection.call(behavior);
     selection.on("dblclick.zoom", null);
     const current = viewRef.current;
     selection.call(behavior.transform, zoomIdentity.translate(current.x, current.y).scale(current.k));
     return () => { observer.disconnect(); stop(); selection.on(".zoom", null); zoomRef.current = null; };
-  }, [svgRef, extentKey, stop]);
+  }, [svgRef, extentKey, embedded, stop]);
 
   const moveTo = useCallback((wanted: View, animate = true) => {
     const svg = svgRef.current;
     const behavior = zoomRef.current;
     if (!svg || !behavior) return;
     stop();
+    touchedRef.current = false;
     const selection = select(svg);
     const extent = (behavior.extent() as (this: SVGSVGElement, d: unknown) => Bounds).call(svg, undefined);
     // Programmatic moves obey the same limits as gestures, or the next drag would jump.
@@ -141,6 +153,7 @@ export function useMapZoom(svgRef: RefObject<SVGSVGElement | null>, { initialSca
     const next = Math.max(1, Math.min(MAX_ZOOM, k * factor));
     // Bring the tapped point to the middle; the buttons keep the middle where it is.
     moveTo({ k: next, x: MAP_W / 2 - ((px - x) / k) * next, y: MAP_H / 2 - ((py - y) / k) * next });
+    touchedRef.current = true;
   }, [moveTo]);
 
   const panBy = useCallback((dx: number, dy: number) => {
@@ -151,7 +164,7 @@ export function useMapZoom(svgRef: RefObject<SVGSVGElement | null>, { initialSca
   const goHome = useCallback((animate = true) => {
     const current = frameRef.current;
     if (home && current) moveTo(fitView(home, current, { padding: 0.94 }), animate);
-    else moveTo(centredView(initialScale), animate);
+    else moveTo(centredView(openingScale(initialScale, current)), animate);
   }, [home, initialScale, moveTo]);
 
   // First layout (and a late-loading region): start on the home view without animation.
@@ -163,5 +176,5 @@ export function useMapZoom(svgRef: RefObject<SVGSVGElement | null>, { initialSca
     goHome(false);
   }, [frame, homeKey, goHome]);
 
-  return { view, viewRef, frame, frameRef, moveTo, zoomBy, panBy, goHome };
+  return { view, viewRef, frame, frameRef, touchedRef, moveTo, zoomBy, panBy, goHome };
 }

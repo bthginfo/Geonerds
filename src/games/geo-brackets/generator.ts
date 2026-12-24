@@ -248,6 +248,41 @@ export function judgeAnswer(guess: string, clue: Clue): MatchStatus {
   return matchAnswer(guess, clue.accepted).status;
 }
 
+/** What a wrong answer is instead. */
+export type Miss =
+  | "wantCountry" | "wantCapital" | "wantContinent"
+  | "given" | "neighbor" | "notNeighbor" | "inRegion" | "notInRegion" | "otherCapital" | "otherCountry"
+  | "unknown";
+
+/**
+ * Compares a wrong answer with the clue, so that a player learns why it does
+ * not fit: another kind of place, a neighbor that is not the largest one, a
+ * country outside the region. Anything that is no known place stays "unknown".
+ */
+export function explainMiss(guess: string, clue: Clue): Miss {
+  const g = squash(guess);
+  const spelled = (names: string[]) => names.some((name) => squash(name) === g);
+  const country = COUNTRIES.find((c) => spelled([...countryAccepted(c), GEO_BRACKETS_DE_FORMS[c.cca3]?.nom ?? ""]));
+  const capital = country ? undefined : COUNTRIES.find((c) => c.capital && spelled([...capitalAccepted(c), ...(CAPITAL_EXTRA[c.cca3] ?? [])]));
+  const continent = !country && !capital && [...Object.values(REGION_ACCEPT), ...Object.values(AMERICAS_PART)].some(spelled);
+  if (!country && !capital && !continent) return "unknown";
+  if (clue.answer.kind === "region") return continent ? "unknown" : "wantContinent";
+  if (clue.answer.kind === "capital") {
+    // "Luxembourg" and "Singapore" are countries and capitals alike.
+    const city = capital ?? COUNTRIES.find((c) => c.capital && spelled(capitalAccepted(c)));
+    return city ? "otherCapital" : "wantCapital";
+  }
+  if (!country) return "wantCountry";
+  const input = isClue(clue.input) ? clue.input.answer : clue.input;
+  if (input.kind === "country") {
+    if (input.cca3 === country.cca3) return "given";
+    return countryOf(input.cca3).borders.includes(country.cca3) || country.borders.includes(input.cca3) ? "neighbor" : "notNeighbor";
+  }
+  if (input.kind === "capital") return "otherCountry";
+  const group = GROUP_BY_ID.get(input.kind === "region" ? input.region : input.group);
+  return group && groupMembers(group).some((c) => c.cca3 === country.cca3) ? "inRegion" : "notInRegion";
+}
+
 // ── Chain generation ──────────────────────────────────────────────────
 
 interface Step {
@@ -618,6 +653,32 @@ export function renderSentence(puzzle: BracketPuzzle, locale: Locale, t: Transla
 
 export function segmentText(segments: Segment[]): string {
   return segments.map((s) => (s.type === "clue" ? segmentText(s.children) : s.type === "answer" ? s.prefix + s.name + s.suffix : s.text)).join("");
+}
+
+export interface Stop {
+  /** The words before the clue, e.g. "stop over in". */
+  lead: string;
+  segment: Segment;
+  /** Punctuation right behind it. */
+  tail: string;
+}
+
+/** The sentence as an itinerary: one line per slot, each with its own words and punctuation. */
+export function sentenceStops(segments: Segment[]): Stop[] {
+  const stops: Stop[] = [];
+  let lead = "";
+  for (const segment of segments) {
+    if (segment.type !== "text") {
+      stops.push({ lead, segment, tail: "" });
+      lead = "";
+      continue;
+    }
+    const previous = stops.at(-1);
+    const cut = previous ? segment.text.search(/\s|$/) : 0;
+    if (previous) previous.tail = segment.text.slice(0, cut);
+    lead = segment.text.slice(cut).trim();
+  }
+  return stops;
 }
 
 /** The clue on its own, for the answer panel ("The capital of Spain"). */

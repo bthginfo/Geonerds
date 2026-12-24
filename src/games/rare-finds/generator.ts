@@ -233,6 +233,21 @@ export function generateRareBoard(seed: string): RareBoard {
   return { promptIds: ordered };
 }
 
+/**
+ * Endless boards: of a few deals, the one with the fewest prompts this player
+ * had lately. Daily boards and challenges always use the plain seed.
+ */
+export function freshBoard(seed: string, seen: readonly string[]): RareBoard {
+  const lately = new Set(seen.slice(-3 * PROMPTS_PER_BOARD).map((id) => id.toLowerCase()));
+  const repeats = (board: RareBoard) => board.promptIds.filter((id) => lately.has(id.toLowerCase())).length;
+  let best = generateRareBoard(seed);
+  for (let deal = 1; deal < 12 && repeats(best) > 0; deal++) {
+    const next = generateRareBoard(`${seed}:${deal}`);
+    if (repeats(next) < repeats(best)) best = next;
+  }
+  return best;
+}
+
 // ── Examples shown in the reveal ──────────────────────────────────────
 
 function certainCountries(prompt: RarePrompt, exclude: ReadonlySet<string>): Country[] {

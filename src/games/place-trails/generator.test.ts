@@ -164,6 +164,20 @@ describe("Place Trails checking and scoring", () => {
     expect(["wrong", "other-path"]).toContain(result.kind);
   });
 
+  it("calls real names by their name: pieces of a longer trail and places that are not hidden", () => {
+    // A small sheet by hand: NIGERIA fills the first row and the end of the second, MALI can be traced by accident.
+    const letters = [..."NIGERI", ..."MALIXA"];
+    const sheet: TrailPuzzle = {
+      ...puzzle, locale: "en", rows: 2, letters, theme: { id: "region:Western Africa", kind: "region", titleKey: "", region: "Western Africa" },
+      words: [{ id: 0, cca3: "NGA", flag: "ng", label: "Nigeria", word: "NIGERIA", path: [0, 1, 2, 3, 4, 5, 11] }],
+    };
+    expect(checkSelection(sheet, [0, 1, 2, 3, 4], new Set())).toEqual({ kind: "longer", name: "Niger" });
+    expect(checkSelection(sheet, [4, 3, 2, 1, 0], new Set())).toEqual({ kind: "longer", name: "Niger" });
+    expect(checkSelection(sheet, [0, 1, 2, 3], new Set())).toEqual({ kind: "wrong" });
+    expect(checkSelection(sheet, [6, 7, 8, 9], new Set())).toEqual({ kind: "stray", name: "Mali", fits: true });
+    expect(checkSelection({ ...sheet, theme: { ...sheet.theme, id: "euro" } }, [6, 7, 8, 9], new Set())).toEqual({ kind: "stray", name: "Mali", fits: false });
+  });
+
   it("scores words, hints and the clean bonus without going negative", () => {
     expect(trailScore({ found: 7, hints: 0, complete: true, multiplier: 1.5 })).toBe(2025);
     expect(trailScore({ found: 6, hints: 1, complete: true, multiplier: 1 })).toBe(800);

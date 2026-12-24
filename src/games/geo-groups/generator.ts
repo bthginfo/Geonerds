@@ -248,7 +248,8 @@ for (const target of BORDER_TARGETS) {
 
 const LANGUAGES: { id: string; values: string[]; rating: 1 | 2 | 3 | 4; uncertain: string[] }[] = [
   { id: "spanish", values: ["Spanish"], rating: 1, uncertain: ["BLZ"] },
-  { id: "english", values: ["English"], rating: 2, uncertain: ["ERI", "MYS", "MUS", "LKA", "BRN"] },
+  // English is official in Burundi since 2014, which the dataset does not list.
+  { id: "english", values: ["English"], rating: 2, uncertain: ["ERI", "MYS", "MUS", "LKA", "BRN", "BDI"] },
   // Mali (2023) and Burkina Faso (2024) demoted French to a working language; Niger (2025) likewise.
   { id: "french", values: ["French"], rating: 2, uncertain: ["LBN", "MUS", "MLI", "BFA", "NER", "DZA", "MAR", "TUN", "MRT", "ITA"] },
   // Israel downgraded Arabic to a "special status" in 2018; Eritrea has no official language.
@@ -277,7 +278,8 @@ for (const language of LANGUAGES) {
 
 const CURRENCIES: { id: string; value: string; rating: 1 | 2 | 3 | 4; uncertain: string[] }[] = [
   { id: "euro", value: "Euro", rating: 2, uncertain: ["ZWE"] },
-  // Liberia, Micronesia and the Bahamas also circulate the US dollar without the dataset listing it as sole tender.
+  // Liberia and the Bahamas also circulate the US dollar without the dataset listing it as sole tender.
+  // Micronesia stays out so that the daily boards already dealt remain as they are.
   { id: "usd", value: "United States dollar", rating: 3, uncertain: ["ZWE", "FSM", "LBR", "BHS"] },
   { id: "xof", value: "West African CFA franc", rating: 3, uncertain: [] },
   { id: "xaf", value: "Central African CFA franc", rating: 4, uncertain: [] },
@@ -369,8 +371,8 @@ add({
   family: "capital",
   rating: 3,
   members: codes((country) => Boolean(country.capital?.toLowerCase().includes(country.name.en.toLowerCase()))),
-  // Capitals that share only part of the name, or that the country is named after.
-  uncertain: ["TUN", "GNB", "STP", "DZA", "BRA", "BLZ"],
+  // Capitals that share only part of the name (San Salvador), or that the country is named after.
+  uncertain: ["TUN", "GNB", "STP", "DZA", "BRA", "BLZ", "SLV"],
   weight: 0.7,
   nearMiss: (country) => country.area < 3_000,
 });

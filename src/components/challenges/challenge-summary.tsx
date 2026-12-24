@@ -1,31 +1,40 @@
 "use client";
 
-import { LockKeyhole, Timer } from "lucide-react";
 import type { GeoChallenge } from "@/lib/challenges";
 import { useT } from "@/i18n/I18nProvider";
 import { getGame } from "@/games/registry";
 import { challengeBotLabel, isBotChallenge } from "./challenge-ui";
 
-export function ChallengeSummary({ challenge, locked = false }: { challenge: GeoChallenge; locked?: boolean }) {
+/** The settings both sides play with. */
+export function ChallengeSummary({ challenge, showGame = false }: { challenge: GeoChallenge; showGame?: boolean }) {
   const { t, locale } = useT();
+  const de = locale === "de";
   const game = getGame(challenge.gameId);
   const bot = isBotChallenge(challenge);
-  return <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
-    <div className="flex items-start gap-2 text-xs font-semibold leading-relaxed text-primary">{locked && <LockKeyhole className="h-4 w-4 shrink-0" aria-hidden />}{bot ? (locale === "de" ? "Feste Spieleinstellungen fürs Bot-Training" : "Locked game settings for bot training") : (locale === "de" ? "Identische Bedingungen für beide Spieler" : "Identical settings for both players")}</div>
-    <dl className="mt-3 grid min-w-0 grid-cols-2 gap-x-4 gap-y-3 text-sm [&>div]:min-w-0 [&_dd]:break-words [&_dt]:[overflow-wrap:anywhere]">
-      <div><dt className="text-xs text-muted-foreground">{locale === "de" ? "Spiel" : "Game"}</dt><dd className="mt-0.5 font-semibold">{t(`games.${challenge.gameId}.name`)}</dd></div>
-      <div><dt className="text-xs text-muted-foreground">{bot ? (locale === "de" ? "Frageschwierigkeit" : "Question difficulty") : t("common.difficulty")}</dt><dd className="mt-0.5 font-semibold">{t(`difficulty.${challenge.difficulty}`)}</dd></div>
-      {bot && <div><dt className="text-xs text-muted-foreground">{locale === "de" ? "Bot-Stärke" : "Bot strength"}</dt><dd className="mt-0.5 font-semibold">{challengeBotLabel(challenge, locale)}</dd></div>}
-      <div><dt className="text-xs text-muted-foreground">{t("common.mode")}</dt><dd className="mt-0.5 font-semibold">{t(`mode.${challenge.mode}`)}</dd></div>
-      <div><dt className="text-xs text-muted-foreground">{t("setup.rounds")}</dt><dd className="mt-0.5 font-semibold">{challenge.rounds === 0 ? t("setup.all") : challenge.rounds}</dd></div>
-      {game?.variants && <div><dt className="text-xs text-muted-foreground">{t(game.variants.labelKey)}</dt><dd className="mt-0.5 font-semibold">{t(`scope.${challenge.variant}`)}</dd></div>}
-      <div><dt className="flex items-center gap-1 text-xs text-muted-foreground"><Timer className="h-3 w-3" />{t("setup.timed")}</dt><dd className="mt-0.5 font-semibold">{challenge.timed ? (locale === "de" ? "Mit Zeitlimit" : "Countdown on") : (locale === "de" ? "Ohne Zeitlimit" : "Countdown off")}</dd></div>
+  const items: [string, string][] = [];
+  if (showGame) items.push([de ? "Spiel" : "Game", t(`games.${challenge.gameId}.name`)]);
+  items.push([t("setup.rounds"), challenge.rounds === 0 ? t("setup.all") : String(challenge.rounds)]);
+  items.push([bot ? (de ? "Fragen" : "Questions") : t("common.difficulty"), t(`difficulty.${challenge.difficulty}`)]);
+  if (bot) items.push(["GeoBot", challengeBotLabel(challenge, locale)]);
+  if ((game?.modes?.length ?? 1) > 1) items.push([t("common.mode"), t(`mode.${challenge.mode}`)]);
+  if (game?.variants) items.push([t(game.variants.labelKey), t(`scope.${challenge.variant}`)]);
+  items.push([de ? "Zeitlimit" : "Time limit", challenge.timed ? (de ? "Ja" : "Yes") : (de ? "Nein" : "No")]);
+  return (
+    <dl className="flex min-w-0 flex-wrap gap-x-8 gap-y-3">
+      {items.map(([label, value]) => <div key={`${label}:${value}`} className="min-w-0"><dt className="text-[13px] leading-snug text-muted-foreground">{label}</dt><dd className="break-words font-semibold leading-snug">{value}</dd></div>)}
     </dl>
-  </div>;
+  );
 }
 
 export function ChallengeRules({ bot = false }: { bot?: boolean }) {
   const { locale } = useT();
-  if (bot) return <p className="text-xs leading-relaxed text-muted-foreground">{locale === "de" ? "GeoBot ist ein unabhängig simulierter Trainingsgegner, kein menschliches Konto. Seine Leistung wird vor deinem Versuch festgelegt und richtet sich nach Bot-Stärke und Spieleinstellungen, nicht nach deinem Ergebnis. Ein Versuch pro Duell, kein Neustart. Der Vergleich erscheint nach deinem Ergebnis. Höhere Punktzahl gewinnt; danach zählen richtige Antworten und die kürzere Gesamtzeit. Bot-Duelle zählen nicht für die Duell-Rangliste. Für weiteres Training kannst du jederzeit ein neues Bot-Duell erstellen." : "GeoBot is an independently simulated training opponent, not a human account. Its performance is set before your attempt using bot strength and game settings, not your result. One attempt per duel, no restart. The comparison appears after your result. Higher score wins; ties use correct answers, then shorter total time. Bot duels do not count toward duel rankings. You can create a new bot duel whenever you want to train again."}</p>;
-  return <p className="text-xs leading-relaxed text-muted-foreground">{locale === "de" ? "Einladungen bleiben drei Tage offen. Nach der Annahme habt ihr sieben Tage zum Spielen. Gleiche Fragen in gleicher Reihenfolge, ein Versuch pro Person, kein Neustart. Ihr spielt unabhängig voneinander; der Vergleich bleibt verborgen, bis beide fertig sind. Höhere Punktzahl gewinnt; bei Gleichstand zählen richtige Antworten, danach die kürzere Gesamtzeit. Ist alles gleich, endet es unentschieden." : "Invitations stay open for three days. Once accepted, you have seven days to play. Same questions in the same order, one attempt each, no replay. Play independently; the comparison stays hidden until both finish. Higher score wins; ties use correct answers, then shorter total time. If all three match, it is a draw."}</p>;
+  const de = locale === "de";
+  const rules = bot
+    ? de
+      ? ["GeoBot spielt dieselben Fragen mit einer Leistung, die vor deinem Versuch feststeht. Er richtet sich nicht nach deinem Ergebnis.", "Ihr habt je einen Versuch, ohne Neustart. Den Vergleich siehst du danach.", "Mehr Punkte gewinnen. Bei Gleichstand zählen richtige Antworten, dann die kürzere Zeit.", "Duelle gegen GeoBot zählen nicht für die Duell-Bestenliste."]
+      : ["GeoBot plays the same questions with a performance that is fixed before your attempt. It does not react to your result.", "One attempt each, no restart. You see the comparison afterwards.", "The higher score wins. Ties are decided by right answers, then by the shorter time.", "Duels against GeoBot do not count for the duel leaderboard."]
+    : de
+      ? ["Beide bekommen dieselben Fragen in derselben Reihenfolge und haben einen Versuch, ohne Neustart.", "Drei Tage zum Annehmen, danach sieben Tage zum Spielen.", "Den Vergleich seht ihr, sobald beide fertig sind.", "Mehr Punkte gewinnen. Bei Gleichstand zählen richtige Antworten, dann die kürzere Zeit. Ist alles gleich, endet es unentschieden."]
+      : ["Both of you get the same questions in the same order and have one attempt, no restart.", "Three days to accept, then seven days to play.", "The comparison appears once both have finished.", "The higher score wins. Ties are decided by right answers, then by the shorter time. If all is equal, it is a draw."];
+  return <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-muted-foreground marker:text-primary">{rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>;
 }

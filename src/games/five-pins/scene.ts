@@ -17,7 +17,6 @@ interface Options {
   onContextRestored: () => void;
 }
 
-export interface RoundMark { guess: LatLng; truth: LatLng; label: string }
 interface Label { element: HTMLElement; at: Vec3 }
 
 /** Everything drawn in Five Pins. React only calls these methods and never touches three.js. */
@@ -31,11 +30,9 @@ export class FivePinsScene implements GlobeSceneHandle {
   private readonly truth = new Pin(TRUTH_COLOR);
   private readonly key: THREE.DirectionalLight;
   private arcs: Arc[] = [];
-  private pins: Pin[] = [];
   private labels: Label[] = [];
   private readonly reducedMotion: boolean;
   private reveal: { a: Vec3; b: Vec3; arc: Arc; t: number; duration: number; from: number; to: number; end: Vec3; done: () => void } | null = null;
-  private spin = false;
   private insetTarget = { top: 0, bottom: 0 };
   private inset = { top: 0, bottom: 0 };
   private crosshair: HTMLElement | null = null;
@@ -49,7 +46,6 @@ export class FivePinsScene implements GlobeSceneHandle {
     this.orbit = new Orbit(this.stage, { lat: 18, lng: 12 });
     this.orbit.fitGlobe = true;
     this.orbit.onTap = options.onPick;
-    this.orbit.onInteract = () => { this.spin = false; };
     this.ready = this.earth.ready;
     this.stage.start();
   }
@@ -83,7 +79,7 @@ export class FivePinsScene implements GlobeSceneHandle {
     const finish = () => {
       arc.progress = 1;
       this.truth.place(truth, !this.reducedMotion);
-      this.addLabel(name, b, "truth");
+      this.addLabel(name, b);
       this.orbit.enabled = true;
       done();
     };
@@ -103,27 +99,6 @@ export class FivePinsScene implements GlobeSceneHandle {
     this.orbit.fitGlobe = true;
   }
 
-  /** Final view: all arcs of the run on a slowly turning globe. */
-  showOverview(rounds: RoundMark[]) {
-    this.clearMarks();
-    this.guess.hide();
-    this.truth.hide();
-    for (const round of rounds) {
-      const arc = new Arc(round.guess, round.truth, "#ffd166", 0.0034);
-      const truth = new Pin(TRUTH_COLOR, 0.034, false), guess = new Pin(GUESS_COLOR, 0.022, false);
-      truth.place(round.truth);
-      guess.place(round.guess);
-      this.arcs.push(arc);
-      this.pins.push(truth, guess);
-      this.stage.scene.add(arc.mesh, truth.group, guess.group);
-      this.addLabel(round.label, toVec3(round.truth.lat, round.truth.lng), "small");
-    }
-    this.orbit.flyTo({ lat: 14, lng: rounds[rounds.length - 1]?.truth.lng ?? 0 }, this.orbit.homeDistance, this.reducedMotion ? 0 : 1.4);
-    this.orbit.fitGlobe = true;
-    this.spin = !this.reducedMotion;
-    if (this.reducedMotion) this.arcs.forEach((arc) => { arc.progress = 1; });
-  }
-
   /** Numbers for the performance budget. */
   stats() { const { render, memory } = this.stage.renderer.info; return { calls: render.calls, triangles: render.triangles, textures: memory.textures }; }
 
@@ -136,21 +111,14 @@ export class FivePinsScene implements GlobeSceneHandle {
 
   private clearMarks() {
     this.arcs.forEach((arc) => arc.dispose());
-    this.pins.forEach((pin) => {
-      pin.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
-      pin.group.removeFromParent();
-    });
     this.labels.forEach((l) => l.element.remove());
     this.arcs = [];
-    this.pins = [];
     this.labels = [];
   }
 
-  private addLabel(text: string, at: Vec3, kind: "truth" | "small") {
+  private addLabel(text: string, at: Vec3) {
     const element = document.createElement("div");
-    element.className = kind === "truth"
-      ? "pointer-events-none absolute left-0 top-0 max-w-[70vw] truncate rounded-full bg-emerald-400 px-3 py-1 text-sm font-bold text-slate-950 shadow-lg"
-      : "pointer-events-none absolute left-0 top-0 grid h-6 min-w-6 place-items-center rounded-full bg-emerald-400 px-1 text-xs font-extrabold text-slate-950 shadow-lg";
+    element.className = "pointer-events-none absolute left-0 top-0 max-w-[70vw] truncate rounded-full bg-emerald-400 px-3 py-1 text-sm font-bold text-slate-950 shadow-lg";
     element.textContent = text;
     this.stage.container.append(element);
     this.labels.push({ element, at });
@@ -181,7 +149,6 @@ export class FivePinsScene implements GlobeSceneHandle {
       }
     } else {
       for (const arc of this.arcs) arc.progress = Math.min(1, arc.progress + dt / 1.2);
-      if (this.spin && !orbit.flying) orbit.lng += dt * 7;
     }
     orbit.update(this.reveal ? 0 : dt);
     this.earth.update(time);
@@ -194,7 +161,6 @@ export class FivePinsScene implements GlobeSceneHandle {
     this.key.position.copy(this.earth.sun).multiplyScalar(5);
     this.guess.update(dt, time, stage.camera);
     this.truth.update(dt, time, stage.camera);
-    this.pins.forEach((pin) => pin.update(dt, time, stage.camera));
     this.arcs.forEach((arc) => arc.update(time));
     for (const { element, at } of this.labels) {
       const p = stage.project(at);

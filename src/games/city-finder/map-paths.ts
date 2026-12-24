@@ -1,5 +1,5 @@
 import { geoArea, geoPath, type GeoStream } from "d3-geo";
-import type { CountryFrame } from "./projection";
+import { NO_BLEED, type Bleed, type CountryFrame } from "./projection";
 
 export interface MapFeature {
   id?: string | number | null;
@@ -53,13 +53,14 @@ function partsOf(features: readonly MapFeature[]): Part[] {
   return parts;
 }
 
-/** Lon/lat window seen by the canvas (sampled along its border), unwrapped around the frame centre. */
-function viewWindow(frame: CountryFrame, width: number, height: number) {
+/** Lon/lat window of everything drawn (sampled along its border), unwrapped around the frame centre. */
+function viewWindow(frame: CountryFrame, width: number, height: number, bleed: Bleed) {
   const samples: [number, number][] = [];
   const steps = 24;
+  const x0 = -bleed.x, x1 = width + bleed.x, y0 = -bleed.top, y1 = height + bleed.bottom;
   for (let i = 0; i <= steps; i++) {
-    const fx = (i / steps) * width, fy = (i / steps) * height;
-    samples.push([fx, 0], [fx, height], [0, fy], [width, fy]);
+    const fx = x0 + (i / steps) * (x1 - x0), fy = y0 + (i / steps) * (y1 - y0);
+    samples.push([fx, y0], [fx, y1], [x0, fy], [x1, fy]);
   }
   let west = Infinity, east = -Infinity, south = Infinity, north = -Infinity;
   const centerLng = frame.center[0];
@@ -110,10 +111,12 @@ export interface MapPaths {
   country: string;
   /** Every other country in view, faint context. */
   neighbors: string[];
+  /** Their numeric country codes, in the same order. */
+  neighborIds: string[];
 }
 
-export function buildMapPaths(features: readonly MapFeature[], ccn3: string, frame: CountryFrame, width: number, height: number): MapPaths {
-  const view = viewWindow(frame, width, height);
+export function buildMapPaths(features: readonly MapFeature[], ccn3: string, frame: CountryFrame, width: number, height: number, bleed: Bleed = NO_BLEED): MapPaths {
+  const view = viewWindow(frame, width, height, bleed);
   const path = geoPath(thinned(frame, 0.2)).digits(1);
   const grouped = new Map<string, GeoJSON.Position[][][]>();
   for (const part of partsOf(features)) {
@@ -123,12 +126,12 @@ export function buildMapPaths(features: readonly MapFeature[], ccn3: string, fra
     grouped.set(part.owner, list);
   }
   let country = "";
-  const neighbors: string[] = [];
+  const neighbors: string[] = [], neighborIds: string[] = [];
   for (const [owner, polygons] of grouped) {
     const d = path({ type: "MultiPolygon", coordinates: polygons });
     if (!d) continue;
     if (owner === ccn3) country += d;
-    else neighbors.push(d);
+    else { neighbors.push(d); neighborIds.push(owner); }
   }
-  return { country, neighbors };
+  return { country, neighbors, neighborIds };
 }

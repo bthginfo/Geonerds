@@ -18,7 +18,7 @@ export default function FeedbackAdminPage() {
   const de = locale === "de";
 
   return (
-    <div className="geo-aurora flex flex-1 flex-col">
+    <div className="flex flex-1 flex-col">
       <div className="mx-auto w-full max-w-3xl px-4 py-8 pb-24 sm:py-12">
         <Link href="/" className="mb-6 inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ArrowLeft aria-hidden="true" className="h-4 w-4" />{de ? "Zurück zu GeoNerds" : "Back to GeoNerds"}</Link>
         <header className="mb-8 flex items-start gap-3 sm:gap-4">
@@ -143,7 +143,7 @@ function FeedbackInbox({ userId }: { userId: string }) {
         </StatePanel>
       ) : data?.submissions.length ? (
         <>
-          <p className="mb-3 text-xs text-muted-foreground">{de ? "Neueste zuerst · Nachrichten werden nur als Text angezeigt." : "Newest first · Messages are displayed as plain text only."}</p>
+          <p className="mb-3 text-xs text-muted-foreground">{de ? "Neueste zuerst. Nachrichten werden nur als Text angezeigt." : "Newest first. Messages are shown as plain text only."}</p>
           <p className="mb-4 text-xs leading-relaxed text-muted-foreground">{de ? "Bei Feedback zum Warten auf ein Gegenüber kannst du das Bot-Update an das Konto der ausgewählten Einsendung senden. Die Nachricht bedankt sich und verlinkt direkt zum Bot-Training." : "For feedback about waiting for opponents, send the bot update to the selected submission’s account. The message thanks them and links directly to bot training."}</p>
           <div className="space-y-3">
             {data.submissions.map((submission) => <article key={submission.id} className="rounded-2xl border border-border bg-card p-4 sm:p-5">

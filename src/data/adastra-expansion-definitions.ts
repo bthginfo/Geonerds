@@ -20,7 +20,7 @@ const areas: Area[] = [
   {
     id: "vienna-bratislava-corridor", kind: "metro", en: "Vienna–Bratislava corridor", de: "Wien–Bratislava-Korridor", country: "AUT", countries: ["AUT", "SVK"], continent: "Europe", latlng: [48.2, 16.8],
     hint: ["Central Europe / Danube", "Mitteleuropa / Donau"],
-    clue: ["Two neighboring capitals and smaller towns form a light network along a major river.", "Zwei benachbarte Hauptstädte und kleinere Orte bilden ein Lichternetz an einem großen Fluss."],
+    clue: ["Two neighbouring capitals and smaller towns form a light network along a major river.", "Zwei benachbarte Hauptstädte und kleinere Orte bilden ein Lichternetz an einem großen Fluss."],
     detail: ["NASA identifies Vienna and Bratislava, both on the Danube, with towns between and around them. This corridor crosses the Austrian–Slovak border.", "NASA identifiziert Wien und Bratislava an der Donau sowie die Orte dazwischen und darum. Dieser Korridor überschreitet die Grenze zwischen Österreich und der Slowakei."],
     aliases: ["Vienna-Bratislava", "Wien-Bratislava", "Vienna and Bratislava"],
   },
@@ -42,7 +42,7 @@ const areas: Area[] = [
     id: "sharjah-ajman", kind: "metro", en: "Sharjah–Ajman", de: "Schardscha–Adschman", country: "ARE", continent: "Asia", latlng: [25.38, 55.46],
     hint: ["Western Asia / Persian Gulf", "Westasien / Persischer Golf"],
     clue: ["Adjoining urban grids follow a Gulf shoreline beside much darker desert.", "Benachbarte Stadtraster folgen einer Golfküste neben deutlich dunklerer Wüste."],
-    detail: ["NASA identifies the neighboring cities Sharjah and Ajman in the United Arab Emirates. Their adjoining coastal light fields form the answer, not Dubai alone.", "NASA identifiziert die benachbarten Städte Schardscha und Adschman in den Vereinigten Arabischen Emiraten. Gesucht sind ihre zusammenhängenden Küstengebiete, nicht allein Dubai."],
+    detail: ["NASA identifies the neighbouring cities Sharjah and Ajman in the United Arab Emirates. Their adjoining coastal light fields form the answer, not Dubai alone.", "NASA identifiziert die benachbarten Städte Schardscha und Adschman in den Vereinigten Arabischen Emiraten. Gesucht sind ihre zusammenhängenden Küstengebiete, nicht allein Dubai."],
     aliases: ["Sharjah-Ajman", "Schardscha-Adschman", "Sharjah and Ajman"],
   },
   {
@@ -55,7 +55,7 @@ const areas: Area[] = [
   {
     id: "greater-st-louis", kind: "metro", en: "Greater St. Louis", de: "Großraum St. Louis", country: "USA", continent: "North America", latlng: [38.63, -90.2],
     hint: ["Central North America / Mississippi", "Zentrales Nordamerika / Mississippi"],
-    clue: ["A large river divides urban lights on opposite banks, with smaller centers surrounding the main city.", "Ein großer Fluss trennt Stadtlichter auf beiden Ufern; kleinere Zentren umgeben das Zentrum des Ballungsraums."],
+    clue: ["A large river divides urban lights on opposite banks, with smaller centres surrounding the main city.", "Ein großer Fluss trennt Stadtlichter auf beiden Ufern; kleinere Zentren umgeben das Zentrum des Ballungsraums."],
     detail: ["NASA identifies St. Louis in Missouri, East St. Louis and Belleville in Illinois. The Mississippi separates the states; the answer is their shared metropolitan area.", "NASA identifiziert St. Louis in Missouri sowie East St. Louis und Belleville in Illinois. Der Mississippi trennt die Bundesstaaten; gesucht ist der gemeinsame Ballungsraum."],
     aliases: ["St. Louis metropolitan area", "Saint Louis", "St Louis", "St. Louis"], overlaps: ["us-midwest"],
   },
@@ -70,7 +70,7 @@ const areas: Area[] = [
     id: "johannesburg-pretoria", kind: "metro", en: "Johannesburg–Pretoria", de: "Johannesburg–Pretoria", country: "ZAF", continent: "Africa", latlng: [-25.92, 28.1],
     hint: ["Southern Africa / Gauteng", "Südliches Afrika / Gauteng"],
     clue: ["Two prominent inland urban clusters and their suburbs spread across a high plateau.", "Zwei markante Städte im Inland und ihre Vororte erstrecken sich über ein Hochplateau."],
-    detail: ["The source names both Johannesburg and Pretoria. This is the urban belt in Gauteng, not a coastal panorama or Johannesburg's center alone.", "Die Quelle nennt Johannesburg und Pretoria. Gesucht ist der Stadtgürtel in Gauteng, keine Küstenansicht und nicht nur Johannesburgs Zentrum."],
+    detail: ["The source names both Johannesburg and Pretoria. This is the urban belt in Gauteng, not a coastal panorama or Johannesburg's centre alone.", "Die Quelle nennt Johannesburg und Pretoria. Gesucht ist der Stadtgürtel in Gauteng, keine Küstenansicht und nicht nur Johannesburgs Zentrum."],
     aliases: ["Johannesburg-Pretoria", "Gauteng urban area", "Gauteng", "Johannesburg and Pretoria"], overlaps: ["southern-africa"],
   },
   {
@@ -83,7 +83,7 @@ const areas: Area[] = [
   {
     id: "rhine-main-neckar", kind: "metro", en: "Rhine–Main–Neckar corridor", de: "Rhein–Main–Neckar-Korridor", country: "DEU", continent: "Europe", latlng: [49.75, 8.48],
     hint: ["Central Europe / Western Germany", "Mitteleuropa / Westdeutschland"],
-    clue: ["A long river corridor connects several large city clusters rather than one isolated center.", "Ein langer Flusskorridor verbindet mehrere große Städte statt nur ein isoliertes Zentrum."],
+    clue: ["A long river corridor connects several large city clusters rather than one isolated centre.", "Ein langer Flusskorridor verbindet mehrere große Städte statt nur ein isoliertes Zentrum."],
     detail: ["NASA catalogs the Rhine corridor from Speyer toward Frankfurt. The broader Rhine–Neckar and Rhine–Main urban belt is the answer, not Frankfurt alone.", "NASA beschreibt den Rheinkorridor von Speyer bis Frankfurt. Gesucht ist der größere Stadtgürtel zwischen Rhein-Neckar und Rhein-Main, nicht nur Frankfurt."],
     aliases: ["Rhine-Main-Neckar", "Rhein-Main-Neckar", "Rhine Main Neckar corridor", "Rhein Main Neckar"],
   },
@@ -154,7 +154,7 @@ const areas: Area[] = [
     id: "italian-peninsula", kind: "region", en: "Italian Peninsula", de: "Italienische Halbinsel", country: "ITA", continent: "Europe", latlng: [42.3, 13],
     hint: ["Southern Europe / Mediterranean", "Südeuropa / Mittelmeer"],
     clue: ["Long coastal light chains trace a boot-shaped landmass between dark seas.", "Lange Lichterketten an der Küste zeichnen eine stiefelförmige Landmasse zwischen dunklen Meeren nach."],
-    detail: ["NASA identifies Italy in these broad orbital views. Rome and Naples help locate the peninsula; some frames also show Sicily, Sardinia and neighboring countries.", "NASA identifiziert Italien in diesen weiten Orbitalansichten. Rom und Neapel helfen beim Erkennen der Halbinsel; manche Aufnahmen zeigen auch Sizilien, Sardinien und Nachbarländer."],
+    detail: ["NASA identifies Italy in these broad orbital views. Rome and Naples help locate the peninsula; some frames also show Sicily, Sardinia and neighbouring countries.", "NASA identifiziert Italien in diesen weiten Orbitalansichten. Rom und Neapel helfen beim Erkennen der Halbinsel; manche Aufnahmen zeigen auch Sizilien, Sardinien und Nachbarländer."],
     aliases: ["Italy peninsula", "Italian boot", "Italienischer Stiefel", "Apennine Peninsula"], overlaps: ["southern-italy", "western-mediterranean", "french-italian-borderlands", "po-valley"],
   },
   {
@@ -182,7 +182,7 @@ const areas: Area[] = [
     id: "egyptian-nile-valley", kind: "region", en: "Egyptian Nile Valley", de: "Ägyptisches Niltal", country: "EGY", continent: "Africa", latlng: [27.6, 31],
     hint: ["Northeastern Africa / Egypt", "Nordostafrika / Ägypten"],
     clue: ["A long, narrow ribbon of settlements follows a winding river through almost completely dark desert.", "Ein langes, schmales Siedlungsband folgt einem gewundenen Fluss durch fast vollständig dunkle Wüste."],
-    detail: ["NASA identifies the Nile between Luxor and Cairo. The lit river valley is the target; it is distinct from a photograph centered on the broad delta alone.", "NASA identifiziert den Nil zwischen Luxor und Kairo. Gesucht ist das beleuchtete Flusstal, nicht nur das breite Delta."],
+    detail: ["NASA identifies the Nile between Luxor and Cairo. The lit river valley is the target; it is distinct from a photograph centred on the broad delta alone.", "NASA identifiziert den Nil zwischen Luxor und Kairo. Gesucht ist das beleuchtete Flusstal, nicht nur das breite Delta."],
     aliases: ["Nile Valley in Egypt", "Egyptian Nile", "Niltal in Ägypten", "Ägyptisches Niltal"], overlaps: ["nile-delta", "eastern-mediterranean", "greater-cairo"],
   },
   {
@@ -259,7 +259,7 @@ const areas: Area[] = [
     id: "southern-india", kind: "region", en: "Southern India", de: "Südindien", country: "IND", continent: "Asia", latlng: [13, 78],
     hint: ["South Asia / Indian peninsula", "Südasien / Indische Halbinsel"],
     clue: ["Large coastal and inland cities punctuate the southern portion of a broad peninsula.", "Große Küsten- und Binnenstädte markieren den südlichen Teil einer breiten Halbinsel."],
-    detail: ["NASA identifies the southeastern Indian coastline with Chennai, Bengaluru and Hyderabad. The target is southern India rather than one of those city centers.", "NASA identifiziert die südöstliche indische Küste mit Chennai, Bengaluru und Hyderabad. Gesucht ist Südindien statt eines einzelnen dieser Stadtzentren."],
+    detail: ["NASA identifies the southeastern Indian coastline with Chennai, Bengaluru and Hyderabad. The target is southern India rather than one of those city centres.", "NASA identifiziert die südöstliche indische Küste mit Chennai, Bengaluru und Hyderabad. Gesucht ist Südindien statt eines einzelnen dieser Stadtzentren."],
     aliases: ["South India", "Suedindien"], overlaps: ["southern-india-sri-lanka"],
   },
   {

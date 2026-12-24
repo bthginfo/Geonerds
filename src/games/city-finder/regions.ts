@@ -197,6 +197,17 @@ export function regionAt(point: LngLat, set: RegionSet | null | undefined, toler
   return nearest;
 }
 
+/** True when a point is clearly not in the country: in none of its parts and further than `km` from its outline. */
+export function clearlyOutside(point: LngLat, polygons: readonly GeoJSON.Position[][][], km: number): boolean {
+  if (polygons.some((polygon) => pointInPolygon(point, polygon))) return false;
+  const [lng, lat] = point;
+  const kx = 111.32 * Math.cos((lat * Math.PI) / 180), ky = 110.57;
+  return !polygons.some((polygon) => polygon[0].some((at) => {
+    const dy = (at[1] - lat) * ky;
+    return Math.abs(dy) <= km && Math.hypot((unwrap(at[0], lng) - lng) * kx, dy) <= km;
+  }));
+}
+
 export function regionName(region: Pick<Region, "n" | "d">, locale: Locale): string {
   return locale === "de" ? region.d ?? region.n : region.n;
 }

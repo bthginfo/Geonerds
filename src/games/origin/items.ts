@@ -19,6 +19,8 @@ export interface OriginItem {
   /** 1 = well-known, 2 = medium, 3 = obscure/tricky. */
   tier: 1 | 2 | 3;
   source?: string;
+  /** A sight or landscape: labelled "place" instead of its category. */
+  place?: true;
 }
 
 /** Iconic animals, dishes, symbols, sports, inventions, drinks and music tied to one country. */
@@ -237,19 +239,53 @@ const AMBIGUOUS_ITEMS = new Set([
   "Tango Bandoneon", "Aquavit", "Kabaddi", "Sepak Takraw", "Buzkashi", "Pelota",
 ]);
 
+/** A picture that fits the place; ruins and everything else show columns. */
+const PLACE_PICTURES: [RegExp, string][] = [
+  [/Opera House/, "🎭"],
+  [/Observatory/, "🔭"],
+  [/Peace Memorial/, "🕊️"],
+  [/Industrial/, "🏭"],
+  [/Vredefort/, "☄️"],
+  [/L'Anse aux Meadows/, "🛖"],
+  [/Caral|Qalhat/, "🏛️"],
+  [/Bridge/, "🌉"],
+  [/Tongariro|Yellowstone|Pompeii/, "🌋"],
+  [/Uluru|Grand Canyon|Sand Sea|Frankincense|Tsingy|Richtersveld|Nazca/, "🏜️"],
+  [/Reef|Ningaloo|Shark Bay/, "🪸"],
+  [/Island|Rennell|Skellig|Nan Madol|Roi Mata/, "🏝️"],
+  [/ Bay|Bay of|Port|Bryggen|Aapravasi/, "⛵"],
+  [/Simien|Blue Mountains|Durmitor|Le Morne|Mapungubwe/, "⛰️"],
+  [/Serengeti/, "🦓"],
+  [/Kaziranga/, "🦏"],
+  [/Okavango/, "🐘"],
+  [/Bwindi/, "🦍"],
+  [/Tikal/, "🛕"],
+  [/National Park|Valley$|Tropics|Floral/, "🏞️"],
+  [/Agricultur|Irrigation|Konso/, "🌾"],
+  [/Mosque/, "🕌"],
+  [/Shrine|Horyu-ji/, "⛩️"],
+  [/Church|Cathedral|Monastery|Mont-Saint-Michel/, "⛪"],
+  [/Palace|Castle|\bFort\b|Fortress|Alhambra|Fasil Ghebbi|Sintra|Ambohimanga/, "🏰"],
+  [/Cave|Hypogeum|Göreme|Mine$|Newgrange|Göbekli/, "🪨"],
+  [/Hampi|Bagan|Angkor|Borobudur|Khajuraho|Vat Phou|Temple of Heaven|Takht/, "🛕"],
+  [/Town|Centre|City|Cit(?:y|ies)|Medina|Medieval|Old |Quarter|Villages|Historic|Samarkand|Luang|Itchan|Trinidad|Antigua|Grand-Place|Ksar|Harar|Cidade|Coro/, "🏘️"],
+];
+const asPlace = (place: Omit<OriginItem, "category" | "emoji" | "place">): OriginItem =>
+  ({ ...place, category: "symbol", place: true, emoji: PLACE_PICTURES.find(([name]) => name.test(place.en))?.[1] ?? "🏛️" });
+
 export const V2_ORIGIN_ITEMS: OriginItem[] = [
   ...LEGACY_ITEMS.filter((item) => !AMBIGUOUS_ITEMS.has(item.en)),
-  ...LANDMARKS.map((place): OriginItem => ({ ...place, category: "symbol", emoji: "🏛️" })),
+  ...LANDMARKS.map(asPlace),
 ];
 
 export const ITEMS: OriginItem[] = [
   ...V2_ORIGIN_ITEMS,
-  ...HERITAGE_DISCOVERIES.map((place): OriginItem => ({ ...place, category: "symbol", emoji: "🏛️" })),
+  ...HERITAGE_DISCOVERIES.map(asPlace),
 ];
 
 export const LEGACY_ORIGIN_ITEMS: OriginItem[] = [
   ...LEGACY_ITEMS.filter((item) => !AMBIGUOUS_ITEMS.has(item.en)),
-  ...LEGACY_LANDMARKS.map((place): OriginItem => ({ ...place, category: "symbol", emoji: "🏛️" })),
+  ...LEGACY_LANDMARKS.map(asPlace),
 ];
 
 /** Item difficulty tiers permitted at each game difficulty. */

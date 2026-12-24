@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 import { motion, useReducedMotion } from "framer-motion";
 import { Check, Eye, Info, Lightbulb, Route, X } from "lucide-react";
 import type { PlayHandlers } from "@/components/game/game-shell";
+import { AnswerDock } from "@/components/game/answer-dock";
+import { useGameInfo } from "@/components/game/game-help";
 import { GameTopBar, ProgressBar, ScorePill, StreakPill } from "@/components/game/hud";
 import { Button } from "@/components/ui/button";
 import { FlagImage } from "@/components/flag-image";
@@ -12,40 +14,42 @@ import { useT } from "@/i18n/I18nProvider";
 import { DIFFICULTY_MULTIPLIER } from "@/lib/scoring";
 import { sound } from "@/lib/sound";
 import { haptic } from "@/lib/haptics";
-import { cn } from "@/lib/utils";
+import { cn, formatNumber } from "@/lib/utils";
 import type { Locale } from "@/lib/types";
-import { DailyGate } from "@/games/daily-gate";
-import { PuzzleWrapUp } from "@/games/puzzle-wrapup";
-import { dailyPuzzleNumber, dailyStreak, isDailyVariant, puzzleSeed, readDailyRecord, writeDailyRecord } from "@/games/puzzle-kit";
-import { HINT_COST, WORD_POINTS, CLEAN_BONUS, areAdjacent, checkSelection, generateTrailPuzzle, trailScore, type TrailPuzzle } from "./generator";
+import { useCommitOnLeave } from "@/games/use-commit-on-leave";
+import { useGameTimeouts } from "@/games/use-game-timeouts";
+import { dailyPuzzleNumber, dailyStreak, isDailyVariant, puzzleSeed, writeDailyRecord } from "@/games/puzzle-kit";
+import { HINT_COST, WORD_POINTS, CLEAN_BONUS, areAdjacent, checkSelection, generateTrailPuzzle, matchesTrail, trailScore, type TrailPuzzle } from "./generator";
 import { PLACE_TRAILS_MESSAGES } from "./messages";
 
 const GAME_ID = "place-trails";
+/** Width of the map frame around the sheet, in cells. */
+const FRAME = 0.14;
 
 /**
  * Trail colours: light tint with dark text, deep tint with light text in dark
- * mode (≥ 4.5:1 both). Places revealed without being found keep their colour
+ * mode (at least 4.5:1 both). Places shown without being found keep their colour
  * as a dashed ring joined by a thin line instead of a filled disc. (Outline,
  * not border: the global `* { border-color }` rule outranks border utilities.)
  */
-const TRAIL_STYLES = [
-  { cell: "bg-sky-200 text-sky-950 dark:bg-sky-800 dark:text-sky-50", line: "stroke-sky-200 dark:stroke-sky-800", missed: "bg-card text-foreground outline-2 -outline-offset-2 outline-dashed outline-sky-500 dark:outline-sky-400", missedLine: "stroke-sky-500 dark:stroke-sky-400" },
-  { cell: "bg-emerald-200 text-emerald-950 dark:bg-emerald-800 dark:text-emerald-50", line: "stroke-emerald-200 dark:stroke-emerald-800", missed: "bg-card text-foreground outline-2 -outline-offset-2 outline-dashed outline-emerald-500 dark:outline-emerald-400", missedLine: "stroke-emerald-500 dark:stroke-emerald-400" },
-  { cell: "bg-amber-200 text-amber-950 dark:bg-amber-700 dark:text-amber-50", line: "stroke-amber-200 dark:stroke-amber-700", missed: "bg-card text-foreground outline-2 -outline-offset-2 outline-dashed outline-amber-500 dark:outline-amber-400", missedLine: "stroke-amber-500 dark:stroke-amber-400" },
-  { cell: "bg-rose-200 text-rose-950 dark:bg-rose-800 dark:text-rose-50", line: "stroke-rose-200 dark:stroke-rose-800", missed: "bg-card text-foreground outline-2 -outline-offset-2 outline-dashed outline-rose-500 dark:outline-rose-400", missedLine: "stroke-rose-500 dark:stroke-rose-400" },
-  { cell: "bg-violet-200 text-violet-950 dark:bg-violet-800 dark:text-violet-50", line: "stroke-violet-200 dark:stroke-violet-800", missed: "bg-card text-foreground outline-2 -outline-offset-2 outline-dashed outline-violet-500 dark:outline-violet-400", missedLine: "stroke-violet-500 dark:stroke-violet-400" },
-  { cell: "bg-lime-200 text-lime-950 dark:bg-lime-800 dark:text-lime-50", line: "stroke-lime-200 dark:stroke-lime-800", missed: "bg-card text-foreground outline-2 -outline-offset-2 outline-dashed outline-lime-500 dark:outline-lime-400", missedLine: "stroke-lime-500 dark:stroke-lime-400" },
-  { cell: "bg-orange-200 text-orange-950 dark:bg-orange-800 dark:text-orange-50", line: "stroke-orange-200 dark:stroke-orange-800", missed: "bg-card text-foreground outline-2 -outline-offset-2 outline-dashed outline-orange-500 dark:outline-orange-400", missedLine: "stroke-orange-500 dark:stroke-orange-400" },
-  { cell: "bg-fuchsia-200 text-fuchsia-950 dark:bg-fuchsia-800 dark:text-fuchsia-50", line: "stroke-fuchsia-200 dark:stroke-fuchsia-800", missed: "bg-card text-foreground outline-2 -outline-offset-2 outline-dashed outline-fuchsia-500 dark:outline-fuchsia-400", missedLine: "stroke-fuchsia-500 dark:stroke-fuchsia-400" },
+const TRAILS = [
+  { fill: "bg-sky-200 text-sky-950 dark:bg-sky-800 dark:text-sky-50", line: "stroke-sky-200 dark:stroke-sky-800", ring: "outline-sky-500 dark:outline-sky-400", thin: "stroke-sky-500 dark:stroke-sky-400" },
+  { fill: "bg-emerald-200 text-emerald-950 dark:bg-emerald-800 dark:text-emerald-50", line: "stroke-emerald-200 dark:stroke-emerald-800", ring: "outline-emerald-500 dark:outline-emerald-400", thin: "stroke-emerald-500 dark:stroke-emerald-400" },
+  { fill: "bg-amber-200 text-amber-950 dark:bg-amber-700 dark:text-amber-50", line: "stroke-amber-200 dark:stroke-amber-700", ring: "outline-amber-500 dark:outline-amber-400", thin: "stroke-amber-500 dark:stroke-amber-400" },
+  { fill: "bg-rose-200 text-rose-950 dark:bg-rose-800 dark:text-rose-50", line: "stroke-rose-200 dark:stroke-rose-800", ring: "outline-rose-500 dark:outline-rose-400", thin: "stroke-rose-500 dark:stroke-rose-400" },
+  { fill: "bg-violet-200 text-violet-950 dark:bg-violet-800 dark:text-violet-50", line: "stroke-violet-200 dark:stroke-violet-800", ring: "outline-violet-500 dark:outline-violet-400", thin: "stroke-violet-500 dark:stroke-violet-400" },
+  { fill: "bg-lime-200 text-lime-950 dark:bg-lime-800 dark:text-lime-50", line: "stroke-lime-200 dark:stroke-lime-800", ring: "outline-lime-500 dark:outline-lime-400", thin: "stroke-lime-500 dark:stroke-lime-400" },
+  { fill: "bg-orange-200 text-orange-950 dark:bg-orange-800 dark:text-orange-50", line: "stroke-orange-200 dark:stroke-orange-800", ring: "outline-orange-500 dark:outline-orange-400", thin: "stroke-orange-500 dark:stroke-orange-400" },
+  { fill: "bg-fuchsia-200 text-fuchsia-950 dark:bg-fuchsia-800 dark:text-fuchsia-50", line: "stroke-fuchsia-200 dark:stroke-fuchsia-800", ring: "outline-fuchsia-500 dark:outline-fuchsia-400", thin: "stroke-fuchsia-500 dark:stroke-fuchsia-400" },
 ];
+const trailOf = (id: number) => TRAILS[id % TRAILS.length];
 
 interface FoundWord { id: number; hinted: boolean }
 type FeedbackTone = "found" | "wrong" | "near" | "info";
-interface Feedback { tone: FeedbackTone; text: string; points?: number; key: number }
+interface Feedback { tone: FeedbackTone; text: string; flag?: string; points?: number; key: number }
+interface Outcome { complete: boolean; found: FoundWord[]; score: number; share: string; streak: number }
 
-function cellCentre(cell: number, cols: number) {
-  return `${(cell % cols) + 0.5},${Math.floor(cell / cols) + 0.5}`;
-}
+const cellCentre = (cell: number, cols: number) => `${(cell % cols) + 0.5},${Math.floor(cell / cols) + 0.5}`;
 
 function useThemeTitle(puzzle: TrailPuzzle) {
   const { t, locale } = useT();
@@ -60,13 +64,32 @@ function useThemeTitle(puzzle: TrailPuzzle) {
   return t(theme.titleKey, vars);
 }
 
-export function PlaceTrailsGame(handlers: PlayHandlers) {
-  return <DailyGate gameId={GAME_ID} handlers={handlers}>{(active) => <PlaceTrailsBoard {...active} />}</DailyGate>;
+/** The divided frame of a printed map, with the small crosses of its grid inside. */
+function SheetFrame({ cols, rows }: { cols: number; rows: number }) {
+  const width = cols + 2 * FRAME;
+  const height = rows + 2 * FRAME;
+  const bars: [number, number, number, number][] = [];
+  for (let col = 0; col < cols; col++) bars.push([FRAME + col, (col % 2 ? height - FRAME : 0), 1, FRAME]);
+  for (let row = 0; row < rows; row++) bars.push([(row % 2 ? 0 : width - FRAME), FRAME + row, FRAME, 1]);
+  const crosses = Array.from({ length: (cols - 1) * (rows - 1) }, (_, index) => {
+    const x = FRAME + 1 + (index % (cols - 1));
+    const y = FRAME + 1 + Math.floor(index / (cols - 1));
+    return `M${x - 0.07} ${y}h.14M${x} ${y - 0.07}v.14`;
+  }).join("");
+  return (
+    <svg aria-hidden viewBox={`0 0 ${width} ${height}`} className="absolute inset-0 h-full w-full overflow-visible">
+      <rect width={width} height={height} rx=".05" className="fill-card stroke-foreground/60" strokeWidth="1.25" vectorEffect="non-scaling-stroke" />
+      {bars.map(([x, y, w, h]) => <rect key={`${x}-${y}`} x={x} y={y} width={w} height={h} className="fill-foreground/60" />)}
+      <rect x={FRAME} y={FRAME} width={cols} height={rows} fill="none" className="stroke-foreground/60" strokeWidth="1.25" vectorEffect="non-scaling-stroke" />
+      <path d={crosses} fill="none" className="stroke-foreground/25" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
 }
 
-function PlaceTrailsBoard(handlers: PlayHandlers) {
+export function PlaceTrailsGame(handlers: PlayHandlers) {
   const { t, locale } = useT();
   const reducedMotion = useReducedMotion();
+  const { schedule } = useGameTimeouts();
   const { difficulty, practice } = handlers;
   const daily = isDailyVariant(handlers.variant) && !handlers.challenge;
   const [boardLocale] = useState<Locale>(locale);
@@ -82,81 +105,82 @@ function PlaceTrailsBoard(handlers: PlayHandlers) {
     return map;
   }, [rows, cols, words]);
   const themeTitle = useThemeTitle(puzzle);
+  /** Practising mistakes: only these places are open, the rest of the sheet is drawn already. */
+  const only = useGameInfo()?.only;
+  const open = useMemo(() => {
+    const wanted = only ? words.filter((word) => only.has(word.cca3)) : words;
+    return wanted.length ? wanted : words;
+  }, [only, words]);
 
   const [found, setFound] = useState<FoundWord[]>([]);
   const [hinted, setHinted] = useState<number[]>([]);
+  /** Outlined places whose first letter is marked as well. */
+  const [started, setStarted] = useState<number[]>([]);
   const [selection, setSelectionState] = useState<number[]>([]);
+  const [dragging, setDragging] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
-  const [phase, setPhase] = useState<"play" | "done">("play");
-  const [revealed, setRevealed] = useState(false);
+  const [over, setOver] = useState(false);
+  const [final, setFinal] = useState<Outcome | null>(null);
   const [confirmReveal, setConfirmReveal] = useState(false);
   const [focusCell, setFocusCell] = useState(0);
-  const [lastFound, setLastFound] = useState<number | null>(null);
-  const [streakDays, setStreakDays] = useState(0);
-  const [alreadyPlayed] = useState(() => daily && !practice && !!readDailyRecord(GAME_ID, difficulty));
 
   const selectionRef = useRef<number[]>([]);
   const gridRef = useRef<HTMLDivElement>(null);
   const cellRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const gestureRef = useRef<{ id: number; down: number; dragging: boolean; x: number; y: number } | null>(null);
   const feedbackKey = useRef(0);
-  const startRef = useRef(Date.now());
-  const endRef = useRef<number | null>(null);
-  const finishedRef = useRef(false);
-  const completedRef = useRef(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
+  const startedAt = useRef(0);
+  const endedAt = useRef<number | null>(null);
+  /** Set with the last place, before its trail is drawn. */
+  const decided = useRef<Outcome | null>(null);
+  const reported = useRef(false);
+  useEffect(() => { startedAt.current = Date.now(); }, []);
 
-  const foundIds = useMemo(() => new Set(found.map((item) => item.id)), [found]);
+  const foundIds = useMemo(() => new Set([...words.filter((word) => !open.includes(word)).map((word) => word.id), ...found.map((item) => item.id)]), [words, open, found]);
   const hintedSet = useMemo(() => new Set(hinted), [hinted]);
-  const outstandingHint = hinted.some((id) => !foundIds.has(id));
-  const complete = phase === "done" && !revealed;
-  const score = practice ? 0 : trailScore({ found: found.length, hints: hinted.length, complete, multiplier });
+  const openHint = hinted.find((id) => !foundIds.has(id));
+  const score = practice ? 0 : final?.score ?? trailScore({ found: found.length, hints: hinted.length, complete: over, multiplier });
   const selectedSet = new Set(selection);
-  const playing = phase === "play";
-
-  useEffect(() => {
-    if (phase !== "done") return;
-    wrapRef.current?.scrollIntoView({ block: "nearest", behavior: reducedMotion ? "auto" : "smooth" });
-  }, [phase, reducedMotion]);
+  const playing = !over;
+  const hintCost = formatNumber(Math.round(HINT_COST * multiplier), locale);
 
   function setSelection(next: number[]) {
     selectionRef.current = next;
     setSelectionState(next);
+    if (next.length) setConfirmReveal(false);
   }
 
-  function say(tone: FeedbackTone, text: string, points?: number) {
+  function say(tone: FeedbackTone, text: string, extra?: { flag?: string; points?: number }) {
     feedbackKey.current += 1;
-    setFeedback({ tone, text, points, key: feedbackKey.current });
+    setFeedback({ tone, text, ...extra, key: feedbackKey.current });
   }
 
-  function isLocked(cell: number) {
-    return owner[cell] >= 0 && foundIds.has(owner[cell]);
-  }
+  const isLocked = (cell: number) => owner[cell] >= 0 && foundIds.has(owner[cell]);
 
   function shareFor(list: FoundWord[]) {
     const name = t(`games.${GAME_ID}.name`);
     const level = t(`difficulty.${difficulty}`);
     const header = daily ? t("placetrails.share.daily", { name, n: dailyPuzzleNumber(dealtAt), difficulty: level }) : t("placetrails.share.endless", { name, difficulty: level });
-    const marks = list.map((item) => (item.hinted ? "💡" : "🔵")).join("") + "⚪".repeat(Math.max(0, words.length - list.length));
+    const marks = list.map((item) => (item.hinted ? "💡" : "🔵")).join("") + "⚪".repeat(Math.max(0, open.length - list.length));
     return `${header}\n${marks}\ngeo-nerds.com`;
   }
 
-  function completeRun(list: FoundWord[], gaveUp: boolean) {
-    if (completedRef.current) return;
-    completedRef.current = true;
-    endRef.current = Date.now();
+  /** Fixes the result at once; the closing panel follows when the last trail is drawn. */
+  function complete(list: FoundWord[], gaveUp: boolean) {
+    if (decided.current) return;
+    endedAt.current = Date.now();
+    const total = practice ? 0 : trailScore({ found: list.length, hints: hinted.length, complete: !gaveUp, multiplier });
+    const share = shareFor(list);
+    if (daily && !practice) writeDailyRecord(GAME_ID, difficulty, { solved: !gaveUp, score: total, share, at: Date.now() }, dealtAt);
+    const outcome = { complete: !gaveUp, found: list, score: total, share, streak: daily && !practice ? dailyStreak(GAME_ID, dealtAt) : 0 };
+    decided.current = outcome;
     setSelection([]);
     setConfirmReveal(false);
-    setRevealed(gaveUp);
-    setPhase("done");
-    if (!gaveUp) sound.finish();
-    if (daily && !practice) {
-      const finalScore = trailScore({ found: list.length, hints: hinted.length, complete: !gaveUp, multiplier });
-      writeDailyRecord(GAME_ID, difficulty, { solved: !gaveUp, score: finalScore, share: shareFor(list), at: Date.now() }, dealtAt);
-      setStreakDays(dailyStreak(GAME_ID, dealtAt));
-    }
+    setOver(true);
+    if (gaveUp) { setFeedback(null); setFinal(outcome); return; }
+    schedule(() => setFinal(outcome), reducedMotion ? 300 : 1100);
   }
 
   function submit(cells: number[]) {
@@ -166,17 +190,18 @@ function PlaceTrailsBoard(handlers: PlayHandlers) {
     if (result.kind === "short") return say("info", t("placetrails.feedback.short"));
     if (result.kind === "already") return say("info", t("placetrails.feedback.already", { name: result.word.label }));
     if (result.kind === "other-path") return say("near", t("placetrails.feedback.otherPath", { name: result.word.label }));
+    if (result.kind === "longer") return say("near", t("placetrails.feedback.longer", { name: result.name }));
+    if (result.kind === "stray") return say("near", t(result.fits ? "placetrails.feedback.strayFits" : "placetrails.feedback.stray", { name: result.name }));
     if (result.kind === "wrong") {
       setStreak(0);
       sound.wrong();
       haptic.error();
-      return say("wrong", t(daily ? "placetrails.feedback.wrong" : "placetrails.feedback.wrongEndless"));
+      return say("wrong", t("placetrails.feedback.wrong"));
     }
     const word = result.word;
     const wasHinted = hintedSet.has(word.id);
     const next = [...found, { id: word.id, hinted: wasHinted }];
     setFound(next);
-    setLastFound(word.id);
     if (!wasHinted) {
       const run = streak + 1;
       setStreak(run);
@@ -184,11 +209,11 @@ function PlaceTrailsBoard(handlers: PlayHandlers) {
     }
     sound.correct();
     haptic.success();
-    say("found", t("placetrails.feedback.found", { name: word.label }), practice ? undefined : Math.round(WORD_POINTS * multiplier));
-    if (next.length === words.length) completeRun(next, false);
+    say("found", word.label, { flag: word.flag, points: practice ? undefined : Math.round(WORD_POINTS * multiplier) });
+    if (next.length === open.length) complete(next, false);
   }
 
-  /** Tap-to-build: extend, backtrack, restart, or submit by tapping the last letter again. */
+  /** Tap by tap: extend, go back, restart. A finished place counts at once, a tap on the last letter checks. */
   function tap(cell: number) {
     if (!playing || isLocked(cell)) return;
     setFocusCell(cell);
@@ -197,7 +222,12 @@ function PlaceTrailsBoard(handlers: PlayHandlers) {
     if (current.length && last === cell) return submit(current);
     const index = current.indexOf(cell);
     if (index >= 0) return setSelection(current.slice(0, index + 1));
-    if (current.length && areAdjacent(last, cell, cols)) return setSelection([...current, cell]);
+    haptic.tap();
+    if (current.length && areAdjacent(last, cell, cols)) {
+      const next = [...current, cell];
+      if (words.some((word) => !foundIds.has(word.id) && matchesTrail(next, word, letters))) return submit(next);
+      return setSelection(next);
+    }
     setFeedback(null);
     setSelection([cell]);
   }
@@ -222,13 +252,16 @@ function PlaceTrailsBoard(handlers: PlayHandlers) {
     if (!gesture.dragging) {
       if (cell === gesture.down) return;
       gesture.dragging = true;
+      setDragging(true);
       if (current[current.length - 1] !== gesture.down) current = [gesture.down];
       setFeedback(null);
     }
     const last = current[current.length - 1];
     if (current.length >= 2 && current[current.length - 2] === cell) current = current.slice(0, -1);
     else if (cell !== last && !current.includes(cell) && !isLocked(cell) && areAdjacent(last, cell, cols)) current = [...current, cell];
-    if (current !== selectionRef.current) setSelection(current);
+    if (current === selectionRef.current) return;
+    if (current.length > selectionRef.current.length) haptic.tap();
+    setSelection(current);
   }
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
@@ -258,8 +291,14 @@ function PlaceTrailsBoard(handlers: PlayHandlers) {
     const gesture = gestureRef.current;
     if (!gesture || gesture.id !== event.pointerId) return;
     gestureRef.current = null;
+    setDragging(false);
     if (gesture.dragging) submit(selectionRef.current);
     else tap(gesture.down);
+  }
+
+  function onPointerCancel() {
+    gestureRef.current = null;
+    setDragging(false);
   }
 
   function moveFocus(cell: number) {
@@ -295,283 +334,255 @@ function PlaceTrailsBoard(handlers: PlayHandlers) {
 
   function takeHint() {
     if (!playing) return;
-    if (outstandingHint) return say("info", t("placetrails.hintBusy"));
-    const candidates = words.filter((word) => !foundIds.has(word.id) && !hintedSet.has(word.id));
+    setConfirmReveal(false);
+    if (openHint !== undefined) {
+      if (started.includes(openHint)) return say("info", t("placetrails.hintBusy"));
+      setStarted([...started, openHint]);
+      haptic.tap();
+      return say("info", t("placetrails.feedback.first", { letter: words[openHint].word[0] }));
+    }
+    const candidates = words.filter((word) => !foundIds.has(word.id));
     if (!candidates.length) return;
     // The trail that starts highest on the board: predictable, and it frees the top first.
     const target = candidates.reduce((best, word) => (Math.min(...word.path) < Math.min(...best.path) ? word : best));
     setHinted([...hinted, target.id]);
     haptic.tap();
-    say("info", t("placetrails.feedback.hint"));
+    say("info", t("placetrails.feedback.hint", { n: target.word.length }));
   }
 
-  function finish() {
-    if (finishedRef.current) return;
-    finishedRef.current = true;
-    const correct = found.filter((item) => !item.hinted).length;
+  function reveal() {
+    if (!confirmReveal) {
+      setConfirmReveal(true);
+      setFeedback(null);
+      return;
+    }
+    complete(found, true);
+  }
+
+  const names = (ids: readonly number[]) => new Intl.ListFormat(locale, { type: "conjunction" }).format(ids.map((id) => words[id].label));
+  const missed = over ? open.filter((word) => !foundIds.has(word.id)).map((word) => word.id) : [];
+
+  function detailOf(outcome: Outcome) {
+    const total = open.length;
+    const helped = outcome.found.filter((item) => item.hinted).length;
+    const parts: string[] = [];
+    if (!outcome.complete) parts.push(t("placetrails.done.part", { found: outcome.found.length, total }));
+    else if (helped === 0) parts.push(total === 1 ? "" : t("placetrails.done.clean", { total }), practice ? "" : t("placetrails.done.bonus", { n: formatNumber(Math.round(CLEAN_BONUS * multiplier), locale) }));
+    else parts.push(total === 1 ? "" : t(helped === 1 ? "placetrails.done.oneHint" : "placetrails.done.hints", { total, n: helped }));
+    if (outcome.streak > 1) parts.push(t("placetrails.streakDays", { n: outcome.streak }));
+    return parts.filter(Boolean).join(" ");
+  }
+  const titleOf = (outcome: Outcome) => t(outcome.complete ? "placetrails.wrap.solved" : "placetrails.wrap.revealed");
+
+  function handOver() {
+    const outcome = decided.current;
+    if (!outcome || reported.current) return;
+    reported.current = true;
+    const clean = new Set(outcome.found.filter((item) => !item.hinted).map((item) => item.id));
+    const helped = new Set(outcome.found.filter((item) => item.hinted).map((item) => item.id));
     handlers.onFinish({
-      score: practice ? 0 : trailScore({ found: found.length, hints: hinted.length, complete: !revealed, multiplier }),
-      correct,
-      total: words.length,
-      bestStreak: Math.min(bestStreak, correct),
-      durationMs: Math.max(500, (endRef.current ?? Date.now()) - startRef.current),
-      countryHits: [...new Set(found.map((item) => words[item.id].cca3))],
+      score: outcome.score,
+      correct: clean.size,
+      total: open.length,
+      bestStreak: Math.min(bestStreak, clean.size),
+      durationMs: Math.max(500, (endedAt.current ?? Date.now()) - (startedAt.current || Date.now())),
+      countryHits: [...new Set(outcome.found.map((item) => words[item.id].cca3))],
       mode: daily ? "daily" : "endless",
+      review: open.map((word) => {
+        const country = getCountryByCca3(word.cca3);
+        const notes = [
+          puzzle.theme.kind === "capitals" && country ? countryName(country, locale) : "",
+          clean.has(word.id) ? "" : t(helped.has(word.id) ? "placetrails.status.hinted" : "placetrails.status.missed"),
+        ].filter(Boolean);
+        return { key: word.cca3, good: clean.has(word.id), answer: word.label, flag: word.flag, subject: notes.join(", ") || undefined };
+      }),
+      wrap: { title: titleOf(outcome), detail: detailOf(outcome) || undefined, share: practice ? undefined : outcome.share, daily: daily && !practice },
     });
   }
+  useCommitOnLeave(handOver, { hiddenMs: 20_000 });
 
-  const colourOf = (id: number) => TRAIL_STYLES[id % TRAIL_STYLES.length];
-  
-  const visibleTrails = phase === "done" ? words : words.filter((word) => foundIds.has(word.id));
   const selectionText = selection.map((cell) => letters[cell]).join("");
-  const ratio = cols / rows;
-  const hintsLabel = hinted.length === 0 ? t("placetrails.wrap.noHints") : hinted.length === 1 ? t("placetrails.wrap.oneHint") : t("placetrails.wrap.hints", { n: hinted.length });
-  const capitalTheme = puzzle.theme.kind === "capitals";
-
-  function placeLabel(id: number) {
-    const word = words[id];
-    if (!capitalTheme) return word.label;
-    const country = getCountryByCca3(word.cca3);
-    return country ? `${word.label} · ${countryName(country, locale)}` : word.label;
-  }
-
-  const wrapDetail = [
-    t("placetrails.wrap.detail", { found: found.length, total: words.length, hints: hintsLabel }),
-    complete && hinted.length === 0 && !practice ? t("placetrails.wrap.bonus", { n: Math.round(CLEAN_BONUS * multiplier) }) : null,
-    daily && !practice && streakDays > 1 ? t("placetrails.wrap.streak", { n: streakDays }) : null,
-  ].filter(Boolean).join(" · ");
+  const drawn = over ? words : words.filter((word) => foundIds.has(word.id));
+  const slots = [...words.filter((word) => !open.includes(word)).map((word) => word.id), ...found.map((item) => item.id), ...missed];
+  const hintLabel = openHint === undefined ? t("placetrails.hint") : started.includes(openHint) ? t("placetrails.hint") : t("placetrails.hintFirst");
+  const paidHint = openHint === undefined && !practice;
+  const sheet = {
+    "--cell": `min(calc(100cqw / ${cols + 2 * FRAME}), calc(100cqh / ${rows + 2 * FRAME}), 4.9rem)`,
+    width: `calc(var(--cell) * ${cols + 2 * FRAME})`,
+    height: `calc(var(--cell) * ${rows + 2 * FRAME})`,
+  } as CSSProperties;
 
   return (
-    <div className="geo-workbench flex flex-1 flex-col">
-      <GameTopBar title={t(`games.${GAME_ID}.name`)} onExit={phase === "done" ? finish : handlers.onExit} compactMobileTitle>
+    <div className="flex flex-1 flex-col">
+      <GameTopBar
+        title={t(`games.${GAME_ID}.name`)} onExit={() => { if (decided.current) handOver(); else handlers.onExit(); }}
+        leave={playing ? { done: found.length, total: open.length, practice, challenge: handlers.challenge } : undefined}
+      >
         {!practice && <ScorePill value={score} />}
-        <div aria-label={t("placetrails.foundPill", { found: found.length, total: words.length })} className="flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground min-[420px]:text-sm">
+        <div aria-label={t("placetrails.foundPill", { found: found.length, total: open.length })} className="order-1 flex min-h-7 items-center gap-1 rounded-full bg-muted px-2.5 text-[13px] font-bold tabular-nums text-foreground sm:min-h-8 sm:px-3 sm:text-sm">
           <Route className="h-3.5 w-3.5" aria-hidden />
-          {found.length}/{words.length}
+          <span>{found.length}<span className="font-medium text-muted-foreground">/{open.length}</span></span>
         </div>
         <StreakPill value={streak} />
       </GameTopBar>
-      <div className="mx-auto w-full max-w-3xl px-4 pt-3">
-        <ProgressBar value={found.length / words.length} />
-      </div>
+      <ProgressBar value={found.length / open.length} />
 
-      <section aria-label={t(`games.${GAME_ID}.name`)} className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pb-8 pt-4 sm:pt-6">
-        <header className="text-center md:text-left">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">
-            {daily ? t("placetrails.kicker.daily", { n: dailyPuzzleNumber(dealtAt) }) : t("placetrails.kicker.endless")} · {t(`difficulty.${difficulty}`)}
-          </p>
-          <h1 className="mt-1 text-balance text-xl font-bold leading-tight tracking-tight sm:text-2xl">{themeTitle}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("placetrails.hidden", { n: words.length })}</p>
+      <div className="play-stage max-lg:pb-0! lg:content-center lg:gap-y-5!">
+        <header className="flex min-w-0 flex-col items-center text-center lg:col-start-2 lg:row-start-1 lg:items-start lg:self-end lg:text-left">
+          {daily && <p className="mb-1 hidden text-sm font-medium text-muted-foreground lg:block">{t("placetrails.dailyLine", { n: dailyPuzzleNumber(dealtAt), level: t(`difficulty.${difficulty}`) })}</p>}
+          <h2 className="text-balance font-display text-[22px] font-bold leading-[1.15] sm:text-2xl lg:text-[34px] lg:leading-[1.08]">{themeTitle}</h2>
+
+          {/* One place holder per hidden place: flags on the phone, flags with names beside the sheet. */}
+          <ul aria-label={t("placetrails.places")} className="mt-2 flex flex-wrap items-center justify-center gap-1.5 lg:mt-4 lg:grid lg:w-full lg:grid-cols-2 lg:gap-2">
+            {words.map((_, index) => {
+              const id = slots[index];
+              const word = id === undefined ? undefined : words[id];
+              const lost = word && missed.includes(word.id);
+              return (
+                <li key={index} className={cn("lg:flex lg:min-h-11 lg:items-center lg:gap-2.5 lg:rounded-xl lg:px-2.5", word ? (lost ? cn("lg:outline-2 lg:-outline-offset-2 lg:outline-dashed", trailOf(word.id).ring) : cn("max-lg:bg-transparent!", trailOf(word.id).fill)) : "lg:outline-2 lg:-outline-offset-2 lg:outline-dashed lg:outline-foreground/15")}>
+                  {word ? (
+                    <motion.div initial={reducedMotion ? false : { scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 480, damping: 22 }} className={cn("shrink-0", lost && "opacity-55")}>
+                      <FlagImage code={word.flag} className="w-8 rounded-[4px] shadow-sm" rounded={false} />
+                    </motion.div>
+                  ) : <span className="block h-[21px] w-8 rounded-[4px] bg-foreground/[.07] outline-1 -outline-offset-1 outline-dashed outline-foreground/25 lg:hidden"><span className="sr-only">{t("placetrails.stillHidden")}</span></span>}
+                  {word && <span className="min-w-0 truncate text-[15px] font-semibold leading-tight max-lg:sr-only">{word.label}</span>}
+                  {word && lost && <span className="sr-only">{t("placetrails.status.missed")}</span>}
+                </li>
+              );
+            })}
+          </ul>
+
+          <p className="sr-only" role="status" aria-live="polite">{final || !feedback ? "" : feedback.tone === "found" ? t("placetrails.feedback.found", { name: feedback.text }) : feedback.text}</p>
+          {!final && (
+            <div aria-hidden={selection.length === 0} className="flex min-h-[2.9rem] w-full items-center justify-center py-1 lg:mt-3 lg:min-h-12 lg:justify-start">
+              {selection.length > 0 ? (
+                <span aria-label={`${t("placetrails.selection")}: ${selectionText}`} className="max-w-full truncate rounded-full bg-primary px-4 py-1 font-display text-xl font-bold leading-tight tracking-[.1em] text-primary-foreground">{selectionText}</span>
+              ) : (
+                <motion.div
+                  key={feedback?.key ?? "idle"} initial={false} animate={feedback?.tone === "wrong" && !reducedMotion ? { x: [0, -7, 7, -5, 5, 0] } : { x: 0 }} transition={{ duration: 0.35 }}
+                  className={cn(
+                    "flex items-center gap-2 text-balance text-[15px] font-semibold leading-tight",
+                    !feedback && "font-medium text-muted-foreground",
+                    feedback?.tone === "found" && "text-success", feedback?.tone === "wrong" && "text-danger", feedback?.tone === "near" && "text-warning",
+                  )}
+                >
+                  {feedback?.tone === "found" ? <Check className="h-5 w-5 shrink-0" strokeWidth={3} aria-hidden /> : feedback?.tone === "wrong" ? <X className="h-5 w-5 shrink-0" strokeWidth={3} aria-hidden /> : feedback ? <Info className="h-5 w-5 shrink-0" aria-hidden /> : null}
+                  <span className="min-w-0">{feedback?.text ?? (confirmReveal ? <span className="font-semibold text-foreground">{t("placetrails.revealConfirm")}</span> : found.length === 0 ? t("placetrails.how") : open.length - found.length === 1 ? t("placetrails.oneLeft") : t("placetrails.left", { n: open.length - found.length }))}</span>
+                  {!!feedback?.points && <span className="shrink-0 font-display text-lg font-bold tabular-nums leading-none">+{formatNumber(feedback.points, locale)}</span>}
+                </motion.div>
+              )}
+            </div>
+          )}
         </header>
 
-        {/* Mobile: board, controls, list stacked. Desktop: board left; controls and list right. */}
-        <div
-          className="mt-4 grid grid-cols-1 items-start gap-4 [--pt-chrome:17.5rem] [--pt-max:24rem] md:grid-cols-[var(--pt-width)_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-x-7 md:[--pt-chrome:18rem] md:[--pt-max:28rem]"
-          style={{ "--pt-width": `min(100%, var(--pt-max), max(16.5rem, calc((100svh - var(--pt-chrome)) * ${ratio.toFixed(4)})))` } as CSSProperties}
-        >
-          <div className="mx-auto flex w-full max-w-[var(--pt-width)] flex-col items-center gap-3 md:row-span-2 md:mx-0">
-            <p className="sr-only" role="status" aria-live="polite">{feedback?.text ?? ""}</p>
-            {/* Selection preview and feedback */}
-            {playing && <div className="flex min-h-12 w-full items-center gap-2 rounded-2xl border border-border bg-card px-2 py-1.5 shadow-sm">
-              <motion.div
-                key={feedback?.tone === "wrong" ? feedback.key : "preview"}
-                animate={feedback?.tone === "wrong" && !reducedMotion && !selection.length ? { x: [0, -6, 6, -4, 4, 0] } : { x: 0 }}
-                transition={{ duration: 0.35 }}
-                className="min-w-0 flex-1 px-2"
-              >
-                {selection.length > 0 ? (
-                  <p aria-label={`${t("placetrails.selection")}: ${selectionText}`} className="truncate text-lg font-bold tracking-[0.12em] tabular-nums">{selectionText}</p>
-                ) : (
-                  <p aria-hidden={Boolean(feedback)} className={cn(
-                    "flex min-w-0 items-center gap-1.5 text-sm font-semibold leading-snug",
-                    !feedback && "font-medium text-muted-foreground",
-                    feedback?.tone === "found" && "text-success",
-                    feedback?.tone === "wrong" && "text-danger",
-                    feedback?.tone === "near" && "text-warning",
-                    feedback?.tone === "info" && "text-foreground",
-                  )}>
-                    {feedback?.tone === "found" && <Check className="h-4 w-4 shrink-0" aria-hidden />}
-                    {feedback?.tone === "wrong" && <X className="h-4 w-4 shrink-0" aria-hidden />}
-                    {(feedback?.tone === "near" || feedback?.tone === "info") && <Info className="h-4 w-4 shrink-0" aria-hidden />}
-                    <span className="min-w-0">{feedback?.text ?? t("placetrails.preview.empty")}</span>
-                    {feedback?.points ? <span className="ml-1 shrink-0 rounded-md bg-success/15 px-1.5 py-0.5 text-xs tabular-nums">+{feedback.points}</span> : null}
-                  </p>
-                )}
-              </motion.div>
-              {selection.length > 0 && (
+        <div className={cn("play-picture lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:h-[min(80dvh,42rem)]!", final && "max-lg:mt-3")}>
+          <div className="relative shadow-[0_10px_30px_-14px_oklch(0.2_0.03_255/.45)]" style={sheet}>
+            <SheetFrame cols={cols} rows={rows} />
+            <div
+              ref={gridRef} role="group" aria-label={t("placetrails.grid", { cols, rows })}
+              onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}
+              onContextMenu={(event) => event.preventDefault()}
+              className="absolute touch-none select-none [-webkit-touch-callout:none]" style={{ inset: `calc(var(--cell) * ${FRAME})` }}
+            >
+              <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${cols} ${rows}`} aria-hidden>
+                {drawn.map((word) => {
+                  const isFound = foundIds.has(word.id);
+                  return (
+                    <motion.polyline
+                      key={`${word.id}-${isFound}`} points={word.path.map((cell) => cellCentre(cell, cols)).join(" ")}
+                      fill="none" strokeWidth={isFound ? 0.46 : 0.07} strokeLinecap="round" strokeLinejoin="round" className={isFound ? trailOf(word.id).line : trailOf(word.id).thin}
+                      initial={reducedMotion ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.12 + word.path.length * 0.06, ease: "linear" }}
+                    />
+                  );
+                })}
+                {selection.length > 1 && <polyline points={selection.map((cell) => cellCentre(cell, cols)).join(" ")} fill="none" strokeWidth={0.46} strokeLinecap="round" strokeLinejoin="round" className="stroke-primary" />}
+              </svg>
+              <div className="relative grid h-full w-full" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
+                {letters.map((letter, cell) => {
+                  const wordId = owner[cell];
+                  const isFound = foundIds.has(wordId);
+                  const shown = isFound || over;
+                  const selected = selectedSet.has(cell);
+                  const hint = !shown && hintedSet.has(wordId);
+                  const first = hint && started.includes(wordId) && words[wordId].path[0] === cell;
+                  const step = words[wordId]?.path.indexOf(cell) ?? 0;
+                  const state = [
+                    selected && t("placetrails.cell.selected"),
+                    isFound && t("placetrails.cell.found", { name: words[wordId].label }),
+                    !isFound && over && t("placetrails.cell.missed", { name: words[wordId].label }),
+                    hint && t(first ? "placetrails.cell.first" : "placetrails.cell.hint"),
+                  ].filter(Boolean).join(", ");
+                  return (
+                    <button
+                      key={cell} ref={(element) => { cellRefs.current[cell] = element; }} type="button"
+                      tabIndex={cell === focusCell ? 0 : -1} aria-pressed={playing ? selected : undefined}
+                      aria-label={`${t("placetrails.cell", { letter, row: Math.floor(cell / cols) + 1, col: (cell % cols) + 1 })}${state ? `, ${state}` : ""}`}
+                      onFocus={() => setFocusCell(cell)}
+                      onClick={(event) => { if (event.detail === 0) tap(cell); }}
+                      onKeyDown={(event) => onCellKeyDown(event, cell)}
+                      className={cn("group flex items-center justify-center outline-none!", playing && !shown && "cursor-pointer")}
+                    >
+                      <motion.span
+                        key={shown ? `shown-${cell}` : `idle-${cell}`}
+                        initial={reducedMotion || !shown ? false : { scale: 0.72 }} animate={{ scale: selected ? 1.06 : 1 }}
+                        transition={shown ? { type: "spring", stiffness: 420, damping: 18, delay: step * 0.06 } : { duration: 0.12 }}
+                        className={cn(
+                          "flex aspect-square w-[80%] items-center justify-center rounded-full font-display font-bold leading-none",
+                          "group-focus-visible:ring-2 group-focus-visible:ring-primary group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-card",
+                          shown ? (isFound ? trailOf(wordId).fill : cn("bg-card text-foreground outline-2 -outline-offset-2 outline-dashed", trailOf(wordId).ring)) : selected ? "bg-primary text-primary-foreground" : "text-foreground group-hover:bg-muted",
+                          hint && !selected && "outline-2 -outline-offset-1 outline-dashed outline-amber-600 dark:outline-amber-400",
+                          first && !selected && "bg-amber-200 text-amber-950 dark:bg-amber-500 dark:text-amber-950",
+                        )}
+                        style={{ fontSize: "calc(var(--cell) * .54)" }}
+                      >
+                        {letter}
+                      </motion.span>
+                    </button>
+                  );
+                })}
+              </div>
+              {/* The flag stands where the name starts. */}
+              {drawn.filter((word) => foundIds.has(word.id)).map((word) => (
+                <motion.div
+                  key={word.id} aria-hidden className="pointer-events-none absolute z-10" initial={reducedMotion ? false : { scale: 0, y: -10 }} animate={{ scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 500, damping: 20, delay: 0.15 + word.path.length * 0.06 }}
+                  style={{ left: `calc(var(--cell) * ${(word.path[0] % cols) + 0.01})`, top: `calc(var(--cell) * ${Math.floor(word.path[0] / cols) + 0.02})`, width: "calc(var(--cell) * .4)" }}
+                >
+                  <FlagImage code={word.flag} className="w-full rounded-[2px] shadow-[0_1px_3px_oklch(0.2_0.03_255/.45)]" rounded={false} />
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex min-w-0 flex-col pt-2 lg:col-start-2 lg:row-start-2 lg:self-start lg:pt-0">
+          {final ? (
+            <AnswerDock good={final.complete} title={titleOf(final)} points={final.score} last onNext={handOver} className="max-lg:mt-2">
+              {detailOf(final) && <p>{detailOf(final)}</p>}
+              {missed.length > 0 && <p className="lg:hidden">{t("placetrails.missedNames", { names: names(missed) })}</p>}
+            </AnswerDock>
+          ) : (
+            <div className="flex min-h-11 items-center justify-between gap-2 max-lg:pb-[max(12px,env(safe-area-inset-bottom))] lg:justify-start">
+              {selection.length > 0 && !dragging ? (
                 <>
-                  <Button variant="ghost" size="icon" aria-label={t("placetrails.clear")} onClick={() => setSelection([])}>
-                    <X className="h-5 w-5" aria-hidden />
+                  <Button variant="secondary" size="sm" className="rounded-full px-4" onClick={() => setSelection([])}><X className="h-4 w-4" aria-hidden />{t("placetrails.clear")}</Button>
+                  <Button size="sm" className="rounded-full px-5" onClick={() => submit(selectionRef.current)}><Check className="h-4 w-4" aria-hidden />{t("placetrails.check")}</Button>
+                </>
+              ) : (
+                <>
+                  <Button variant="secondary" size="sm" className="rounded-full px-4" onClick={takeHint} disabled={over}>
+                    <Lightbulb className="h-4 w-4 text-amber-600 dark:text-amber-300" aria-hidden />
+                    {hintLabel}
+                    {paidHint && <span className="font-medium tabular-nums text-muted-foreground"><span className="sr-only">{t("placetrails.hintCost", { n: hintCost })}</span><span aria-hidden>−{hintCost}</span></span>}
                   </Button>
-                  <Button size="sm" className="gap-1.5" onClick={() => submit(selectionRef.current)}>
-                    <Check className="h-4 w-4" aria-hidden />
-                    {t("placetrails.check")}
+                  <Button variant={confirmReveal ? "danger" : "ghost"} size="sm" className={cn("rounded-full px-4", !confirmReveal && "text-muted-foreground")} onClick={reveal} disabled={over}>
+                    <Eye className="h-4 w-4" aria-hidden />{t(confirmReveal ? "placetrails.revealYes" : "placetrails.reveal")}
                   </Button>
                 </>
               )}
-            </div>}
-
-            {/* Letter grid */}
-            <div className="relative w-full">
-              <div
-                ref={gridRef}
-                role="group"
-                aria-label={t("placetrails.grid", { cols, rows })}
-                onPointerDown={onPointerDown}
-                onPointerMove={onPointerMove}
-                onPointerUp={onPointerUp}
-                onPointerCancel={() => { gestureRef.current = null; }}
-                onContextMenu={(event) => event.preventDefault()}
-                className="@container relative w-full touch-none select-none rounded-3xl border border-border bg-card shadow-sm [-webkit-touch-callout:none]"
-                style={{ aspectRatio: `${cols} / ${rows}` }}
-              >
-                <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${cols} ${rows}`} preserveAspectRatio="none" aria-hidden>
-                  {visibleTrails.map((word) => (
-                    <motion.polyline
-                      key={`trail-${word.id}`}
-                      points={word.path.map((cell) => cellCentre(cell, cols)).join(" ")}
-                      fill="none"
-                      strokeWidth={foundIds.has(word.id) ? 0.3 : 0.08}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className={foundIds.has(word.id) ? colourOf(word.id).line : colourOf(word.id).missedLine}
-                      initial={reducedMotion ? false : { pathLength: 0 }}
-                      animate={{ pathLength: 1 }}
-                      transition={{ duration: 0.4, ease: "easeOut" }}
-                    />
-                  ))}
-                  {selection.length > 1 && (
-                    <polyline points={selection.map((cell) => cellCentre(cell, cols)).join(" ")} fill="none" strokeWidth={0.22} strokeLinecap="round" strokeLinejoin="round" className="stroke-primary/70" />
-                  )}
-                </svg>
-                <div className="relative grid h-full w-full" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
-                  {letters.map((letter, cell) => {
-                    const wordId = owner[cell];
-                    const isFound = foundIds.has(wordId);
-                    const shown = isFound || phase === "done";
-                    const selected = selectedSet.has(cell);
-                    const hint = !shown && hintedSet.has(wordId);
-                    const pathIndex = words[wordId]?.path.indexOf(cell) ?? 0;
-                    const state = [
-                      selected && t("placetrails.cell.selected"),
-                      isFound && t("placetrails.cell.found", { name: words[wordId].label }),
-                      !isFound && phase === "done" && t("placetrails.cell.missed", { name: words[wordId].label }),
-                      hint && t("placetrails.cell.hint"),
-                    ].filter(Boolean).join(", ");
-                    return (
-                      <button
-                        key={cell}
-                        ref={(element) => { cellRefs.current[cell] = element; }}
-                        type="button"
-                        tabIndex={cell === focusCell ? 0 : -1}
-                        aria-pressed={playing ? selected : undefined}
-                        aria-label={`${t("placetrails.cell", { letter, row: Math.floor(cell / cols) + 1, col: (cell % cols) + 1 })}${state ? `, ${state}` : ""}`}
-                        onFocus={() => setFocusCell(cell)}
-                        onClick={(event) => { if (event.detail === 0) tap(cell); }}
-                        onKeyDown={(event) => onCellKeyDown(event, cell)}
-                        className="group flex items-center justify-center outline-none"
-                      >
-                        <motion.span
-                          key={shown ? `shown-${cell}` : selected ? `sel-${cell}` : `idle-${cell}`}
-                          initial={reducedMotion ? false : shown ? { scale: 0.7 } : selected ? { scale: 0.86 } : false}
-                          animate={{ scale: 1 }}
-                          transition={shown ? { type: "spring", stiffness: 420, damping: 18, delay: wordId === lastFound ? pathIndex * 0.04 : 0 } : { duration: 0.12 }}
-                          className={cn(
-                            "flex aspect-square w-[78%] items-center justify-center rounded-full text-[length:min(7.4cqw,1.85rem)] font-bold leading-none transition-colors",
-                            "group-focus-visible:ring-2 group-focus-visible:ring-primary group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-card",
-                            shown ? (isFound ? colourOf(wordId).cell : colourOf(wordId).missed) : selected ? "bg-primary text-primary-foreground shadow-sm" : "text-foreground group-hover:bg-muted",
-                            hint && "outline-2 outline-offset-1 outline-dashed outline-amber-600 dark:outline-amber-400",
-                          )}
-                        >
-                          {letter}
-                        </motion.span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
             </div>
-          </div>
-
-          {playing && (
-              <div className="mx-auto flex w-full max-w-[var(--pt-width)] flex-wrap items-center justify-center gap-2 md:col-start-2 md:row-start-1 md:mx-0 md:max-w-none md:justify-start">
-                <Button variant="outline" className="gap-2" onClick={takeHint} disabled={found.length + hinted.filter((id) => !foundIds.has(id)).length >= words.length} aria-label={practice ? t("placetrails.hint") : t("placetrails.hintCost", { n: Math.round(HINT_COST * multiplier) })}>
-                  <Lightbulb className="h-4 w-4" aria-hidden />
-                  {t("placetrails.hint")}
-                  {!practice && <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs tabular-nums text-muted-foreground">−{Math.round(HINT_COST * multiplier)}</span>}
-                </Button>
-                {!confirmReveal ? (
-                  <Button variant="ghost" className="gap-2 text-muted-foreground" onClick={() => setConfirmReveal(true)}>
-                    <Eye className="h-4 w-4" aria-hidden />
-                    {t("placetrails.reveal")}
-                  </Button>
-                ) : (
-                  <div role="group" aria-label={t("placetrails.revealConfirm")} className="flex w-full flex-col items-center gap-2 rounded-2xl border border-border bg-card p-3 text-center">
-                    <p className="text-sm text-muted-foreground">{t("placetrails.revealConfirm")}</p>
-                    <div className="flex flex-wrap justify-center gap-2">
-                      <Button variant="outline" onClick={() => setConfirmReveal(false)}>{t("placetrails.revealNo")}</Button>
-                      <Button variant="danger" onClick={() => completeRun(found, true)}>{t("placetrails.revealYes")}</Button>
-                    </div>
-                  </div>
-                )}
-              </div>
           )}
-
-          <aside className="flex min-w-0 flex-col gap-4 md:col-start-2">
-            {playing && (
-              <p className="flex gap-2 rounded-2xl bg-muted/60 p-3 text-xs leading-relaxed text-muted-foreground">
-                <Route className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
-                <span>{t("placetrails.instruction")}</span>
-              </p>
-            )}
-            {(alreadyPlayed || practice) && playing && (
-              <p className="rounded-2xl border border-border p-3 text-xs leading-relaxed text-muted-foreground">{practice ? t("placetrails.practice") : t("placetrails.dailyDone")}</p>
-            )}
-            <div>
-              <h2 className="text-sm font-semibold">{phase === "done" ? t("placetrails.placesHeading") : t("placetrails.foundHeading")}</h2>
-              {phase === "play" && found.length === 0 ? (
-                <p className="mt-2 text-xs text-muted-foreground">{t("placetrails.foundEmpty")}</p>
-              ) : (
-                <ul className="mt-2 flex flex-col gap-1.5">
-                  {(phase === "done" ? [...found.map((item) => item.id), ...words.filter((word) => !foundIds.has(word.id)).map((word) => word.id)] : found.map((item) => item.id)).map((id) => {
-                    const item = found.find((entry) => entry.id === id);
-                    const status = !item ? "missed" : item.hinted ? "hinted" : "found";
-                    return (
-                      <motion.li
-                        key={id}
-                        initial={reducedMotion || phase === "done" ? false : { opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="flex min-h-11 items-center gap-3 rounded-xl border border-border bg-card px-3 py-2"
-                      >
-                        <span aria-hidden className={cn("h-3 w-3 shrink-0 rounded-full", status === "missed" ? colourOf(id).missed : colourOf(id).cell)} />
-                        <FlagImage code={words[id].flag} className="h-5 w-auto shrink-0 shadow-sm" />
-                        <span className="min-w-0 flex-1 break-words text-sm font-semibold">{placeLabel(id)}</span>
-                        <span className={cn("flex shrink-0 items-center gap-1 text-xs font-medium", status === "found" ? "text-success" : status === "hinted" ? "text-warning" : "text-muted-foreground")}>
-                          {status === "found" ? <Check className="h-3.5 w-3.5" aria-hidden /> : status === "hinted" ? <Lightbulb className="h-3.5 w-3.5" aria-hidden /> : <X className="h-3.5 w-3.5" aria-hidden />}
-                          <span className={cn(status === "found" && "sr-only min-[420px]:not-sr-only")}>{t(`placetrails.status.${status}`)}</span>
-                        </span>
-                      </motion.li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          </aside>
         </div>
-
-        {phase === "done" && (
-          <div ref={wrapRef} className="mt-6 scroll-mt-20">
-            <PuzzleWrapUp
-              solved={!revealed}
-              title={t(revealed ? "placetrails.wrap.revealed" : "placetrails.wrap.solved")}
-              detail={wrapDetail}
-              share={practice ? undefined : shareFor(found)}
-              daily={daily}
-              onContinue={finish}
-            />
-          </div>
-        )}
-      </section>
+      </div>
     </div>
   );
 }

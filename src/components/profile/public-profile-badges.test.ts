@@ -22,11 +22,11 @@ describe("public profile badge presentation", () => {
 
   it("renders award-only profiles without needing runs or any viewer-owned progress", () => {
     const html = renderToStaticMarkup(createElement(PublicProfileBadges, { profileName: "Atlas", badgeIds: ["contributor", "game-creator"], locale: "de" }));
-    expect(html).toContain("Verdiente Badges");
+    expect(html).toContain("Verdiente Abzeichen");
     expect(html).toContain("Contributor");
     expect(html).toContain("Game Creator");
     expect(html).toContain("Gold");
-    expect(html).toContain("gespeicherter Kontoaktivität");
+    expect(html).toContain("im Konto gespeichert");
     expect(html.match(/<li\b/g)).toHaveLength(2);
   });
 

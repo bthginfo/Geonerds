@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { COUNTRIES, getCountryByCca3 } from "@/data/countries";
 import {
@@ -8,9 +9,12 @@ import {
   isRealBoardDrop,
   neighborPuzzleForAnchor,
   neighborRunSummary,
+  placementFits,
   selectNeighborPuzzles,
   type NeighborTarget,
 } from "./puzzle";
+import { indexWorld, middleOf, regionView, widestSpot, type RegionShape } from "./region";
+import { parseCountries } from "@/lib/geo";
 
 const IDS = new Set(COUNTRIES.filter((country) => country.ccn3).map((country) => String(country.ccn3)));
 
@@ -90,4 +94,28 @@ describe("Neighbor Jigsaw", () => {
     expect(isRealBoardDrop({ x: 40, y: 500 }, { x: 80, y: 480 }, board)).toBe(false);
     expect(isRealBoardDrop({ x: 40, y: 500 }, { x: 350, y: 250 }, board)).toBe(true);
   });
+
+  it("takes every piece at its place and none in the place of another", () => {
+    const world = indexWorld(parseCountries(JSON.parse(readFileSync("public/geo/countries-50m.json", "utf8"))));
+    const board = { width: 390, height: 390 };
+    let swaps = 0, taken = 0;
+    for (const difficulty of ["easy", "medium", "hard"] as const) for (const puzzle of eligibleNeighborPuzzles(COUNTRIES, IDS, difficulty).filter((_, index) => index % 3 === 0)) {
+      const all = [puzzle.anchor, ...puzzle.neighbors];
+      const view = regionView(world, String(puzzle.anchor.ccn3), { ...board, around: puzzle.neighbors.map((country) => String(country.ccn3)), inset: { top: 16, right: 16, bottom: 16, left: 16 } })!;
+      const shapes = new Map<string, RegionShape>(all.map((country) => [country.cca3, view.byId.get(String(country.ccn3))!]));
+      for (const country of puzzle.neighbors) {
+        const shape = shapes.get(country.cca3)!, { at } = widestSpot(shape, board.width, board.height);
+        expect(placementFits(at, country.cca3, shapes, board, difficulty), `${puzzle.anchor.cca3}: ${country.cca3} tapped`).toBe(true);
+        expect(placementFits(middleOf(shape.box), country.cca3, shapes, board, difficulty), `${puzzle.anchor.cca3}: ${country.cca3} dropped`).toBe(true);
+        for (const other of puzzle.neighbors) if (other !== country) {
+          const spot = widestSpot(shapes.get(other.cca3)!, board.width, board.height);
+          if (spot.room < 32) continue;
+          swaps++;
+          if (placementFits(spot.at, country.cca3, shapes, board, difficulty)) taken++;
+        }
+      }
+    }
+    expect(swaps).toBeGreaterThan(150);
+    expect(taken / swaps).toBeLessThan(0.03);
+  }, 30_000);
 });

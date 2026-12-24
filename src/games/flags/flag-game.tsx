@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import type { PlayHandlers } from "@/components/game/game-shell";
 import { QuizGame, type QuizRound } from "@/games/quiz-core";
-import { FlagImage } from "@/components/flag-image";
+import { FitFlag } from "@/components/flag-image";
 import { COUNTRIES, poolForDifficulty, countryName, getCountryByCca3 } from "@/data/countries";
 import { countryAccepted } from "@/games/aliases";
 import { flagTwin, makeChoices, pickQuestions, withoutFlagTwin } from "@/games/round-utils";
@@ -13,7 +13,7 @@ import { useT } from "@/i18n/I18nProvider";
 import type { Country } from "@/lib/types";
 import { createSeededRandom } from "@/lib/random";
 
-export function FlagGame({ difficulty, mode, roundCount, timed, variant, scope, practice, seed, challenge, onFinish, onExit }: PlayHandlers) {
+export function FlagGame({ difficulty, mode, roundCount, timed, variant, scope, practice, seed, challenge, recent, onFinish, onExit }: PlayHandlers) {
   const { locale } = useT();
 
   const rounds = useMemo<QuizRound[]>(() => {
@@ -25,7 +25,7 @@ export function FlagGame({ difficulty, mode, roundCount, timed, variant, scope, 
       : poolForDifficulty(difficulty);
     const count = roundCount === 0 ? pool.length : roundCount;
     const poolCodes = new Set(pool.map((c) => c.cca3));
-    const questions = pickQuestions(pool, count, random);
+    const questions = pickQuestions(pool, count, random, recent);
     return questions.map((answer) => {
       let choices: Country[];
       if (difficulty === "hard") {
@@ -47,11 +47,9 @@ export function FlagGame({ difficulty, mode, roundCount, timed, variant, scope, 
       const twin = getCountryByCca3(flagTwin(answer.cca3) ?? "");
       return {
         key: answer.cca3,
-        prompt: (
-          <FlagImage code={answer.flag} hideText alt="flag" className="aspect-[4/3] w-64 max-w-full shadow-lg" />
-        ),
-        revealPrompt: <FlagImage code={answer.flag} alt="flag" className="aspect-[4/3] w-64 max-w-full shadow-lg" />,
-        options: choices.map((c) => ({ id: c.cca3, label: countryName(c, locale) })),
+        prompt: <FitFlag code={answer.flag} alt={locale === "de" ? "Gesuchte Flagge" : "Flag to identify"} />,
+        picture: true,
+        options: choices.map((c) => ({ id: c.cca3, label: countryName(c, locale), flag: c.flag })),
         correctId: answer.cca3,
         // Typed: the same picture is also the twin's flag, so its name is right too.
         accepted: twin ? [...countryAccepted(answer), ...countryAccepted(twin)] : countryAccepted(answer),
@@ -59,11 +57,12 @@ export function FlagGame({ difficulty, mode, roundCount, timed, variant, scope, 
         factCountry: answer,
       };
     });
-  }, [difficulty, roundCount, variant, scope, locale, seed]);
+  }, [difficulty, roundCount, variant, scope, locale, seed, recent]);
 
   return (
     <QuizGame
       gameId="flags"
+      question={locale === "de" ? "Welches Land ist das?" : "Which country is this?"}
       rounds={rounds}
       mode={mode}
       difficulty={difficulty}

@@ -3,11 +3,12 @@
 import { useParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import NotFound from "@/app/not-found";
+import { SuggestedGames } from "@/components/home/suggested-games";
 import { Loader2 } from "lucide-react";
 import type { GameId } from "@/lib/types";
 import { getGame } from "@/games/registry";
 import { GameShell, type PlayHandlers } from "@/components/game/game-shell";
-import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/I18nProvider";
 import { isRetiredGame, RETIRED_GAMES } from "@/games/retired";
 
@@ -76,6 +77,8 @@ const AdventDoorsGame = dynamic(() => import("@/games/advent-doors/advent-doors-
 const MidnightChaseGame = dynamic(() => import("@/games/midnight-chase/midnight-chase-game").then((m) => m.MidnightChaseGame), { loading: ColorFlagLoading });
 const FlagFireworksGame = dynamic(() => import("@/games/flag-fireworks/flag-fireworks-game").then((m) => m.FlagFireworksGame), { loading: ColorFlagLoading });
 const SizeUpGame = dynamic(() => import("@/games/size-up/size-up-game").then((m) => m.SizeUpGame), { loading: ColorFlagLoading });
+const CountryGolfGame = dynamic(() => import("@/games/country-golf/country-golf-game").then((m) => m.CountryGolfGame), { loading: ColorFlagLoading });
+const BalloonVoyageGame = dynamic(() => import("@/games/balloon-voyage/balloon-voyage-game").then((m) => m.BalloonVoyageGame), { loading: ColorFlagLoading });
 const WorldEmpireGame = dynamic(() => import("@/games/world-empire/world-empire-game").then((m) => m.WorldEmpireGame), { loading: ColorFlagLoading });
 const SpeedDuelGame = dynamic(() => import("@/games/speed-duel/speed-duel-game").then((m) => m.SpeedDuelGame), { loading: ColorFlagLoading });
 
@@ -120,35 +123,29 @@ const COMPONENTS: Partial<Record<GameId, (h: PlayHandlers) => React.ReactNode>> 
   "midnight-chase": (h) => <MidnightChaseGame {...h} />,
   "flag-fireworks": (h) => <FlagFireworksGame {...h} />,
   "size-up": (h) => <SizeUpGame {...h} />,
+  "country-golf": (h) => <CountryGolfGame {...h} />,
+  "balloon-voyage": (h) => <BalloonVoyageGame {...h} />,
   "world-empire": (h) => <WorldEmpireGame {...h} />,
   "speed-duel": (h) => <SpeedDuelGame {...h} />,
 };
 
 export default function PlayPage() {
   const params = useParams<{ game: string }>();
-  const { t, locale } = useT();
+  const { locale } = useT();
   const config = getGame(params.game);
 
   const render = config ? COMPONENTS[config.id] : undefined;
   if (!config || !render) {
-    const retired = isRetiredGame(params.game) ? RETIRED_GAMES[params.game] : null;
+    if (!isRetiredGame(params.game)) return <NotFound />;
+    const de = locale === "de";
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-16 text-center">
-        {retired ? (
-          <div className="max-w-sm">
-            <h1 className="text-xl font-bold">{retired[locale]}</h1>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              {locale === "de"
-                ? "Dieses Spiel ist nicht mehr im Programm. Deine Punkte, Abzeichen und alten Duelle bleiben erhalten."
-                : "This game is no longer in the lineup. Your points, badges and past duels are kept."}
-            </p>
-          </div>
-        ) : (
-          <p className="text-muted-foreground">404</p>
-        )}
-        <Link href="/">
-          <Button>{retired ? (locale === "de" ? "Andere Spiele entdecken" : "Discover other games") : t("nav.home")}</Button>
-        </Link>
+      <div className="geo-page flex flex-1 flex-col items-center justify-center text-center">
+        <h1 className="text-balance font-display text-4xl font-bold leading-none sm:text-5xl">{RETIRED_GAMES[params.game][locale]}</h1>
+        <p className="mt-3 max-w-md text-[15px] leading-relaxed text-muted-foreground sm:text-base">
+          {de ? "Dieses Spiel ist nicht mehr im Programm. Deine Punkte, Abzeichen und alten Duelle bleiben erhalten." : "This game is no longer in the lineup. Your points, badges and past duels are kept."}
+        </p>
+        <Link href="/" className="mt-5 inline-flex min-h-12 items-center rounded-2xl bg-primary px-6 font-semibold text-primary-foreground">{de ? "Alle Spiele ansehen" : "See all games"}</Link>
+        <SuggestedGames />
       </div>
     );
   }

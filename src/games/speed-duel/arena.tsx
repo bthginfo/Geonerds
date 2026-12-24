@@ -87,8 +87,10 @@ export function Arena({ ref, position, finale, rival, reducedMotion, label }: Ar
       b.fillStyle = sky; b.fillRect(0, 0, width, height);
       if (s.night) {
         for (let i = 0; i < 46; i++) { b.fillStyle = `rgba(255,255,255,${0.25 + ((i * 37) % 60) / 100})`; b.beginPath(); b.arc((i * 97.3) % width, ((i * 53.7) % (g * 0.62)), 0.6 + (i % 3) * 0.4, 0, 7); b.fill(); }
-        b.fillStyle = "#f6f1d5"; b.beginPath(); b.arc(width * 0.82, g * 0.36, 11, 0, 7); b.fill();
-        b.fillStyle = s.sky[1]; b.beginPath(); b.arc(width * 0.82 + 5, g * 0.36 - 3, 10, 0, 7); b.fill();
+        // A crescent: the disc without the part a second disc covers.
+        const mx = width * 0.82, my = g * 0.36;
+        b.save(); b.beginPath(); b.rect(0, 0, width, g); b.moveTo(mx + 15, my - 3); b.arc(mx + 5, my - 3, 10, 0, 7); b.clip("evenodd");
+        b.fillStyle = "#f6f1d5"; b.beginPath(); b.arc(mx, my, 11, 0, 7); b.fill(); b.restore();
       } else {
         const glow = b.createRadialGradient(width * 0.8, g * 0.4, 4, width * 0.8, g * 0.4, 70);
         glow.addColorStop(0, "rgba(255,250,220,1)"); glow.addColorStop(0.22, "rgba(255,236,170,.9)"); glow.addColorStop(1, "rgba(255,236,170,0)");

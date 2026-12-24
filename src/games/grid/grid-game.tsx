@@ -1,29 +1,33 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { motion } from "framer-motion";
-import { Check, Copy, Dices, Search, Sparkles } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
+import { Copy, Dices } from "lucide-react";
 import type { PlayHandlers, PlayResult } from "@/components/game/game-shell";
+import { AnswerDock } from "@/components/game/answer-dock";
+import { useGameInfo } from "@/components/game/game-help";
 import { GameTopBar, LivesPill, ProgressBar, ScorePill } from "@/components/game/hud";
-import { FlagImage } from "@/components/flag-image";
-import { Modal } from "@/components/ui/modal";
+import { Button } from "@/components/ui/button";
 import { COUNTRIES, countryName, getCountryByCca3 } from "@/data/countries";
-import { countryAccepted } from "@/games/aliases";
-import { normalize } from "@/lib/fuzzy";
-import { useT } from "@/i18n/I18nProvider";
-import { cn } from "@/lib/utils";
-import { haptic } from "@/lib/haptics";
-import { sound } from "@/lib/sound";
-import type { Locale } from "@/lib/types";
-import type { GridConstraint } from "./generator";
-import { generateGrid, matchesGridConstraint, validateGridEntry } from "./generator";
 import { useCommitOnLeave } from "@/games/use-commit-on-leave";
 import { useGameTimeouts } from "@/games/use-game-timeouts";
-
-/** Both languages, aliases and spellings without accents ("Holland", "UK", "Cote d'Ivoire"). */
-const SEARCH_NAMES = new Map(COUNTRIES.map((country) => [country.cca3, [country.name.en, country.name.de, ...countryAccepted(country)].map(normalize)]));
+import { useT } from "@/i18n/I18nProvider";
+import { haptic } from "@/lib/haptics";
+import { createSeededRandom, newRunSeed } from "@/lib/random";
+import { sound } from "@/lib/sound";
+import { cn } from "@/lib/utils";
+import { FocusCard, GridBoard } from "./board";
+import { clueFact, clueLabel } from "./clues";
+import { exampleSolution, generateGrid, matchesGridConstraint, validateGridEntry } from "./generator";
+import { CountrySearch } from "./search";
 
 const MAX_LIVES = { easy: 4, medium: 3, hard: 2 } as const;
+const CELL_POINTS = { easy: 80, medium: 110, hard: 140 } as const;
+type Answers = Readonly<Record<number, string>>;
+type Message = { text: string; tone: "plain" | "good" | "bad" };
+
+/** The board of the last run: "practise mistakes" keeps what the player had solved. */
+let lastRun: { seed: number; answers: Answers } | null = null;
 
 function seedFromUrl(): number | null {
   if (typeof window === "undefined") return null;
@@ -31,9 +35,7 @@ function seedFromUrl(): number | null {
   return raw && /^\d+$/.test(raw) ? Number(raw) >>> 0 : null;
 }
 
-function randomSeed(): number {
-  return crypto.getRandomValues(new Uint32Array(1))[0];
-}
+const seedFrom = (text: string) => Math.floor(createSeededRandom(`${text}:grid`)() * 0xffffffff) >>> 0;
 
 /** Keeps the address shareable; `null` removes the board so the next run deals a new one. */
 function writeSeedToUrl(seed: number | null) {
@@ -43,196 +45,200 @@ function writeSeedToUrl(seed: number | null) {
   window.history.replaceState(null, "", url);
 }
 
-export function GridGame({ difficulty, practice, onFinish, onExit }: PlayHandlers) {
+const WIDE = "(min-width: 1024px)";
+/** On a wide screen the search is always open, on a phone it takes the place of the board. */
+const useWide = () => useSyncExternalStore((notify) => { const query = window.matchMedia(WIDE); query.addEventListener("change", notify); return () => query.removeEventListener("change", notify); }, () => window.matchMedia(WIDE).matches, () => false);
+
+export function GridGame({ difficulty, practice, seed: runSeed, challenge, onFinish, onExit }: PlayHandlers) {
   const { t, locale } = useT();
-  const [seed, setSeed] = useState(() => seedFromUrl() ?? randomSeed());
+  const de = locale === "de";
+  const wide = useWide();
+  const only = useGameInfo()?.only;
+  const [start] = useState(() => {
+    const missed = [...(only ?? [])].map((key) => key.split(":").map(Number)).filter(([seed, index]) => Number.isInteger(seed) && index >= 0 && index < 9);
+    if (!missed.length) return { seed: seedFromUrl() ?? seedFrom(runSeed ?? newRunSeed()), answers: {} as Answers, total: 9 };
+    const [boardSeed] = missed[0], open = new Set(missed.map(([, index]) => index));
+    const known = lastRun?.seed === boardSeed ? lastRun.answers : generateGrid(COUNTRIES, difficulty, boardSeed).witness;
+    const answers: Answers = Object.fromEntries(Object.entries(known).filter(([index]) => !open.has(Number(index))));
+    return { seed: boardSeed, answers, total: 9 - Object.keys(answers).length };
+  });
+  const [seed, setSeed] = useState(start.seed);
   useEffect(() => { writeSeedToUrl(seed); }, [seed]);
   const puzzle = useMemo(() => generateGrid(COUNTRIES, difficulty, seed), [difficulty, seed]);
-  const [answers, setAnswers] = useState<Record<number, string>>({});
-  const [attempted, setAttempted] = useState<Set<number>>(new Set());
+
+  const [answers, setAnswers] = useState<Answers>(start.answers);
+  const [examples, setExamples] = useState<Answers>({});
   const [lives, setLives] = useState<number>(MAX_LIVES[difficulty]);
   const [score, setScore] = useState(0);
-  const [selected, setSelected] = useState<number | null>(null);
-  const [feedback, setFeedback] = useState("");
-  const [locked, setLocked] = useState(false);
-  const startedAt = useRef(Date.now());
-  const errors = useRef(0);
-  const actionLockRef = useRef(false);
-  const finishRef = useRef(false);
-  const pendingResult = useRef<PlayResult | null>(null);
-  const { schedule, clearTimers } = useGameTimeouts();
-  const correct = Object.keys(answers).length;
+  const [bonus, setBonus] = useState(0);
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [latest, setLatest] = useState<number | null>(null);
+  const [wrong, setWrong] = useState<{ index: number; id: number } | null>(null);
+  const [message, setMessage] = useState<Message | null>(null);
+  const [phase, setPhase] = useState<"playing" | "solved" | "failed">("playing");
+  const [showDock, setShowDock] = useState(false);
+  const run = useRef({ started: Date.now(), errors: 0, tries: {} as Record<number, string[]>, over: false, best: 0, streak: 0 });
+  const pending = useRef<PlayResult | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { schedule } = useGameTimeouts();
 
-  function finish(nextAnswers: Record<number, string>, nextScore: number) {
-    if (finishRef.current) return;
-    finishRef.current = true;
-    setLocked(true);
-    sound.finish();
+  const over = phase !== "playing";
+  const used = useMemo(() => new Set(Object.values(answers)), [answers]);
+  const filled = used.size, solvedHere = filled - (9 - start.total);
+  const firstOpen = puzzle.cells.findIndex((_, index) => !answers[index]);
+  const selected = over ? null : chosen ?? (wide && firstOpen >= 0 ? firstOpen : null);
+  const left = (index: number) => puzzle.cells[index].candidates.filter((code) => !used.has(code)).length;
+  const cluesOf = (index: number) => [puzzle.rows[Math.floor(index / 3)], puzzle.columns[index % 3]];
+  const name = (code: string) => countryName(getCountryByCca3(code)!, locale);
+
+  function finish(next: Answers, points: number, solved: boolean) {
+    const { current: state } = run;
+    if (state.over) return;
+    state.over = true;
+    setPhase(solved ? "solved" : "failed"); setChosen(null);
+    if (solved) sound.finish();
     // The finished board used to stay in the address, so "Play again" dealt it once more.
     writeSeedToUrl(null);
-    pendingResult.current = {
-      score: practice ? 0 : Math.max(0, nextScore), correct: Object.keys(nextAnswers).length, total: 9,
-      bestStreak: Object.keys(nextAnswers).length, durationMs: Math.max(500, Date.now() - startedAt.current),
-      mode: `seed:${seed}${Object.keys(nextAnswers).length === 9 && errors.current === 0 ? ";flawless" : ""}`, countryHits: Object.values(nextAnswers),
+    lastRun = { seed, answers: next };
+    const possible = solved ? {} : exampleSolution(puzzle, COUNTRIES, next);
+    setExamples(possible);
+    const correct = Object.keys(next).length - (9 - start.total);
+    pending.current = {
+      score: practice ? 0 : Math.max(0, points), correct, total: start.total, bestStreak: state.best, durationMs: Math.max(500, Date.now() - state.started),
+      mode: `seed:${seed}${Object.keys(next).length === 9 && state.errors === 0 ? ";flawless" : ""}`,
+      countryHits: Object.entries(next).filter(([index]) => !start.answers[Number(index)]).map(([, code]) => code),
+      review: puzzle.cells.flatMap((_, index) => {
+        if (start.answers[index]) return [];
+        const code = next[index] ?? possible[index] ?? puzzle.cells[index].candidates[0], tries = state.tries[index] ?? [];
+        return [{
+          key: `${seed}:${index}`, good: !!next[index] && !tries.length, answer: `${next[index] ? "" : de ? "z. B. " : "e.g. "}${name(code)}`, flag: getCountryByCca3(code)?.flag,
+          subject: cluesOf(index).map((clue) => clueLabel(clue, locale)).join(", "),
+          ...(tries.length ? { picked: tries.map(name).join(", ") } : next[index] ? {} : { picked: de ? "nicht gelöst" : "not solved" }),
+        }];
+      }),
+      ...(solved && !state.errors ? {} : { wrap: { title: solved ? (de ? "Raster gelöst!" : "Grid solved!") : de ? `${correct} von ${start.total} Feldern` : `${correct} of ${start.total} cells` } }),
     };
-    schedule(report, 650);
+    schedule(() => setShowDock(true), solved ? 650 : 900);
   }
 
   /** Hands the finished board over once; also when the player leaves during the closing moment. */
   function report() {
-    const result = pendingResult.current;
+    const result = pending.current;
     if (!result) return;
-    pendingResult.current = null;
+    pending.current = null;
     onFinish(result);
   }
   useCommitOnLeave(report);
 
-  function submit(cca3: string) {
-    if (selected === null || locked || finishRef.current || actionLockRef.current) return;
-    actionLockRef.current = true;
-    schedule(() => { actionLockRef.current = false; }, 0);
-    const used = new Set(Object.values(answers));
-    const result = validateGridEntry(puzzle, COUNTRIES, Math.floor(selected / 3), selected % 3, cca3, used, new Set(Object.keys(answers).map(Number)));
-    setSelected(null);
-    if (result === "deadEnd") {
-      haptic.tap();
-      setFeedback(t("grid.feedback.deadEnd"));
-      return;
-    }
-    if (result !== "valid") {
-      errors.current += 1;
-      sound.wrong(); haptic.error();
-      setAttempted((current) => new Set(current).add(selected));
-      setFeedback(result === "duplicate" ? t("grid.feedback.duplicate") : mismatchText(cca3, selected));
-      if (!practice) {
-        const nextLives = lives - 1;
-        const nextScore = Math.max(0, score - 40);
-        setLives(nextLives); setScore(nextScore);
-        if (nextLives <= 0) finish(answers, nextScore);
-      }
-      return;
-    }
-    sound.correct(); haptic.success();
-    const cell = puzzle.cells[selected];
-    const firstTry = !attempted.has(selected);
-    const earned = practice ? 0 : (difficulty === "hard" ? 140 : difficulty === "medium" ? 110 : 80) + Math.max(0, 80 - cell.candidates.length * 4) + (firstTry ? 30 : 0);
-    const nextAnswers = { ...answers, [selected]: cca3 };
-    const completeBonus = Object.keys(nextAnswers).length === 9 && !practice ? 250 + lives * 100 : 0;
-    const nextScore = score + earned + completeBonus;
-    setAnswers(nextAnswers); setScore(nextScore);
-    setFeedback(t("grid.feedback.correct"));
-    if (Object.keys(nextAnswers).length === 9) finish(nextAnswers, nextScore);
+  function select(index: number) {
+    if (over) return;
+    // Right away: phones open the keyboard only during the tap itself.
+    flushSync(() => { setChosen(index); setMessage(null); setLatest(null); });
+    inputRef.current?.focus({ preventScroll: true });
   }
 
-  /** Says which clue failed, so a lost life also teaches something. */
-  function mismatchText(cca3: string, index: number) {
-    const country = getCountryByCca3(cca3);
-    if (!country) return t("grid.feedback.wrong");
-    const failed = [puzzle.rows[Math.floor(index / 3)], puzzle.columns[index % 3]].filter((constraint) => !matchesGridConstraint(country, constraint))
-      .map((constraint) => locale === "de" ? `„${constraintLabel(constraint, t, locale)}“` : `“${constraintLabel(constraint, t, locale)}”`);
-    const name = countryName(country, locale);
-    return locale === "de" ? `${name} passt nicht zu ${failed.join(" und ")}.` : `${name} doesn’t match ${failed.join(" or ")}.`;
+  function submit(code: string) {
+    const { current: state } = run, index = selected;
+    if (index === null || state.over) return;
+    const country = getCountryByCca3(code)!;
+    if (state.tries[index]?.includes(code)) {
+      haptic.tap();
+      setMessage({ tone: "plain", text: de ? `${name(code)} hattest du hier schon.` : `You already tried ${name(code)} here.` });
+      return;
+    }
+    const result = validateGridEntry(puzzle, COUNTRIES, Math.floor(index / 3), index % 3, code, used, new Set(Object.keys(answers).map(Number)));
+    if (result === "deadEnd" || result === "duplicate") {
+      haptic.tap();
+      setMessage({ tone: "plain", text: result === "duplicate" ? (de ? `${name(code)} steht schon im Raster.` : `${name(code)} is already in the grid.`)
+        : de ? `${name(code)} passt, fehlt dann aber einem anderen Feld. Nimm ein anderes Land.` : `${name(code)} fits, but another cell needs it. Pick a different country.` });
+      return;
+    }
+    if (result === "mismatch") {
+      const facts = cluesOf(index).filter((clue) => !matchesGridConstraint(country, clue)).map((clue) => clueFact(country, clue, locale));
+      state.errors += 1; state.streak = 0;
+      state.tries[index] = [...(state.tries[index] ?? []), code];
+      sound.wrong(); haptic.error();
+      setWrong((old) => ({ index, id: (old?.id ?? 0) + 1 }));
+      schedule(() => setWrong(null), 500);
+      setMessage({ tone: "bad", text: de ? `${name(code)} passt nicht: ${facts.join(", ")}.` : `${name(code)} does not fit: ${facts.join(", ")}.` });
+      if (practice) return;
+      const next = lives - 1, points = Math.max(0, score - 40);
+      setLives(next); setScore(points);
+      if (next <= 0) finish(answers, points, false);
+      return;
+    }
+    const cell = puzzle.cells[index], next = { ...answers, [index]: code }, done = Object.keys(next).length === 9;
+    const earned = practice ? 0 : CELL_POINTS[difficulty] + Math.max(0, 80 - cell.candidates.length * 4) + (state.tries[index] ? 0 : 30);
+    const extra = done && !practice ? 250 + lives * 100 : 0, points = score + earned + extra;
+    state.streak += 1; state.best = Math.max(state.best, state.streak);
+    sound.correct(); haptic.success();
+    setAnswers(next); setScore(points); setBonus(extra); setLatest(index); setChosen(null);
+    setMessage({ tone: "good", text: de ? `${name(code)} passt.` : `${name(code)} fits.` });
+    if (done) finish(next, points, true);
   }
 
   function newBoard() {
-    if (pendingResult.current) return;
-    clearTimers();
-    finishRef.current = false;
-    actionLockRef.current = false;
-    setSelected(null);
-    const next = randomSeed();
-    setAnswers({}); setAttempted(new Set()); setLives(MAX_LIVES[difficulty]); setScore(0); setFeedback(""); setLocked(false); startedAt.current = Date.now(); errors.current = 0; setSeed(next);
+    run.current.started = Date.now();
+    setChosen(null); setMessage(null); setAnswers({}); setSeed(seedFrom(newRunSeed()));
   }
 
   async function copyBoard() {
     try {
-      if (!navigator.clipboard?.writeText) throw new Error("clipboard_unavailable");
       await navigator.clipboard.writeText(window.location.href);
-      setFeedback(t("grid.feedback.copied"));
+      setMessage({ tone: "plain", text: de ? "Link kopiert. Wer ihn öffnet, bekommt dasselbe Raster." : "Link copied. Whoever opens it gets the same grid." });
     } catch {
-      setFeedback(locale === "de" ? "Der Link konnte nicht kopiert werden. Teile stattdessen die Adresse aus der Browserleiste." : "The link could not be copied. Share the address from your browser instead.");
+      setMessage({ tone: "plain", text: de ? "Der Link ließ sich nicht kopieren. Teile die Adresse aus der Browserleiste." : "The link could not be copied. Share the address from your browser instead." });
     }
   }
 
+  const untouched = solvedHere === 0 && lives === MAX_LIVES[difficulty] && !only;
+  const open = 9 - filled;
+  const hint = selected !== null
+    ? (() => { const count = left(selected); return de ? `${count === 1 ? "Nur ein Land passt" : `${count} Länder passen`} zu beidem.` : `${count === 1 ? "Only one country matches" : `${count} countries match`} both.`; })()
+    : de ? "Es muss zu seiner Zeile und zu seiner Spalte passen." : "It has to match its row and its column.";
+  const searching = selected !== null;
+  const actions = (
+    <div className="flex gap-2">
+      {untouched && <Button variant="ghost" size="sm" className="h-11 flex-1 bg-muted/60 lg:flex-none lg:px-4" onClick={newBoard}><Dices className="h-4.5 w-4.5" aria-hidden />{de ? "Neues Raster" : "New grid"}</Button>}
+      <Button variant="ghost" size="sm" className="h-11 flex-1 bg-muted/60 lg:flex-none lg:px-4" onClick={copyBoard}><Copy className="h-4.5 w-4.5" aria-hidden />{de ? "Link kopieren" : "Copy link"}</Button>
+    </div>
+  );
   return (
-    <div className="geo-workbench flex min-w-0 flex-1 flex-col">
-      <GameTopBar title={t("games.grid.name")} onExit={() => { if (pendingResult.current) report(); else onExit(); }} compactMobileTitle>
-        <button onClick={copyBoard} className="flex max-[359px]:hidden h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted" aria-label={t("grid.copy")}><Copy className="h-4 w-4" /></button>
-        <button onClick={newBoard} className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted" aria-label={t("grid.newBoard")}><Dices className="h-4 w-4" /></button>
+    <div className="flex flex-1 flex-col">
+      <GameTopBar title={t("games.grid.name")} onExit={() => { if (pending.current) report(); else onExit(); }} leave={over ? undefined : { done: solvedHere + MAX_LIVES[difficulty] - lives, total: 9, practice, challenge }}>
         {!practice && <LivesPill lives={lives} max={MAX_LIVES[difficulty]} />}
         {!practice && <ScorePill value={score} />}
       </GameTopBar>
-      <ProgressBar value={correct / 9} />
-
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-2.5 py-4 sm:px-5 sm:py-7">
-        <header className="mb-4 px-1 text-center">
-          <div className="text-[11px] font-black uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-400">{t("grid.eyebrow", { seed })}</div>
-          <h1 className="mt-1 text-xl font-black sm:text-2xl">{t("grid.title")}</h1>
-          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{t("grid.subtitle")}</p>
+      <ProgressBar value={filled / 9} />
+      <div className="play-stage gap-y-3 max-lg:h-[calc(100dvh-3.6rem)] lg:!grid-cols-[minmax(0,1.32fr)_minmax(22rem,1fr)] lg:!gap-y-4 lg:my-auto lg:box-content lg:h-[min(38rem,calc(100dvh-8.5rem))] lg:!min-h-0 lg:grid-rows-[auto_minmax(0,1fr)]">
+        <header className={cn("lg:col-start-2 lg:row-start-1", over && "max-lg:hidden")}>
+          <h2 className={cn("text-balance font-display text-[24px] font-bold leading-none lg:block lg:text-[34px]", searching && "max-lg:hidden")}>{de ? "Ein Land für jedes Feld" : "One country for every cell"}</h2>
+          {searching && <div key={wrong?.id ?? 0} className={cn("lg:hidden", wrong ? "animate-shake" : "prompt-in")}><FocusCard puzzle={puzzle} answers={answers} index={selected} /></div>}
+          <p role="status" aria-live="polite" className={cn("mt-1.5 text-sm leading-snug lg:mt-2 lg:min-h-10 lg:text-base lg:leading-snug", !message || message.tone === "plain" ? "text-muted-foreground" : message.tone === "good" ? "font-semibold text-success" : "font-semibold text-danger")}>{message?.text ?? hint}</p>
         </header>
 
-        <section className="relative rounded-2xl border border-cyan-500/20 bg-card/95 p-1.5 shadow-xl shadow-cyan-950/5 sm:p-3" aria-label={t("grid.boardLabel")}>
-          <div className="pointer-events-none absolute inset-0 rounded-2xl bg-[radial-gradient(circle_at_top_right,rgba(34,211,238,.09),transparent_45%)]" />
-          <div className="relative grid grid-cols-[4.6rem_repeat(3,minmax(0,1fr))] gap-1.5 sm:grid-cols-[7.5rem_repeat(3,minmax(0,1fr))] sm:gap-2">
-            <div className="flex items-center justify-center text-[9px] font-black uppercase tracking-widest text-muted-foreground sm:text-[10px]">{t("grid.cross")}</div>
-            {puzzle.columns.map((constraint) => <ConstraintLabel key={constraint.id} constraint={constraint} />)}
-            {puzzle.rows.map((constraint, row) => (
-              <GridRow key={constraint.id} constraint={constraint} row={row} answers={answers} locked={locked} onSelect={setSelected} />
-            ))}
-          </div>
-        </section>
+        <GridBoard
+          puzzle={puzzle} answers={answers} examples={examples} left={left} selected={selected} latest={latest} wrong={wrong} over={over} onSelect={select}
+          className={cn("flex-1 max-lg:max-h-[27.5rem] lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:h-full lg:w-full", searching && "max-lg:hidden")}
+        />
 
-        <div className="mt-4 min-h-11" aria-live="polite">
-          {feedback && <motion.p key={feedback} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} className="rounded-xl border border-cyan-500/20 bg-cyan-500/5 px-3 py-2.5 text-center text-sm font-bold">{feedback}</motion.p>}
+        <div className={cn("flex flex-col gap-3 lg:col-start-2 lg:row-start-2 lg:h-full lg:min-h-0", searching && "min-h-0 flex-1")}>
+          {!over && searching && <CountrySearch used={used} onPick={submit} onClose={() => { setChosen(null); setMessage(null); }} inputRef={inputRef} />}
+          {!over && <div className={cn(searching && "hidden lg:block")}>{actions}</div>}
+          {showDock && (
+            <AnswerDock good={phase === "solved"} title={phase === "solved" ? (de ? "Raster gelöst!" : "Grid solved!") : de ? "Keine Leben mehr" : "No lives left"} points={bonus || undefined} last onNext={report}>
+              <p>{phase === "failed" ? <><span className="font-semibold text-foreground">{message?.text}</span> {de ? `In ${open === 1 ? "dem offenen Feld" : "den offenen Feldern"} steht jetzt eine mögliche Lösung.` : `The open ${open === 1 ? "cell now shows" : "cells now show"} a possible answer.`}</> : rarest(answers)}</p>
+            </AnswerDock>
+          )}
         </div>
-
-        <div className="mt-auto grid grid-cols-3 gap-2 pt-3 text-center text-xs">
-          <Stat label={t("grid.filled")} value={`${correct}/9`} />
-          <Stat label={t("grid.unique")} value={String(new Set(Object.values(answers)).size)} />
-          <Stat label={t("grid.difficulty")} value={t(`difficulty.${difficulty}`)} />
-        </div>
-      </main>
-
-      <CountryPicker open={selected !== null} onClose={() => setSelected(null)} onSubmit={submit} used={new Set(Object.values(answers))} rowConstraint={selected !== null ? puzzle.rows[Math.floor(selected / 3)] : undefined} columnConstraint={selected !== null ? puzzle.columns[selected % 3] : undefined} />
+      </div>
     </div>
   );
-}
 
-function GridRow({ constraint, row, answers, locked, onSelect }: { constraint: GridConstraint; row: number; answers: Record<number, string>; locked: boolean; onSelect: (index: number) => void }) {
-  const { locale, t } = useT();
-  return <><ConstraintLabel constraint={constraint} />{[0, 1, 2].map((column) => {
-    const index = row * 3 + column; const country = getCountryByCca3(answers[index] ?? "");
-    return <button key={column} disabled={locked || !!country} onClick={() => onSelect(index)} className={cn("group flex aspect-square min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 sm:min-h-24", country ? "border-emerald-500/50 bg-emerald-500/10 shadow-inner" : "border-dashed border-border bg-background/70 hover:border-cyan-500/60 hover:bg-cyan-500/5")} aria-label={country ? countryName(country, locale) : t("grid.cellEmpty", { row: row + 1, column: column + 1 })}>
-      {country ? <><motion.div initial={{ scale: .55, rotate: -8 }} animate={{ scale: 1, rotate: 0 }}><FlagImage code={country.flag} alt="" className="w-9 shadow sm:w-12" /></motion.div><span lang={locale} className="line-clamp-2 w-full px-0.5 text-[10px] font-bold leading-tight [hyphens:auto] [overflow-wrap:anywhere] sm:text-xs">{countryName(country, locale)}</span><Check className="hidden h-3 w-3 text-emerald-500 sm:block" /></> : <Sparkles className="h-4 w-4 text-muted-foreground/30 group-hover:text-cyan-500" />}
-    </button>;
-  })}</>;
+  /** The cell with the fewest possible answers, as a small trophy. */
+  function rarest(done: Answers): string {
+    const [index] = Object.keys(done).map(Number).sort((a, b) => puzzle.cells[a].candidates.length - puzzle.cells[b].candidates.length);
+    const count = puzzle.cells[index]?.candidates.length ?? 0;
+    return de ? `Dein seltenster Fund: ${name(done[index])}. ${count === 1 ? "Kein anderes Land passt dort." : `Nur ${count} Länder passen dort.`}` : `Your rarest find: ${name(done[index])}. ${count === 1 ? "No other country fits there." : `Only ${count} countries fit there.`}`;
+  }
 }
-
-function constraintLabel(constraint: GridConstraint, t: (key: string, vars?: Record<string, string | number>) => string, locale: Locale): string {
-  if (constraint.kind === "border") return t("grid.constraint.border", { country: countryName(getCountryByCca3(constraint.value)!, locale) });
-  if (constraint.kind === "region" || constraint.kind === "subregion") return t(`grid.geo.${constraint.value}`);
-  return t(`grid.constraint.${constraint.kind}.${constraint.value}`);
-}
-
-function ConstraintLabel({ constraint }: { constraint: GridConstraint }) {
-  const { t, locale } = useT();
-  const label = constraintLabel(constraint, t, locale);
-  return <div title={label} lang={locale} className="flex min-h-14 items-center justify-center rounded-lg border border-border/70 bg-muted/35 px-1 text-center text-[11px] font-extrabold leading-[1.15] text-foreground [hyphens:auto] [overflow-wrap:anywhere] sm:min-h-20 sm:px-2 sm:text-xs">{label}</div>;
-}
-
-function CountryPicker({ open, onClose, onSubmit, used, rowConstraint, columnConstraint }: { open: boolean; onClose: () => void; onSubmit: (code: string) => void; used: Set<string>; rowConstraint?: GridConstraint; columnConstraint?: GridConstraint }) {
-  const { t, locale } = useT(); const [query, setQuery] = useState("");
-  const term = normalize(query);
-  const countries = useMemo(() => COUNTRIES.filter((country) => country.independent && (!term || SEARCH_NAMES.get(country.cca3)!.some((name) => name.includes(term)))).sort((a, b) => countryName(a, locale).localeCompare(countryName(b, locale))).slice(0, 40), [locale, term]);
-  return <Modal open={open} onClose={onClose} title={t("grid.pickerTitle")} className="sm:max-w-lg">
-    {rowConstraint && columnConstraint && <div className="mb-4"><p className="mb-2 text-xs leading-relaxed text-muted-foreground">{locale === "de" ? "Deine Antwort muss beide Bedingungen erfüllen:" : "Your answer must match both clues:"}</p><div className="grid grid-cols-2 gap-2"><ConstraintLabel constraint={rowConstraint} /><ConstraintLabel constraint={columnConstraint} /></div></div>}
-    <label className="relative block"><span className="sr-only">{t("grid.searchPlaceholder")}</span><Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" aria-hidden /><input autoFocus data-autofocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("grid.searchPlaceholder")} className="h-11 w-full rounded-xl border border-border bg-background pl-10 pr-3 text-base outline-none focus:ring-2 focus:ring-cyan-500" /></label>
-    <p className="mt-2 text-xs text-muted-foreground">{t("grid.searchHint")}</p>
-    <div className="mt-3 grid max-h-[52vh] grid-cols-1 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2">
-      {countries.map((country) => <button key={country.cca3} disabled={used.has(country.cca3)} onClick={() => { setQuery(""); onSubmit(country.cca3); }} className="flex min-h-12 items-center gap-3 rounded-xl border border-border bg-background px-3 py-2 text-left transition hover:border-cyan-500/50 disabled:opacity-35"><FlagImage code={country.flag} alt="" className="w-8 shrink-0" /><span className="truncate text-sm font-bold">{countryName(country, locale)}</span>{used.has(country.cca3) && <Check className="ml-auto h-4 w-4" />}</button>)}
-      {!countries.length && <p className="col-span-full py-8 text-center text-sm text-muted-foreground">{t("grid.noResults")}</p>}
-    </div>
-  </Modal>;
-}
-
-function Stat({ label, value }: { label: string; value: string }) { return <div className="rounded-xl border border-border bg-card px-2 py-2"><div className="font-black tabular-nums">{value}</div><div className="mt-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">{label}</div></div>; }

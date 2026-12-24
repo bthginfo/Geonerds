@@ -1,265 +1,189 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { ArrowRight, Coins, Languages, Loader2, Map, Network, RefreshCw, Shield } from "lucide-react";
+import type { Country } from "@/lib/types";
 import type { PlayHandlers } from "@/components/game/game-shell";
-import { GameTopBar, LivesPill, ProgressBar, ScorePill, StreakPill } from "@/components/game/hud";
-import { FlagImage } from "@/components/flag-image";
-import { Button } from "@/components/ui/button";
-import { COUNTRIES, countryName } from "@/data/countries";
+import { AnswerDock } from "@/components/game/answer-dock";
+import { KeyHint, tileClass, useNumberKeys } from "@/components/game/answers";
+import { useGameInfo } from "@/components/game/game-help";
+import { GameTopBar, LivesPill, ProgressBar, RoundPill, ScorePill, StreakPill } from "@/components/game/hud";
+import type { ReviewItem } from "@/components/game/review";
+import { COUNTRIES, countryName, poolForDifficulty } from "@/data/countries";
+import { GameLoadState } from "@/games/load-state";
+import { BoxFlag } from "@/games/jigsaw/box-flag";
+import { useGameTimeouts } from "@/games/use-game-timeouts";
 import { useT } from "@/i18n/I18nProvider";
-import { sound } from "@/lib/sound";
 import { haptic } from "@/lib/haptics";
+import { createSeededRandom, newRunSeed } from "@/lib/random";
+import { sound } from "@/lib/sound";
 import { cn } from "@/lib/utils";
-import { buildConnectionPuzzle, evidenceLabel, type ConnectionRelation } from "./generator";
+import { ChainView, RELATION_ICON, type ChainStation, type ChainStep } from "./chain-view";
+import { linkFact, linkSubject, mismatchFact, questionText } from "./facts";
+import { buildConnectionPuzzle, connectionKey } from "./generator";
 
-const RELATION_ICON = {
-  border: Map,
-  language: Languages,
-  currency: Coins,
-  subregion: Network,
-} satisfies Record<ConnectionRelation, typeof Map>;
+const LIVES = 3;
+const BONUS = { easy: 0, medium: 30, hard: 60 };
+const TRY_MS = 750;
 
-export function ConnectionsGame({ difficulty, practice, onFinish, onExit }: PlayHandlers) {
+export function ConnectionsGame({ difficulty, practice, seed, recent, challenge, onFinish, onExit }: PlayHandlers) {
   const { t, locale } = useT();
-  const [generation, setGeneration] = useState(0);
+  const de = locale === "de";
+  const name = (country: Country) => countryName(country, locale);
+  const only = useGameInfo()?.only;
+
+  const [base] = useState(() => seed ?? newRunSeed());
   const puzzle = useMemo(() => {
-    void generation; // explicit regeneration token for a fresh random chain
-    return buildConnectionPuzzle(COUNTRIES, difficulty);
-  }, [difficulty, generation]);
-  const [stepIndex, setStepIndex] = useState(0);
-  const [chain, setChain] = useState(() => (puzzle ? [puzzle.start] : []));
+    const seen = new Set(recent?.seen);
+    // Well-known countries first; only if they do not form a chain, all of them.
+    return buildConnectionPuzzle(poolForDifficulty(difficulty), difficulty, createSeededRandom(`${base}:chain`), seen)
+      ?? buildConnectionPuzzle(COUNTRIES, difficulty, createSeededRandom(`${base}:chain`), seen);
+  }, [difficulty, base, recent]);
+  // Practising mistakes replays the same chain; the links that held are already in place.
+  const todo = useMemo(() => puzzle?.steps.flatMap((step, index) => (!only || only.has(connectionKey(step)) ? [index] : [])) ?? [], [puzzle, only]);
+
+  const [at, setAt] = useState(0);
+  const [solved, setSolved] = useState<ReadonlySet<number>>(() => new Set(puzzle?.steps.map((_, index) => index).filter((index) => !todo.includes(index))));
+  const [answered, setAnswered] = useState<"good" | "lost" | null>(null);
+  const [wrong, setWrong] = useState<readonly Country[]>([]);
+  const [trying, setTrying] = useState<Country | null>(null);
+  const [lives, setLives] = useState(LIVES);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
-  const [bestStreak, setBestStreak] = useState(0);
-  const [energy, setEnergy] = useState(3);
-  const [wrong, setWrong] = useState<Set<string>>(new Set());
-  const [feedback, setFeedback] = useState<string | null>(null);
-  const [locked, setLocked] = useState(false);
-  const startRef = useRef(Date.now());
-  const answerLockRef = useRef(false);
-  const nextRef = useRef<HTMLButtonElement>(null);
-  const finishRef = useRef(false);
-  const wrongRef = useRef(new Set<string>());
+  const [earned, setEarned] = useState(0);
+  const { schedule, clearTimers } = useGameTimeouts();
+  const run = useRef({ started: Date.now(), score: 0, best: 0, streak: 0, lives: LIVES, correct: 0, finished: false, locked: false, wrong: [] as Country[], hits: [] as string[], review: [] as ReviewItem[] });
+  useEffect(() => { run.current.locked = false; run.current.wrong = []; }, [at]);
 
-  useEffect(() => {
-    if (puzzle) setChain([puzzle.start]);
-  }, [puzzle]);
+  const step = puzzle?.steps[todo[at]];
 
-  // Five options push the button below the fold on small phones.
-  useEffect(() => { if (locked) nextRef.current?.scrollIntoView({ block: "nearest" }); }, [locked]);
-
-  function regenerate() {
-    answerLockRef.current = false;
-    finishRef.current = false;
-    wrongRef.current = new Set();
-    setGeneration((value) => value + 1);
-    setStepIndex(0);
-    setScore(0);
-    setStreak(0);
-    setBestStreak(0);
-    setEnergy(3);
-    setWrong(new Set());
-    setFeedback(null);
-    setLocked(false);
-    startRef.current = Date.now();
-  }
-
-  if (!puzzle) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 px-5 text-center">
-        <Loader2 className="h-7 w-7 animate-spin text-primary" />
-        <p className="max-w-sm text-sm text-muted-foreground">{t("connections.generationError")}</p>
-        <Button variant="outline" className="gap-2" onClick={regenerate}>
-          <RefreshCw className="h-4 w-4" /> {t("connections.newChain")}
-        </Button>
-      </div>
-    );
-  }
-
-  const step = puzzle.steps[stepIndex];
-  const RelationIcon = RELATION_ICON[step.relation];
-
-  function finish(nextScore: number, completed: number, hits = chain.slice(1).map((country) => country.cca3), runBest = bestStreak) {
-    if (finishRef.current) return;
-    finishRef.current = true;
+  function finish() {
+    if (run.current.finished) return;
+    run.current.finished = true;
+    clearTimers();
+    const { score: points, best, correct, hits, review, started } = run.current;
     onFinish({
-      score: nextScore,
-      correct: completed,
-      total: puzzle!.steps.length,
-      bestStreak: runBest,
-      durationMs: Date.now() - startRef.current,
-      mode: "connections",
-      countryHits: hits,
+      score: points, correct, total: Math.max(1, todo.length), bestStreak: best, durationMs: Date.now() - started,
+      mode: "connections", countryHits: hits, review, marks: review.map((item) => item.good),
     });
   }
 
-  function choose(candidateCode: string) {
-    if (finishRef.current || answerLockRef.current || locked || wrongRef.current.has(candidateCode)) return;
-    const candidate = step.candidates.find((country) => country.cca3 === candidateCode);
-    if (!candidate) return;
+  function settle(good: boolean) {
+    if (!step) return;
+    run.current.locked = true;
+    run.current.review.push({
+      key: connectionKey(step), good: good && !run.current.wrong.length, answer: name(step.answer), flag: step.answer.flag, subject: linkSubject(step, locale),
+      picked: run.current.wrong.length ? run.current.wrong.map(name).join(", ") : undefined,
+    });
+    setTrying(null);
+    setAnswered(good ? "good" : "lost");
+  }
 
-    if (candidate.cca3 !== step.answer.cca3) {
-      wrongRef.current.add(candidateCode);
-      sound.wrong();
-      haptic.error();
-      setWrong((current) => new Set(current).add(candidate.cca3));
-      setFeedback(t("connections.wrong", { country: countryName(candidate, locale) }));
+  function choose(country: Country | undefined) {
+    const { current: state } = run;
+    if (!step || !country || state.finished || state.locked || state.wrong.includes(country)) return;
+    if (country !== step.answer) {
+      state.wrong.push(country);
+      state.streak = 0;
       setStreak(0);
-      if (!practice) {
-        const nextEnergy = energy - 1;
-        setEnergy(nextEnergy);
-        if (nextEnergy <= 0) {
-          answerLockRef.current = true;
-          setLocked(true);
-          const solution = countryName(step.answer, locale);
-          setFeedback(locale === "de" ? `Keine Leben mehr. Richtig wäre: ${solution}.` : `No lives left. The answer was ${solution}.`);
-        }
-      }
+      setWrong([...state.wrong]);
+      setTrying(country);
+      sound.wrong(); haptic.error();
+      schedule(() => setTrying((old) => (old === country ? null : old)), TRY_MS);
+      if (practice) return;
+      state.lives -= 1;
+      setLives(state.lives);
+      if (state.lives <= 0) { state.locked = true; schedule(() => settle(false), TRY_MS); }
       return;
     }
-
-    answerLockRef.current = true;
-    setLocked(true);
-    sound.correct();
-    haptic.success();
-    const nextStreak = streak + 1;
-    const nextBest = Math.max(bestStreak, nextStreak);
-    const earned = practice ? 0 : 120 + nextStreak * 20 + (difficulty === "hard" ? 60 : difficulty === "medium" ? 30 : 0);
-    const nextScore = score + earned;
-    const nextChain = [...chain, candidate];
-    setChain(nextChain);
-    setScore(nextScore);
-    setStreak(nextStreak);
-    setBestStreak(nextBest);
-    setFeedback(t(`connections.correct.${step.relation}`, { value: evidenceLabel(step.relation, step.evidence, locale) }));
-
+    state.streak += 1; state.correct += 1;
+    state.best = Math.max(state.best, state.streak);
+    const points = practice ? 0 : 120 + state.streak * 20 + BONUS[difficulty];
+    state.score += points;
+    state.hits.push(country.cca3);
+    setEarned(points); setScore(state.score); setStreak(state.streak);
+    setSolved((old) => new Set(old).add(todo[at]));
+    sound.correct(); haptic.success();
+    settle(true);
   }
 
   function next() {
-    if (!locked || !answerLockRef.current || finishRef.current) return;
-    // Release the answer lock once per explicit advance, never on a timer.
-    answerLockRef.current = false;
-    if (!practice && energy <= 0) { finish(score, stepIndex); return; }
-    if (stepIndex + 1 >= puzzle!.steps.length) {
-      finish(score, puzzle!.steps.length, chain.slice(1).map((country) => country.cca3), bestStreak);
-      return;
-    }
-    setStepIndex((index) => index + 1);
-    wrongRef.current = new Set();
-    setWrong(new Set());
-    setFeedback(null);
-    setLocked(false);
+    if (!answered || run.current.finished) return;
+    if (answered === "lost" || at + 1 >= todo.length) { finish(); return; }
+    setAnswered(null); setWrong([]); setTrying(null);
+    setAt(at + 1);
   }
 
+  useNumberKeys((index) => choose(step?.candidates[index]), !answered);
+
+  if (!puzzle || !step) return <GameLoadState onExit={onExit} empty />;
+
+  const Icon = RELATION_ICON[step.relation];
+  const stations: ChainStation[] = [puzzle.start, ...puzzle.steps.map((entry) => entry.answer)].map((country, index) => {
+    const own = index - 1, known = own < 0 || solved.has(own), now = own === todo[at];
+    return { country: known || (now && answered) ? country : null, name: name(country), state: known ? "known" : now ? (answered ? "lost" : "now") : "later" };
+  });
+  const links: ChainStep[] = puzzle.steps.map(({ relation }, index) => ({ relation, state: solved.has(index) ? "done" : index === todo[at] ? (answered ? "lost" : "now") : "later" }));
+  const miss = wrong.at(-1);
+  const odd = step.candidates.length % 2 === 1;
+
   return (
-    <div className="geo-workbench flex flex-1 flex-col">
-      <GameTopBar title={t("games.connections.name")} onExit={onExit} compactMobileTitle>
-        {!practice && <LivesPill lives={energy} max={3} />}
+    <div className="flex flex-1 flex-col">
+      <GameTopBar title={t("games.connections.name")} onExit={onExit} leave={{ done: at + Number(answered !== null), total: todo.length, practice, challenge, onFinish: finish }}>
+        <RoundPill current={at + 1} total={todo.length} />
+        {!practice && <LivesPill lives={lives} max={LIVES} />}
         {!practice && <StreakPill value={streak} />}
         {!practice && <ScorePill value={score} />}
       </GameTopBar>
-      <ProgressBar value={(stepIndex + (locked && energy > 0 ? 1 : 0)) / puzzle.steps.length} />
+      <ProgressBar value={(at + Number(answered !== null)) / todo.length} />
 
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-5 sm:py-7">
-        <div className="mb-5 overflow-x-auto pb-2" aria-label={t("connections.chainLabel")}>
-          <div className="flex min-w-max items-center gap-2 px-1">
-            {chain.map((country, index) => (
-              <motion.div
-                key={country.cca3}
-                initial={index ? { opacity: 0, scale: 0.5, x: -24 } : false}
-                animate={{ opacity: 1, scale: 1, x: 0 }}
-                className="relative flex items-center"
-              >
-                {index > 0 && <span className="mr-2 h-0.5 w-6 bg-gradient-to-r from-primary via-primary to-accent shadow-[0_0_8px_rgba(59,130,246,.45)] lg:w-10" />}
-                <div className="flex flex-col items-center gap-1">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-primary/30 bg-card shadow-[0_6px_18px_rgba(15,23,42,.12)] lg:h-16 lg:w-16">
-                    <FlagImage code={country.flag} alt="" hideText className="aspect-[4/3] w-9 shadow-sm lg:w-11" />
-                  </div>
-                  <span className="max-w-24 break-words text-center text-xs font-medium text-muted-foreground">
-                    {countryName(country, locale)}
-                  </span>
-                </div>
-              </motion.div>
-            ))}
-            <div className="ml-1 flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-dashed border-primary/30 bg-primary/5">
-              <Network className="h-5 w-5 animate-pulse text-primary/70" />
+      <div className="play-stage">
+        <div className="play-picture">
+          <ChainView stations={stations} links={links} trying={trying} label={`${t("connections.chainLabel")}: ${stations.map((station) => (station.country ? station.name : "?")).join(", ")}`} />
+        </div>
+
+        <div className="grid shrink-0 gap-3 pt-3 max-lg:[&>*]:min-w-0 lg:gap-5 lg:pt-0">
+          <div key={at} className="prompt-in flex items-center gap-3">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground lg:h-14 lg:w-14"><Icon className="h-6 w-6 lg:h-7 lg:w-7" aria-hidden /></span>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-balance font-display text-[23px] font-bold leading-[1.05] lg:text-3xl">{questionText(step, locale)}</h2>
+              {/* What is wrong with the last pick takes the place of the hint, so nothing moves. */}
+              <div role="status" className="mt-1 flex min-h-9 items-center lg:mt-2">
+                {miss && !answered
+                  ? <p key={miss.cca3} className="dock-in text-[13px] font-semibold leading-snug text-danger lg:text-sm">{mismatchFact(miss, step.relation, locale)}</p>
+                  : <div className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground lg:text-base">{de ? "Anschluss an" : "Connects to"}<span className="flex items-center gap-1.5 font-bold text-foreground"><BoxFlag code={step.anchor.flag} width={24} height={18} className="rounded-[3px]" />{name(step.anchor)}</span></div>}
+              </div>
             </div>
           </div>
-        </div>
 
-        <motion.section
-          key={stepIndex}
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="relative overflow-hidden rounded-3xl border border-primary/20 bg-card p-5 shadow-xl shadow-primary/5"
-        >
-          <div className="pointer-events-none absolute -right-14 -top-14 h-44 w-44 rounded-full border border-primary/10 shadow-[0_0_0_24px_rgba(59,130,246,.03),0_0_0_48px_rgba(16,185,129,.03)]" />
-          <div className="relative flex items-start gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-              <RelationIcon className="h-6 w-6" />
+          {/* As high as the result on a phone: the chain keeps its place when that comes up. */}
+          <div className="grid max-lg:min-h-[13.2rem] max-lg:[&>*]:[grid-area:1/1] lg:gap-4">
+            <div role="group" aria-label={de ? "Antworten" : "Answers"} className={cn("grid auto-rows-fr grid-cols-2 gap-2 lg:grid-cols-1", step.candidates.length === 3 && "grid-cols-1", answered && "max-lg:invisible")}>
+              {step.candidates.map((candidate, index) => {
+                const out = wrong.includes(candidate), right = answered === "good" && candidate === step.answer;
+                return (
+                  <button
+                    key={candidate.cca3} type="button" disabled={answered !== null || out} onClick={() => choose(candidate)}
+                    className={cn(tileClass(right ? "right" : out ? (trying === candidate ? "wrong" : "rest") : answered ? "rest" : "open"), odd && step.candidates.length > 3 && index === step.candidates.length - 1 && "max-lg:col-span-2 max-lg:justify-self-center max-lg:w-[calc(50%-4px)]", step.candidates.length > 4 && "lg:min-h-12 lg:py-1.5")}
+                  >
+                    <KeyHint index={index} plain={right || (out && trying === candidate)} />
+                    <BoxFlag code={candidate.flag} width={40} height={30} />
+                    <span className={cn("min-w-0 flex-1 hyphens-auto break-words", out && trying !== candidate && "line-through")}>{name(candidate)}</span>
+                  </button>
+                );
+              })}
             </div>
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">
-                {t("connections.step", { current: stepIndex + 1, total: puzzle.steps.length })}
-              </p>
-              <h1 className="mt-1 text-xl font-extrabold leading-tight sm:text-2xl">
-                {t(`connections.relation.${step.relation}`)}
-              </h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {t("connections.from", { country: countryName(step.anchor, locale) })}
-              </p>
-            </div>
+            {/* A tall result covers the question on a phone instead of pushing the chain; on a wide screen its place is kept free. */}
+            <div className="max-lg:flex max-lg:h-0 max-lg:flex-col max-lg:justify-end max-lg:self-end lg:min-h-[14.6rem]">{answered && (
+              <AnswerDock
+                key={at} className="max-lg:shrink-0" good={answered === "good"} title={answered === "lost" ? (de ? "Keine Leben mehr" : "Out of lives") : undefined}
+                answer={name(step.answer)} flag={step.answer.flag} place={step.answer} points={answered === "good" ? earned : undefined} streak={streak} last={answered === "lost" || at + 1 >= todo.length} onNext={next}
+              >
+                <p>{linkFact(step, locale)}</p>
+              </AnswerDock>
+            )}</div>
           </div>
-        </motion.section>
-
-        <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {step.candidates.map((candidate, index) => {
-            const isWrong = wrong.has(candidate.cca3);
-            const isCorrect = locked && candidate.cca3 === step.answer.cca3;
-            return (
-              <motion.button
-                key={`${stepIndex}-${candidate.cca3}`}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: isWrong ? 0.46 : 1, y: 0 }}
-                transition={{ delay: index * 0.045 }}
-                whileTap={{ scale: 0.98 }}
-                disabled={locked || isWrong}
-                onClick={() => choose(candidate.cca3)}
-                className={cn(
-                  "flex min-h-16 items-center gap-3 rounded-2xl border-2 bg-card px-4 py-3 text-left shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  isCorrect ? "border-success bg-success/10" : isWrong ? "animate-shake border-danger/50" : "border-border hover:border-primary/50 hover:bg-primary/5"
-                )}
-              >
-                <FlagImage code={candidate.flag} alt="" hideText className="aspect-[4/3] w-11 shrink-0 shadow" />
-                <span className="font-bold">{countryName(candidate, locale)}</span>
-                <ArrowRight className="ml-auto h-4 w-4 text-muted-foreground" />
-              </motion.button>
-            );
-          })}
         </div>
-
-        <div className="mt-4 min-h-12" aria-live="polite">
-          <AnimatePresence mode="wait">
-            {feedback && (
-              <motion.div
-                key={feedback}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                className={cn(
-                  "flex items-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold",
-                  locked && (practice || energy > 0) ? "border-success/30 bg-success/10 text-success" : "border-danger/30 bg-danger/10 text-danger"
-                )}
-              >
-                <Shield className="h-4 w-4 shrink-0" /> {feedback}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-        {locked && <Button ref={nextRef} className="mb-2 mt-3 scroll-mb-4 h-auto min-h-12 w-full gap-2 py-3" onClick={next}>{(!practice && energy <= 0) || stepIndex + 1 >= puzzle.steps.length ? (locale === "de" ? "Ergebnis ansehen" : "View results") : t("common.next")}<ArrowRight className="h-4 w-4" aria-hidden /></Button>}
-      </main>
+      </div>
     </div>
   );
 }

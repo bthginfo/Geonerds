@@ -29,7 +29,7 @@ describe("badge metadata integrity", () => {
   it("has stable unique ids and valid derived metadata", () => {
     expect(new Set(BADGES.map((badge) => badge.id)).size).toBe(BADGES.length);
     for (const badge of BADGES) {
-      expect(["journey", "skill", "mastery", "collection", "challenge"]).toContain(badgeCategory(badge));
+      expect(["journey", "games", "challenge", "collection"]).toContain(badgeCategory(badge));
       expect(["bronze", "silver", "gold", "mythic"]).toContain(badgeTier(badge));
     }
   });

@@ -1,9 +1,11 @@
 import type { Country, Difficulty, Locale } from "@/lib/types";
-import { COUNTRIES, getCountryByCca3, countryName } from "@/data/countries";
+import { COUNTRIES, getCountryByCca3, countryName, poolForDifficulty } from "@/data/countries";
 import { capitalLabel } from "@/games/aliases";
 import { sample, shuffle } from "@/lib/utils";
 import { inSubregion, regionLabel } from "@/lib/regions";
-import { hasDisputedNeighbourCount, landNeighbourCount } from "@/games/round-utils";
+import { metricValue, type Metric } from "@/games/higher-lower/pairs";
+import { pickFresh, type Recent } from "@/games/recent";
+import { crossesEquator, hasDisputedNeighbourCount, landNeighbourCount, secondRegion } from "@/games/round-utils";
 
 export interface Theme {
   id: string;
@@ -11,7 +13,13 @@ export interface Theme {
   targets: string[]; // cca3 codes that match
 }
 
-const HUB_COUNTRIES = ["DEU", "BRA", "CHN", "RUS", "FRA", "TUR", "ZAF", "SAU", "THA", "POL", "IND", "IRN", "COD", "AUT", "ARG", "HUN"];
+const HUB_COUNTRIES = [
+  "DEU", "BRA", "CHN", "RUS", "FRA", "TUR", "ZAF", "SAU", "THA", "POL", "IND", "IRN", "COD", "AUT", "ARG", "HUN",
+  "CHE", "ITA", "UKR", "SRB", "COL", "PER", "KEN", "TZA", "ETH", "MLI", "KAZ", "AFG", "LAO", "MMR",
+];
+
+/** "von Deutschland", but "der Schweiz". */
+const OF_DE: Record<string, string> = { TUR: "der Türkei", CHE: "der Schweiz", UKR: "der Ukraine", IRN: "des Iran", COD: "der Dem. Rep. Kongo" };
 
 /** National official status only. The dataset also lists regional and widely spoken languages. */
 const LANGUAGE_GROUPS: { id: string; en: string; de: string; codes: string[] }[] = [
@@ -35,7 +43,7 @@ function t(locale: Locale, en: string, de: string): string {
 /** Build a pool of themes whose answer set size fits the difficulty, then sample `count`.
  *  `mode` matters: country-name letter themes are trivial in choice mode (you just
  *  read the first letter off the chips), so they're typing-only. */
-export function generateThemes(difficulty: Difficulty, locale: Locale, count: number, mode: "choice" | "type" = "choice", random: () => number = Math.random): Theme[] {
+export function generateThemes(difficulty: Difficulty, locale: Locale, count: number, mode: "choice" | "type" = "choice", random: () => number = Math.random, recent?: Recent): Theme[] {
   // Difficulty limits the size of a complete answer set, never its truth.
   // A valid neighbour/language answer must not disappear because it is obscure.
   const pool = COUNTRIES;
@@ -122,7 +130,7 @@ export function generateThemes(difficulty: Difficulty, locale: Locale, count: nu
     if (!country) continue;
     add(
       `borders-${hub}`,
-      t(locale, `Countries bordering ${countryName(country, "en")}`, `Nachbarländer von ${countryName(country, "de")}`),
+      t(locale, `Countries bordering ${countryName(country, "en")}`, `Nachbarländer ${OF_DE[hub] ?? `von ${countryName(country, "de")}`}`),
       country.borders
     );
   }
@@ -148,8 +156,10 @@ export function generateThemes(difficulty: Difficulty, locale: Locale, count: nu
   add("mostborders", t(locale, "Countries with 8+ land borders", "Länder mit mindestens 8 Landgrenzen"), pool.filter((c) => landNeighbourCount(c) >= 8).map((c) => c.cca3));
 
   // Name-pattern & attribute themes.
-  const stans = pool.filter((c) => /stan$/i.test(countryName(c, "en"))).map((c) => c.cca3);
-  add("stans", t(locale, "Countries ending in “-stan”", "Länder, die auf „-stan“ enden"), stans);
+  if (mode === "type") {
+    const stans = pool.filter((c) => /stan$/i.test(countryName(c, "en"))).map((c) => c.cca3);
+    add("stans", t(locale, "Countries ending in “-stan”", "Länder, die auf „-stan“ enden"), stans);
+  }
 
   const euro = pool.filter((c) => c.currencies.includes("Euro")).map((c) => c.cca3);
   add("euro", t(locale, "Countries that use the Euro", "Länder, die den Euro nutzen"), euro);
@@ -176,7 +186,7 @@ export function generateThemes(difficulty: Difficulty, locale: Locale, count: nu
 
     // Most neighbours.
     const mostNb = pool.filter((c) => landNeighbourCount(c) >= 6).map((c) => c.cca3);
-    add("manyNeighbours", t(locale, "Countries with 6+ neighbours", "Länder mit 6+ Nachbarn"), mostNb);
+    add("manyNeighbours", t(locale, "Countries with 6+ neighbours", "Länder mit mindestens 6 Nachbarn"), mostNb);
   }
 
   // Complete geographic groups, rather than a few hand-picked example answers.
@@ -192,10 +202,17 @@ export function generateThemes(difficulty: Difficulty, locale: Locale, count: nu
     { id: "caribbean-islands", en: "Sovereign island states in the Caribbean region", de: "Souveräne Inselstaaten der Karibikregion", codes: ["ATG", "BHS", "BRB", "CUB", "DMA", "DOM", "GRD", "HTI", "JAM", "KNA", "LCA", "VCT", "TTO"] },
     { id: "north-africa-med", en: "African countries with a Mediterranean coast", de: "Afrikanische Länder mit Mittelmeerküste", codes: ["DZA", "EGY", "LBY", "MAR", "TUN"] },
     { id: "south-america-pacific", en: "South American countries with a Pacific coast", de: "Südamerikanische Länder mit Pazifikküste", codes: ["CHL", "COL", "ECU", "PER"] },
+    { id: "danube", en: "Countries on the Danube", de: "Länder an der Donau", codes: ["DEU", "AUT", "SVK", "HUN", "HRV", "SRB", "ROU", "BGR", "MDA", "UKR"] },
+    { id: "rhine", en: "Countries on the Rhine", de: "Länder am Rhein", codes: ["CHE", "LIE", "AUT", "DEU", "FRA", "NLD"] },
+    { id: "mekong", en: "Countries on the Mekong", de: "Länder am Mekong", codes: ["CHN", "MMR", "LAO", "THA", "KHM", "VNM"] },
+    { id: "alps", en: "The eight countries of the Alps", de: "Die acht Alpenstaaten", codes: ["AUT", "CHE", "DEU", "FRA", "ITA", "LIE", "MCO", "SVN"] },
+    { id: "nordic", en: "The five Nordic countries", de: "Die fünf nordischen Länder", codes: ["DNK", "FIN", "ISL", "NOR", "SWE"] },
+    { id: "g7", en: "The countries of the G7", de: "Die Staaten der G7", codes: ["CAN", "DEU", "FRA", "GBR", "ITA", "JPN", "USA"] },
+    { id: "equator", en: "Countries on both sides of the equator", de: "Länder auf beiden Seiten des Äquators", codes: COUNTRIES.filter(crossesEquator).map((c) => c.cca3) },
   ];
   for (const group of geographyGroups) add(`geo-${group.id}`, t(locale, group.en, group.de), group.codes);
 
-  // Unique by target signature, then sample.
+  // Unique by target signature, then fresh ones first.
   const seen = new Set<string>();
   const unique = shuffle(candidates, random).filter((th) => {
     const sig = [...th.targets].sort().join(",");
@@ -204,5 +221,76 @@ export function generateThemes(difficulty: Difficulty, locale: Locale, count: nu
     return true;
   });
 
-  return sample(unique, Math.min(count, unique.length), random);
+  if (count >= unique.length) return pickFresh(unique, themeKey, unique.length, random);
+  // Thirty "Neighbours of …" sets must not crowd out the rest: about a third of a run at most is of one kind.
+  const most = Math.max(2, Math.ceil(count * 0.3)), used = new Map<string, number>();
+  const mixed = unique.filter((theme) => { const kind = themeFamily(theme.id), n = used.get(kind) ?? 0; used.set(kind, n + 1); return n < most * 2; });
+  const picked: Theme[] = [];
+  used.clear();
+  for (const theme of [...pickFresh(mixed, themeKey, Math.min(count * 2, mixed.length), random, recent), ...mixed]) {
+    const kind = themeFamily(theme.id), n = used.get(kind) ?? 0;
+    if (picked.length >= count || picked.includes(theme) || n >= most) continue;
+    used.set(kind, n + 1);
+    picked.push(theme);
+  }
+  return picked;
+}
+
+export const themeKey = (theme: Theme) => theme.id;
+
+/** "borders-DEU" and "borders-FRA" are the same kind of question. */
+export function themeFamily(id: string): string {
+  return RANKINGS[id] || id === "over100m" || id === "micro" ? "ranking" : /neighbours$/i.test(id) || id === "mostborders" || id.startsWith("neighbour-count") ? "count" : id.split("-")[0];
+}
+
+/** Lists by size: the metric, and whether the largest or the smallest come first. */
+export const RANKINGS: Record<string, { metric: Metric; ascending?: boolean } | undefined> = {
+  largest: { metric: "area" }, populous: { metric: "population" }, gdp: { metric: "gdp" }, dense: { metric: "density" }, smallest: { metric: "area", ascending: true },
+};
+const THRESHOLDS: Record<string, { metric: Metric; limit: number; above: boolean } | undefined> = {
+  over100m: { metric: "population", limit: 1e8, above: true }, micro: { metric: "area", limit: 1000, above: false },
+};
+
+/** Which continent a set is about, if any. */
+export function themeRegion(id: string): string | undefined {
+  return /^(?:landlocked|no-borders|neighbour-count)-([A-Za-z]+)/.exec(id)?.[1];
+}
+
+/** A country that also counts as part of the asked continent: a wrong pick, but one nobody should pay for. */
+export function defensible(theme: Theme, country: Country): boolean {
+  const region = themeRegion(theme.id);
+  return Boolean(region) && secondRegion(country) === region;
+}
+
+/** Too close to the edge of a set to be a fair wrong answer. */
+function borderline(theme: Theme, country: Country): boolean {
+  if (defensible(theme, country) || theme.id === `borders-${country.cca3}`) return true;
+  if (/neighbour/i.test(theme.id) || theme.id === "mostborders") return hasDisputedNeighbourCount(country);
+  const threshold = THRESHOLDS[theme.id], ranking = RANKINGS[theme.id];
+  if (threshold) { const value = metricValue(country, threshold.metric); return threshold.above ? value > threshold.limit * 0.85 : value < threshold.limit * 1.15; }
+  if (!ranking) return false;
+  const last = metricValue(getCountryByCca3(theme.targets.at(-1)!)!, ranking.metric), value = metricValue(country, ranking.metric);
+  return ranking.ascending ? value < last * 1.15 : value > last * 0.85;
+}
+
+/** Wrong countries that look right: next in the ranking, across the border, the right letter in the wrong name. */
+function tempting(theme: Theme, locale: Locale): (country: Country) => boolean {
+  const ranking = RANKINGS[theme.id] ?? THRESHOLDS[theme.id];
+  if (ranking) {
+    const last = metricValue(getCountryByCca3(theme.targets.at(-1)!)!, ranking.metric), down = "above" in ranking ? ranking.above : !ranking.ascending;
+    return (country) => { const value = metricValue(country, ranking.metric); return down ? value > last * 0.25 : value < last * 6; };
+  }
+  if (theme.id.startsWith("capletter-")) return (country) => countryName(country, locale).toUpperCase().startsWith(theme.id.slice(10));
+  const targets = new Set(theme.targets), touching = new Set(theme.targets.flatMap((code) => getCountryByCca3(code)?.borders ?? []));
+  const subregions = new Set(theme.targets.map((code) => getCountryByCca3(code)?.subregion)), region = themeRegion(theme.id);
+  return (country) => !targets.has(country.cca3) && (region ? country.region === region : touching.has(country.cca3) || subregions.has(country.subregion));
+}
+
+/** The countries on the board that do not belong to the set. */
+export function decoys(theme: Theme, difficulty: Difficulty, locale: Locale, random: () => number): string[] {
+  const wanted = Math.min(10, Math.max(6, theme.targets.length)), tempts = tempting(theme, locale);
+  const pool = poolForDifficulty(difficulty).filter((country) => !theme.targets.includes(country.cca3) && !borderline(theme, country));
+  const picked = sample(pool.filter(tempts), Math.round(wanted * 0.7), random);
+  picked.push(...sample(pool.filter((country) => !picked.includes(country)), wanted - picked.length, random));
+  return picked.map((country) => country.cca3);
 }

@@ -49,6 +49,14 @@ describe("sleigh flight", () => {
     const hasty = fly(new SleighSim(world, "hard", "hasty"), (sim) => { if (gapTo(world, sim.wish.cca3, sim) > 5) sim.drop(); });
     expect(hasty.wishes.some((w) => w.good)).toBe(false);
   });
+  it("flies only to the wanted countries when practising them", () => {
+    // Germany is too small for the easy level, so it can never have been missed there.
+    const wanted = new Set(["FRA", "ESP", "TUR", "AUS", "DEU"]);
+    const sim = fly(new SleighSim(world, "easy", "again", wanted), good);
+    expect(sim.over).toBe(true);
+    expect(sim.wishes.map((w) => w.cca3).sort()).toEqual(["AUS", "ESP", "FRA", "TUR"]);
+    expect(sim.wishes.every((w) => w.good)).toBe(true);
+  });
   it("deals the same wishes for the same seed and only names real countries", () => {
     const list = (seed: string) => fly(new SleighSim(world, "easy", seed), good).wishes.map((w) => w.cca3);
     expect(list("a")).toEqual(list("a"));

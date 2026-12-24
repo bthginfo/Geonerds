@@ -2,6 +2,7 @@ import ratios from "@/data/flag-ratios.json";
 import type { Country, Difficulty } from "@/lib/types";
 import { seededShuffle } from "@/lib/random";
 import { DIFFICULTY_MULTIPLIER } from "@/lib/scoring";
+import { flagDistance } from "@/games/flag-scratch/generator";
 
 export interface MosaicRound {
   answer: Country;
@@ -27,14 +28,19 @@ export function revealNextTiles(revealed: ReadonlySet<number>, order: readonly n
   return result;
 }
 
-export function buildMosaicRounds(pool: readonly Country[], difficulty: Difficulty, count: number, seed: string): MosaicRound[] {
+/** With `alike`, medium and hard offer flags in similar colours: a red corner alone no longer settles it. */
+export function buildMosaicRounds(pool: readonly Country[], difficulty: Difficulty, count: number, seed: string, alike = false): MosaicRound[] {
   const trueRatios = ratios as Record<string, number>;
   const usable = pool.filter((country) => Number.isFinite(trueRatios[country.flag]));
   const answers = seededShuffle(usable, `${seed}:flag-mosaic:targets`).slice(0, count === 0 ? usable.length : count);
   return answers.map((answer) => {
     const { columns, rows } = mosaicDimensions(trueRatios[answer.flag]);
     const decoys = seededShuffle(usable.filter((country) => country.cca3 !== answer.cca3), `${seed}:flag-mosaic:${answer.cca3}:decoys`);
-    if (difficulty === "hard") decoys.sort((a, b) => Number(b.region === answer.region) - Number(a.region === answer.region));
+    if (alike && difficulty !== "easy") {
+      const distance = new Map(decoys.map((country) => [country.cca3, flagDistance(answer.flag, country.flag)]));
+      const near = [...decoys].sort((a, b) => distance.get(a.cca3)! - distance.get(b.cca3)!).slice(0, difficulty === "hard" ? 6 : 16);
+      decoys.splice(0, decoys.length, ...decoys.filter((country) => near.includes(country)));
+    } else if (difficulty === "hard") decoys.sort((a, b) => Number(b.region === answer.region) - Number(a.region === answer.region));
     return {
       answer,
       options: seededShuffle([answer, ...decoys.slice(0, 3)], `${seed}:flag-mosaic:${answer.cca3}:options`),

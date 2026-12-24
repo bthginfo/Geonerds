@@ -16,7 +16,7 @@ export const COUNTRY_FACTS: Record<string, Fact[]> = {
   ],
   ITA: [
     { en: "Venice and its lagoon are a UNESCO World Heritage site in Italy.", de: "Venedig und seine Lagune sind eine UNESCO-Welterbestätte in Italien." },
-    { en: "Rome is older than Italy itself — the city is over 2,700 years old.", de: "Rom ist älter als Italien selbst – die Stadt ist über 2.700 Jahre alt." },
+    { en: "Rome is older than Italy itself: the city is over 2,700 years old.", de: "Rom ist älter als Italien selbst: Die Stadt ist über 2.700 Jahre alt." },
   ],
   ESP: [
     { en: "Construction of Barcelona's Sagrada Família began in 1882.", de: "Der Bau der Sagrada Família in Barcelona begann 1882." },
@@ -55,7 +55,7 @@ export const COUNTRY_FACTS: Record<string, Fact[]> = {
     { en: "The Celsius scale is named after Swedish astronomer Anders Celsius.", de: "Die Celsius-Skala ist nach dem schwedischen Astronomen Anders Celsius benannt." },
   ],
   FIN: [
-    { en: "Finland has around 3 million saunas — almost one per household.", de: "Finnland hat rund 3 Mio. Saunen – fast eine pro Haushalt." },
+    { en: "Finland has around 3 million saunas, almost one per household.", de: "Finnland hat rund 3 Mio. Saunen, fast eine pro Haushalt." },
     { en: "The sea fortress of Suomenlinna is a UNESCO World Heritage site near Helsinki.", de: "Die Seefestung Suomenlinna bei Helsinki gehört zum UNESCO-Welterbe." },
   ],
   ISL: [
@@ -92,7 +92,7 @@ export const COUNTRY_FACTS: Record<string, Fact[]> = {
     { en: "Its coastline is the longest of any country on Earth.", de: "Seine Küste ist die längste aller Länder der Welt." },
   ],
   MEX: [
-    { en: "Mexico City is slowly sinking — up to 50 cm a year in places.", de: "Mexiko-Stadt sinkt langsam ab – stellenweise bis zu 50 cm pro Jahr." },
+    { en: "Mexico City is slowly sinking, in places by up to 50 cm a year.", de: "Mexiko-Stadt sinkt langsam ab, stellenweise um bis zu 50 cm pro Jahr." },
     { en: "Chichén Itzá is a UNESCO-listed Maya city on Mexico's Yucatán Peninsula.", de: "Chichén Itzá ist eine UNESCO-gelistete Maya-Stadt auf Mexikos Halbinsel Yucatán." },
   ],
   BRA: [
@@ -250,7 +250,7 @@ export const COUNTRY_FACTS: Record<string, Fact[]> = {
   ],
   ROU: [{ en: "Romania is home to Europe's heaviest building, its Palace of Parliament.", de: "In Rumänien steht Europas schwerstes Gebäude, der Parlamentspalast." }],
   UKR: [{ en: "Ukraine is the largest country located entirely within Europe.", de: "Die Ukraine ist das größte vollständig in Europa liegende Land." }],
-  HRV: [{ en: "The necktie originated in Croatia — 'cravat' comes from 'Croat'.", de: "Die Krawatte stammt aus Kroatien – „Cravate“ kommt von „Kroate“." }],
+  HRV: [{ en: "The necktie originated in Croatia: the word “cravat” comes from “Croat”.", de: "Die Krawatte stammt aus Kroatien: Ihr Name kommt von „Kroate“." }],
   SRB: [{ en: "Serbia's Belgrade is one of Europe's oldest continuously inhabited cities.", de: "Serbiens Belgrad ist eine der am längsten durchgehend bewohnten Städte Europas." }],
   BGR: [{ en: "Bulgaria is the world's leading producer of rose oil for perfume.", de: "Bulgarien ist der weltweit führende Produzent von Rosenöl für Parfüm." }],
   SVK: [{ en: "Slovakia has more castles and chateaux per capita than any country.", de: "Die Slowakei hat pro Kopf mehr Burgen und Schlösser als jedes andere Land." }],
@@ -307,7 +307,7 @@ export const COUNTRY_FACTS: Record<string, Fact[]> = {
 
   // ── Oceania ──
   FJI: [{ en: "Fiji is made up of more than 330 islands.", de: "Fidschi besteht aus mehr als 330 Inseln." }],
-  PNG: [{ en: "Papua New Guinea has over 800 languages — the most of any country.", de: "Papua-Neuguinea hat über 800 Sprachen – die meisten aller Länder." }],
+  PNG: [{ en: "Papua New Guinea has over 800 languages, the most of any country.", de: "Papua-Neuguinea hat über 800 Sprachen, so viele wie kein anderes Land." }],
 };
 
 export function hasFacts(cca3: string): boolean {

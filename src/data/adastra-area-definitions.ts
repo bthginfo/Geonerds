@@ -23,7 +23,7 @@ export const NIGHT_AREA_DEFINITIONS: readonly NightCity[] = [
       "de": "Westliches Nordamerika / Pazifikküste"
     },
     "clue": {
-      "en": "Look for several bright urban centers wrapping around a large dark bay, with more towns beyond the hills.",
+      "en": "Look for several bright urban centres wrapping around a large dark bay, with more towns beyond the hills.",
       "de": "Achte auf mehrere helle Stadtkerne um eine große dunkle Bucht und weitere Städte jenseits der Hügel."
     },
     "explanation": {
@@ -61,7 +61,7 @@ export const NIGHT_AREA_DEFINITIONS: readonly NightCity[] = [
       "de": "Ostasien / Pazifikküste"
     },
     "clue": {
-      "en": "A very large connected urban glow follows a bay; look for port districts and separate bright suburban centers.",
+      "en": "A very large connected urban glow follows a bay; look for port districts and separate bright suburban centres.",
       "de": "Ein sehr großes zusammenhängendes Lichterfeld folgt einer Bucht. Suche Hafenbereiche und mehrere helle Vorstadtkerne."
     },
     "explanation": {
@@ -97,7 +97,7 @@ export const NIGHT_AREA_DEFINITIONS: readonly NightCity[] = [
       "de": "Östliches Nordamerika / Atlantikküste"
     },
     "clue": {
-      "en": "Look for two large neighboring urban clusters, each with branching roads and extensive suburbs.",
+      "en": "Look for two large neighbouring urban clusters, each with branching roads and extensive suburbs.",
       "de": "Achte auf zwei große benachbarte Lichterfelder mit verzweigten Straßen und ausgedehnten Vororten."
     },
     "explanation": {
@@ -137,7 +137,7 @@ export const NIGHT_AREA_DEFINITIONS: readonly NightCity[] = [
       "de": "Nordöstliches Nordamerika / Atlantikküste"
     },
     "clue": {
-      "en": "Follow the dark coastal water and river, then notice how the lights spread far beyond one compact city center.",
+      "en": "Follow the dark coastal water and river, then notice how the lights spread far beyond one compact city centre.",
       "de": "Folge dem dunklen Küstenwasser und dem Fluss. Die Lichter reichen weit über einen kompakten Stadtkern hinaus."
     },
     "explanation": {
@@ -673,7 +673,7 @@ export const NIGHT_AREA_DEFINITIONS: readonly NightCity[] = [
       "de": "Ostasien / Halbinsel"
     },
     "clue": {
-      "en": "A densely lit part of the peninsula contrasts sharply with a much darker neighboring land area. Do not mistake all that darkness for sea.",
+      "en": "A densely lit part of the peninsula contrasts sharply with a much darker neighbouring land area. Do not mistake all that darkness for sea.",
       "de": "Ein dicht beleuchteter Teil der Halbinsel steht in starkem Kontrast zu einem dunkleren benachbarten Landgebiet. Nicht jede dunkle Fläche ist Meer."
     },
     "explanation": {

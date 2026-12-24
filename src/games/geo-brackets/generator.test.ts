@@ -14,6 +14,7 @@ import {
   chainNames,
   countryOf,
   cluePrompt,
+  explainMiss,
   flattenClues,
   generatePuzzle,
   groupMembers,
@@ -23,6 +24,7 @@ import {
   regionIdOf,
   renderSentence,
   segmentText,
+  sentenceStops,
   shareGrid,
   solvableClues,
   entityName,
@@ -221,6 +223,45 @@ describe("Geo Brackets generator", () => {
         }
       }
     }
+  });
+
+  it("splits the sentence into one stop per chain without losing a word", () => {
+    for (const difficulty of DIFFICULTIES) {
+      for (const seed of SEEDS.slice(0, 80)) {
+        const puzzle = generatePuzzle(seed, difficulty);
+        for (const locale of LOCALES) {
+          for (const solved of [new Set<string>(), new Set(puzzle.clues.map((clue) => clue.id))]) {
+            const segments = renderSentence(puzzle, locale, strictT(locale), solved);
+            const stops = sentenceStops(segments);
+            expect(stops.map((stop) => "id" in stop.segment && stop.segment.id)).toEqual(puzzle.chains.map((top) => top.id));
+            expect(stops.map((stop) => `${stop.lead} ${segmentText([stop.segment])}${stop.tail}`.trim()).join(" ")).toBe(segmentText(segments));
+          }
+        }
+      }
+    }
+  });
+
+  it("says why a wrong answer does not fit", () => {
+    const clue = (relation: Clue["relation"], input: Entity, answer: Entity): Clue => ({ id: "a", relation, input, answer, accepted: [], chain: 0 });
+    const cca3 = (code: string): Entity => ({ kind: "country", cca3: code });
+    const neighbor = clue("largestNeighbor", cca3("ITA"), cca3("FRA"));
+    expect(explainMiss("Österreich", neighbor)).toBe("neighbor");
+    expect(explainMiss("Spain", neighbor)).toBe("notNeighbor");
+    expect(explainMiss("Italien", neighbor)).toBe("given");
+    expect(explainMiss("Paris", neighbor)).toBe("wantCountry");
+    expect(explainMiss("Europa", neighbor)).toBe("wantCountry");
+    expect(explainMiss("Atlantis", neighbor)).toBe("unknown");
+    const continent = clue("regionOf", cca3("PER"), { kind: "region", region: "americas" });
+    expect(explainMiss("Peru", continent)).toBe("wantContinent");
+    expect(explainMiss("Afrika", continent)).toBe("unknown");
+    const inside = clue("populousIn", { kind: "region", region: "africa" }, cca3("NGA"));
+    expect(explainMiss("Ägypten", inside)).toBe("inRegion");
+    expect(explainMiss("Germany", inside)).toBe("notInRegion");
+    const capital = clue("capitalOf", cca3("CHN"), { kind: "capital", cca3: "CHN" });
+    expect(explainMiss("China", capital)).toBe("wantCapital");
+    expect(explainMiss("Tokio", capital)).toBe("otherCapital");
+    expect(explainMiss("Luxemburg", capital)).toBe("otherCapital");
+    expect(explainMiss("Kenya", clue("countryOfCapital", { kind: "capital", cca3: "MAR" }, cca3("MAR")))).toBe("otherCountry");
   });
 
   it("generates quickly", () => {

@@ -1,22 +1,27 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { motion } from "framer-motion";
-import { Crosshair, ArrowRight, RotateCcw } from "lucide-react";
+import { Building2, Check, Flag, Landmark } from "lucide-react";
 import type { Country } from "@/lib/types";
 import type { PlayHandlers } from "@/components/game/game-shell";
+import type { ReviewItem } from "@/components/game/review";
+import { usePracticeRounds } from "@/components/game/game-help";
+import { AnswerDock } from "@/components/game/answer-dock";
+import { FlagImage } from "@/components/flag-image";
 import { PinMap } from "@/components/map/pin-map";
+import { MapDock, MAP_DOCK_PX } from "@/components/map/map-dock";
 import { distanceToCountryKm, featuresByCcn3, type CountryFeature } from "@/lib/geo";
-import { GameTopBar, ScorePill, StreakPill, RoundPill, TimerPill } from "@/components/game/hud";
+import { GameTopBar, ProgressBar, ScorePill, StreakPill, RoundPill, TimerPill } from "@/components/game/hud";
 import { Compass } from "@/components/map/compass";
 import { Button } from "@/components/ui/button";
-import { getCountryByCca3, poolForDifficulty } from "@/data/countries";
+import { countryName, getCountryByCca3, poolForDifficulty } from "@/data/countries";
 import { placesForDifficulty } from "./places";
 import { BASE_POINTS, DIFFICULTY_MULTIPLIER } from "@/lib/scoring";
 import { capitalLabel } from "@/games/aliases";
+import { pickFresh } from "@/games/recent";
 import { haptic } from "@/lib/haptics";
 import { sound } from "@/lib/sound";
-import { haversineKm, formatNumber, sample, shuffle } from "@/lib/utils";
+import { cn, haversineKm, formatNumber, shuffle } from "@/lib/utils";
 import { useT } from "@/i18n/I18nProvider";
 import { GameLoadState } from "@/games/load-state";
 
@@ -31,7 +36,11 @@ interface Capital {
   lng: number;
 }
 
+type TargetKind = "country" | "capital" | "place";
+
 interface PinTarget {
+  key: string;
+  kind: TargetKind;
   /** Both languages: switching mid-run must not deal new targets. */
   label: { en: string; de: string };
   lng: number;
@@ -42,6 +51,13 @@ interface PinTarget {
   cca3?: string;
 }
 
+const KIND_ICON = { country: Flag, capital: Building2, place: Landmark } as const;
+const KIND_LABEL: Record<TargetKind, { en: string; de: string }> = {
+  country: { en: "Country", de: "Land" },
+  capital: { en: "Capital city", de: "Hauptstadt" },
+  place: { en: "Place", de: "Ort" },
+};
+
 /** German capital name where one exists; the map data only carries English names. */
 function capitalName(capital: Capital): string {
   const country = getCountryByCca3(capital.code);
@@ -49,8 +65,9 @@ function capitalName(capital: Capital): string {
   return german && german !== country.capital ? german : capital.en;
 }
 
-export function PinGame({ difficulty, roundCount, timed, practice, onFinish, onExit }: PlayHandlers) {
+export function PinGame({ difficulty, roundCount, timed, recent, practice, challenge, onFinish, onExit }: PlayHandlers) {
   const { t, locale } = useT();
+  const de = locale === "de";
   const [features, setFeatures] = useState<Map<string, CountryFeature> | null>(null);
   const [capitals, setCapitals] = useState<Capital[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -65,29 +82,28 @@ export function PinGame({ difficulty, roundCount, timed, practice, onFinish, onE
     return () => { active = false; };
   }, []);
 
-  const targets = useMemo<PinTarget[]>(() => {
+  const all = useMemo<PinTarget[]>(() => {
     if (!features || !capitals) return [];
     const pool = poolForDifficulty(difficulty);
     const poolCca3 = new Set(pool.map((c) => c.cca3));
 
     const countryPool: PinTarget[] = pool
       .filter((c): c is Country & { latlng: [number, number] } => !!c.latlng && !!c.ccn3 && features.has(String(c.ccn3)))
-      .map((c) => ({ label: c.name, lng: c.latlng[1], lat: c.latlng[0], ccn3: String(c.ccn3), cca3: c.cca3 }));
+      .map((c) => ({ key: `country:${c.cca3}`, kind: "country", label: c.name, lng: c.latlng[1], lat: c.latlng[0], ccn3: String(c.ccn3), cca3: c.cca3 }));
     const capitalPool: PinTarget[] = capitals
       .filter((cap) => poolCca3.has(cap.code))
-      .map((cap) => ({ label: { en: cap.en, de: capitalName(cap) }, lng: cap.lng, lat: cap.lat, cca3: cap.code }));
-    const placePool: PinTarget[] = placesForDifficulty(difficulty).map((p) => ({ label: { en: p.en, de: p.de }, lng: p.lng, lat: p.lat }));
+      .map((cap) => ({ key: `capital:${cap.code}`, kind: "capital", label: { en: cap.en, de: capitalName(cap) }, lng: cap.lng, lat: cap.lat, cca3: cap.code }));
+    const placePool: PinTarget[] = placesForDifficulty(difficulty).map((p) => ({ key: `place:${p.en}`, kind: "place", label: { en: p.en, de: p.de }, lng: p.lng, lat: p.lat }));
 
     if (roundCount === 0) return shuffle([...countryPool, ...capitalPool, ...placePool]);
-    const count = roundCount;
+    const take = (list: PinTarget[], count: number) => pickFresh(list, (target) => target.key, count, Math.random, recent);
     // Blend ~40% countries, ~30% capitals, ~30% cities/landmarks.
-    const capCount = Math.min(capitalPool.length, Math.round(count * 0.3));
-    const placeCount = Math.min(placePool.length, Math.round(count * 0.3));
-    const caps = sample(capitalPool, capCount);
-    const places = sample(placePool, placeCount);
-    const countries = sample(countryPool, Math.max(0, count - caps.length - places.length));
+    const caps = take(capitalPool, Math.min(capitalPool.length, Math.round(roundCount * 0.3)));
+    const places = take(placePool, Math.min(placePool.length, Math.round(roundCount * 0.3)));
+    const countries = take(countryPool, Math.max(0, roundCount - caps.length - places.length));
     return shuffle([...countries, ...caps, ...places]);
-  }, [difficulty, roundCount, features, capitals]);
+  }, [difficulty, roundCount, features, capitals, recent]);
+  const targets = usePracticeRounds(all, (target) => target.key);
 
   const total = targets.length;
   const budget = total * PER_ROUND_BUDGET_MS;
@@ -101,6 +117,7 @@ export function PinGame({ difficulty, roundCount, timed, practice, onFinish, onE
   const [streak, setStreak] = useState(0);
   const [resetSignal, setResetSignal] = useState(0);
   const [timeLeft, setTimeLeft] = useState(budget);
+  const [results, setResults] = useState<{ target: PinTarget; km: number }[]>([]);
 
   const startRef = useRef(Date.now());
   const scoreRef = useRef(0);
@@ -109,6 +126,7 @@ export function PinGame({ difficulty, roundCount, timed, practice, onFinish, onE
   const bestRef = useRef(0);
   const finishedRef = useRef(false);
   const hitsRef = useRef<string[]>([]);
+  const reviewRef = useRef<ReviewItem[]>([]);
   const answerLockRef = useRef(false);
   const nextLockRef = useRef(false);
   useEffect(() => { nextLockRef.current = false; }, [idx]);
@@ -128,6 +146,8 @@ export function PinGame({ difficulty, roundCount, timed, practice, onFinish, onE
       durationMs: Date.now() - startRef.current,
       mode: "pin",
       countryHits: hitsRef.current,
+      marks: reviewRef.current.map((item) => item.good),
+      review: reviewRef.current,
     });
   }
 
@@ -149,6 +169,10 @@ export function PinGame({ difficulty, roundCount, timed, practice, onFinish, onE
 
   if (loadFailed || !features || !capitals || !target || !targetLngLat) return <GameLoadState onExit={onExit} failed={loadFailed} empty={!!features && !!capitals && !target} />;
 
+  const country = target.cca3 ? getCountryByCca3(target.cca3) : undefined;
+  const bullseye = distKm < 1;
+  const away = bullseye ? (de ? "Volltreffer!" : "Bullseye!") : t("pin.away", { km: formatNumber(distKm, locale) });
+
   function confirm() {
     if (revealed || answerLockRef.current || finishedRef.current || !pin || !targetLngLat) return;
     answerLockRef.current = true;
@@ -166,7 +190,13 @@ export function PinGame({ difficulty, roundCount, timed, practice, onFinish, onE
     scoreRef.current += points;
     setScore((s) => s + points);
     setEarned(points);
-    if (dist <= GOOD_DIST) {
+    setResults((list) => [...list, { target, km: dist }]);
+    const good = dist <= GOOD_DIST;
+    reviewRef.current.push({
+      key: target.key, good, answer: target.label[locale], flag: country?.flag,
+      subject: dist < 1 ? (de ? "Volltreffer" : "bullseye") : `${formatNumber(dist, locale)} km`,
+    });
+    if (good) {
       sound.correct();
       haptic.success();
       if (target.cca3) hitsRef.current.push(target.cca3);
@@ -197,53 +227,71 @@ export function PinGame({ difficulty, roundCount, timed, practice, onFinish, onE
     setResetSignal((s) => s + 1);
   }
 
+  const Icon = KIND_ICON[target.kind];
   return (
     <div className="flex flex-1 flex-col">
-      <GameTopBar title={t("games.pin.name")} onExit={onExit}>
+      <GameTopBar title={t("games.pin.name")} onExit={onExit} leave={{ done: results.length, total, practice, challenge, onFinish: doFinish }}>
+        <RoundPill current={idx + 1} total={total} />
         {!practice && <StreakPill value={streak} />}
+        {timed && <TimerPill ms={timeLeft} danger={timeLeft < 10000} />}
         {!practice && <ScorePill value={score} />}
-        {timed ? <TimerPill ms={timeLeft} danger={timeLeft < 10000} /> : <RoundPill current={idx + 1} total={total} />}
       </GameTopBar>
+      <ProgressBar value={results.length / total} />
 
-      <div className="mx-auto flex w-full max-w-3xl items-center gap-3 px-4 py-3">
-        <Crosshair className="h-6 w-6 shrink-0 text-primary" />
-        <div className="min-w-0 flex-1">
-          <div className="text-lg font-bold leading-snug">{t("mapclick.prompt", { country: target.label[locale] })}</div>
-          <div role="status" className={`min-h-5 text-sm ${revealed ? "font-bold" : "text-muted-foreground"} ${revealed && distKm <= GOOD_DIST ? "text-success" : ""}`}>
-            {!revealed ? (pin ? (locale === "de" ? "Zum Verschieben erneut tippen oder bestätigen" : "Tap again to move it, or confirm") : t("pin.tapToPlace"))
-              : <>{distKm < 1 ? (locale === "de" ? "Volltreffer!" : "Bullseye!") : t("pin.away", { km: formatNumber(distKm, locale) })}{!practice && earned > 0 && <> · +{formatNumber(earned, locale)}</>}</>}
+      <div className="map-stage">
+        <div className="area-head">
+          <div key={target.key} className="prompt-in mx-auto flex max-w-3xl items-center gap-3 lg:flex-col lg:items-start lg:gap-4">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground lg:h-16 lg:w-16"><Icon className="h-6 w-6 lg:h-8 lg:w-8" aria-hidden /></span>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-balance font-display text-[26px] font-bold leading-none lg:text-4xl">{target.label[locale]}</h2>
+              <p className="mt-1 text-sm leading-tight text-muted-foreground">{KIND_LABEL[target.kind][locale]}. {!pin ? t("pin.tapToPlace") : de ? "Tippe erneut, um ihn zu versetzen." : "Tap again to move it."}</p>
+            </div>
           </div>
         </div>
-        <Button variant="ghost" size="icon" aria-label={t("mapclick.reset")} onClick={() => setResetSignal((s) => s + 1)}>
-          <RotateCcw className="h-5 w-5" />
-        </Button>
-      </div>
 
-      <div className="relative min-h-[260px] flex-1 overflow-hidden bg-sky-50 dark:bg-slate-900/40">
-        <PinMap
-          onPin={(lng, lat) => setPin([lng, lat])}
-          userPin={pin}
-          target={revealed ? targetLngLat : null}
-          locked={revealed}
-          resetSignal={resetSignal}
-          fitPoints={revealed && pin ? [pin, targetLngLat] : null}
-        />
-        <Compass />
-      </div>
+        <div className="area-map map-sea">
+          <PinMap
+            onPin={(lng, lat) => setPin([lng, lat])}
+            userPin={pin}
+            target={revealed ? targetLngLat : null}
+            targetLabel={target.label[locale]}
+            lineLabel={bullseye ? undefined : `${formatNumber(distKm, locale)} km`}
+            locked={revealed}
+            resetSignal={resetSignal}
+            fitPoints={revealed && pin ? [pin, targetLngLat] : null}
+            bottomInset={revealed ? MAP_DOCK_PX : pin ? 72 : 0}
+          />
+          <Compass />
+          {pin && !revealed && (
+            <div className="dock-in absolute inset-x-4 bottom-[max(12px,env(safe-area-inset-bottom))] z-20 mx-auto max-w-sm">
+              <Button size="lg" className="w-full rounded-2xl shadow-xl" onClick={confirm}><Check className="h-5 w-5" strokeWidth={3} aria-hidden />{de ? "Hier ist es" : "It is here"}</Button>
+            </div>
+          )}
+          {revealed && (
+            <MapDock>
+              <AnswerDock
+                key={target.key} good={distKm <= GOOD_DIST} title={away} answer={target.label[locale]} flag={country?.flag}
+                points={practice ? 0 : earned} streak={streak} last={idx + 1 >= total} onNext={next}
+              >
+                {country && target.kind === "capital" && <p>{de ? `Hauptstadt von ${countryName(country, locale)}` : `Capital of ${countryName(country, locale)}`}</p>}
+              </AnswerDock>
+            </MapDock>
+          )}
+        </div>
 
-      <div className="mx-auto w-full max-w-md px-4 py-3">
-        {revealed ? (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-            <Button className="w-full gap-1.5" onClick={next}>
-              {idx + 1 >= total ? t("common.continue") : t("common.next")}
-              <ArrowRight className="h-4 w-4" />
-            </Button>
-          </motion.div>
-        ) : (
-          <Button className="w-full" disabled={!pin} onClick={confirm}>
-            {t("pin.confirm")}
-          </Button>
-        )}
+        <div className="area-panel hidden lg:block">
+          {results.length > 0 && (
+            <ol className="space-y-1.5">
+              {results.map((result) => (
+                <li key={result.target.key} className="flex items-center gap-3 rounded-xl bg-card px-3 py-2 text-sm shadow-sm ring-1 ring-inset ring-border/60">
+                  {result.target.cca3 && <FlagImage code={getCountryByCca3(result.target.cca3)!.flag} alt="" className="w-7 shrink-0 rounded-[3px]" />}
+                  <span className="min-w-0 flex-1 font-semibold leading-tight">{result.target.label[locale]}</span>
+                  <span className={cn("shrink-0 font-display text-base font-bold tabular-nums", result.km <= GOOD_DIST ? "text-success" : "text-danger")}>{result.km < 1 ? (de ? "Volltreffer" : "Bullseye") : `${formatNumber(result.km, locale)} km`}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
       </div>
     </div>
   );

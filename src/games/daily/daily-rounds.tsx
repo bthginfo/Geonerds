@@ -1,5 +1,6 @@
 import type { Country, Difficulty, Locale } from "@/lib/types";
-import { FlagImage } from "@/components/flag-image";
+import { CountrySign } from "@/components/game/country-sign";
+import { FitFlag } from "@/components/flag-image";
 import { poolForDifficulty, withCapital, countryName, getCountryByCca3 } from "@/data/countries";
 import { capitalLabel, capitalAccepted, countryAccepted } from "@/games/aliases";
 import { currencyLabel, simplifyCurrency } from "@/lib/currency";
@@ -7,7 +8,7 @@ import { canonicalLanguage, defensibleLanguages, languageLabel, officialLanguage
 import { crossesEquator, hasDisputedNeighbourCount, landNeighbourCount, secondRegion, withoutFlagTwin } from "@/games/round-utils";
 import { FACT_QUESTIONS } from "@/lib/fact-questions";
 import { DAILY_COUNT, WEEKLY_COUNT, mulberry32, seedFromKey, sampleWith, shuffleWith } from "@/lib/daily";
-import type { QuizRound } from "@/games/quiz-core";
+import type { QuizOption, QuizRound } from "@/games/quiz-core";
 
 type Builder = (answer: Country, pool: Country[], rng: () => number, locale: Locale, maxFactTier: 1 | 2 | 3) => QuizRound | null;
 
@@ -36,13 +37,10 @@ export function eligibleFactQuestions(pool: readonly Country[], maxTier: 1 | 2 |
   return FACT_QUESTIONS.filter((question) => question.tier <= maxTier && poolSet.has(question.cca3) && getCountryByCca3(question.cca3));
 }
 
-function opts(items: { id: string; label: string }[], rng: () => number) {
+function opts(items: QuizOption[], rng: () => number) {
   return shuffleWith(items, rng);
 }
 
-function Q({ children }: { children: React.ReactNode }) {
-  return <div className="text-center text-base font-semibold">{children}</div>;
-}
 function qt(locale: Locale, en: string, de: string) {
   return locale === "de" ? de : en;
 }
@@ -59,15 +57,22 @@ function regionLabel(r: string, locale: Locale) {
   return locale === "de" ? REGION_DE[r] ?? r : r;
 }
 
-function FlagQ({ a, locale, en, de }: { a: Country; locale: Locale; en: string; de: string }) {
-  return (
-    <div className="flex flex-col items-center gap-3">
-      <Q>{qt(locale, en, de)}</Q>
-      <FlagImage code={a.flag} alt="flag" className="aspect-[4/3] w-24 shadow-md" />
-      <div className="text-xl font-bold">{countryName(a, locale)}</div>
-    </div>
-  );
-}
+/** A question about one country: its flag and name are the picture. The topic names it in the list of answers. */
+const about = (a: Country, locale: Locale, en: string, de: string, topic: { en: string; de: string }): Pick<QuizRound, "question" | "prompt" | "picture" | "subject"> => ({
+  question: qt(locale, en, de),
+  prompt: <CountrySign name={countryName(a, locale)} flag={a.flag} />,
+  picture: true,
+  subject: `${countryName(a, locale)}: ${qt(locale, topic.en, topic.de)}`,
+});
+
+/** A question that stands alone: the answers, with their flags, are all there is to look at. */
+const alone = (text: string): Pick<QuizRound, "prompt" | "subject"> => ({
+  prompt: <h2 className="max-w-[17ch] text-balance text-center font-display text-[2rem] font-bold leading-[1.1] lg:text-5xl">{text}</h2>,
+  subject: text,
+});
+
+/** Countries as answers. Their flags show from the start unless they would give something away. */
+const countryOptions = (countries: Country[], locale: Locale, flagFirst = true) => countries.map((country) => ({ id: country.cca3, label: countryName(country, locale), flag: country.flag, flagFirst }));
 
 const builders: Builder[] = [
   // Flag → country
@@ -75,13 +80,10 @@ const builders: Builder[] = [
     const distract = sampleWith(pool.filter((c) => c.cca3 !== a.cca3), 3, rng);
     return {
       key: `flag-${a.cca3}`,
-      prompt: (
-        <div className="flex flex-col items-center gap-3">
-          <Q>{qt(locale, "Which country's flag is this?", "Welches Land hat diese Flagge?")}</Q>
-          <FlagImage code={a.flag} alt="flag" className="aspect-[4/3] w-28 shadow-md" />
-        </div>
-      ),
-      options: opts(withoutFlagTwin(a, [a, ...distract], pool).map((c) => ({ id: c.cca3, label: countryName(c, locale) })), rng),
+      question: qt(locale, "Which country's flag is this?", "Welches Land hat diese Flagge?"),
+      prompt: <FitFlag code={a.flag} alt={qt(locale, "Flag", "Flagge")} />,
+      picture: true,
+      options: opts(countryOptions(withoutFlagTwin(a, [a, ...distract], pool), locale, false), rng),
       correctId: a.cca3,
       accepted: countryAccepted(a),
       answerLabel: countryName(a, locale),
@@ -95,14 +97,8 @@ const builders: Builder[] = [
     const distract = sampleWith(withCap.filter((c) => c.cca3 !== a.cca3), 3, rng);
     return {
       key: `cap-${a.cca3}`,
-      prompt: (
-        <div className="flex flex-col items-center gap-3">
-          <Q>{qt(locale, "What is the capital of…", "Was ist die Hauptstadt von…")}</Q>
-          <FlagImage code={a.flag} alt="flag" className="aspect-[4/3] w-24 shadow-md" />
-          <div className="text-xl font-bold">{countryName(a, locale)}</div>
-        </div>
-      ),
-      options: opts([a, ...distract].map((c) => ({ id: c.cca3, label: capitalLabel(c, locale) })), rng),
+      ...about(a, locale, "What is the capital?", "Wie heißt die Hauptstadt?", { en: "capital", de: "Hauptstadt" }),
+      options: opts([a, ...distract].map((c) => ({ id: c.cca3, label: capitalLabel(c, locale), flag: c.flag })), rng),
       correctId: a.cca3,
       accepted: capitalAccepted(a),
       answerLabel: capitalLabel(a, locale),
@@ -128,13 +124,7 @@ const builders: Builder[] = [
     );
     return {
       key: `cur-${a.cca3}`,
-      prompt: (
-        <div className="flex flex-col items-center gap-3">
-          <Q>{qt(locale, "Which currency does it use?", "Welche Währung nutzt es?")}</Q>
-          <FlagImage code={a.flag} alt="flag" className="aspect-[4/3] w-24 shadow-md" />
-          <div className="text-xl font-bold">{countryName(a, locale)}</div>
-        </div>
-      ),
+      ...about(a, locale, "Which currency do people pay with?", "Womit wird hier bezahlt?", { en: "currency", de: "Währung" }),
       options: labels,
       correctId: "c",
       accepted: [currencyLabel(a.currencies[0], locale)],
@@ -149,8 +139,8 @@ const builders: Builder[] = [
     const bigger = a.population >= other.population ? a : other;
     return {
       key: `pop-${a.cca3}-${other.cca3}`,
-      prompt: <div className="text-center text-lg font-bold">{popPrompt(locale)}</div>,
-      options: opts([a, other].map((c) => ({ id: c.cca3, label: countryName(c, locale) })), rng),
+      ...alone(qt(locale, "Which country has more people?", "Welches Land hat mehr Einwohner?")),
+      options: opts(countryOptions([a, other], locale), rng),
       correctId: bigger.cca3,
       accepted: [countryName(bigger, locale)],
       answerLabel: countryName(bigger, locale),
@@ -164,13 +154,10 @@ const builders: Builder[] = [
     const distract = sampleWith(withCap.filter((c) => c.cca3 !== a.cca3), 3, rng);
     return {
       key: `bycap-${a.cca3}`,
-      prompt: (
-        <div className="flex flex-col items-center gap-2">
-          <Q>{qt(locale, "Which country's capital is this?", "Welches Land hat diese Hauptstadt?")}</Q>
-          <div className="text-2xl font-extrabold">{capitalLabel(a, locale)}</div>
-        </div>
-      ),
-      options: opts([a, ...distract].map((c) => ({ id: c.cca3, label: countryName(c, locale) })), rng),
+      question: qt(locale, "Which country's capital is this?", "Welches Land hat diese Hauptstadt?"),
+      prompt: <p className="text-balance text-center font-display text-5xl font-bold leading-none lg:text-7xl">{capitalLabel(a, locale)}</p>,
+      subject: `${capitalLabel(a, locale)}: ${qt(locale, "capital of which country?", "Hauptstadt von welchem Land?")}`,
+      options: opts(countryOptions([a, ...distract], locale), rng),
       correctId: a.cca3,
       accepted: countryAccepted(a),
       answerLabel: countryName(a, locale),
@@ -185,7 +172,7 @@ const builders: Builder[] = [
     const distract = [...others.filter((r) => r !== secondRegion(a))].slice(0, 3);
     return {
       key: `cont-${a.cca3}`,
-      prompt: <FlagQ a={a} locale={locale} en="On which continent is…" de="Auf welchem Kontinent liegt…" />,
+      ...about(a, locale, "Which continent is it on?", "Auf welchem Kontinent liegt das?", { en: "continent", de: "Kontinent" }),
       options: opts([a.region, ...distract].map((r) => ({ id: r, label: regionLabel(r, locale) })), rng),
       correctId: a.region,
       accepted: [regionLabel(a.region, locale)],
@@ -208,7 +195,7 @@ const builders: Builder[] = [
     const wrong = [...new Set(shuffleWith(distract, rng).map(canonicalLanguage))].filter((language) => !own.has(language)).slice(0, 3);
     return {
       key: `lang-${a.cca3}`,
-      prompt: <FlagQ a={a} locale={locale} en="Which is an official language?" de="Welche Sprache ist hier Amtssprache?" />,
+      ...about(a, locale, "Which is an official language?", "Welche Sprache ist hier Amtssprache?", { en: "official language", de: "Amtssprache" }),
       options: opts(
         [{ id: "c", label: correct }, ...wrong.map((l, i) => ({ id: `d${i}`, label: languageLabel(l, locale) }))],
         rng
@@ -231,8 +218,8 @@ const builders: Builder[] = [
     );
     return {
       key: `nb-${a.cca3}`,
-      prompt: <FlagQ a={a} locale={locale} en="Which country borders it?" de="Welches Land grenzt daran?" />,
-      options: opts([nb, ...distract].map((c) => ({ id: c.cca3, label: countryName(c, locale) })), rng),
+      ...about(a, locale, "Which country borders it?", "Welches Land grenzt daran?", { en: "neighbour", de: "Nachbarland" }),
+      options: opts(countryOptions([nb, ...distract], locale), rng),
       correctId: nb.cca3,
       accepted: countryAccepted(nb),
       answerLabel: countryName(nb, locale),
@@ -247,8 +234,8 @@ const builders: Builder[] = [
     const distract = sampleWith(coast, 3, rng);
     return {
       key: `land-${a.cca3}`,
-      prompt: <div className="text-center text-lg font-bold">{qt(locale, "Which of these is landlocked?", "Welches davon ist ein Binnenstaat?")}</div>,
-      options: opts([a, ...distract].map((c) => ({ id: c.cca3, label: countryName(c, locale) })), rng),
+      ...alone(qt(locale, "Which of these countries is landlocked?", "Welches dieser Länder ist ein Binnenstaat?")),
+      options: opts(countryOptions([a, ...distract], locale), rng),
       correctId: a.cca3,
       accepted: countryAccepted(a),
       answerLabel: countryName(a, locale),
@@ -262,8 +249,8 @@ const builders: Builder[] = [
     const bigger = a.area >= other.area ? a : other;
     return {
       key: `area-${a.cca3}-${other.cca3}`,
-      prompt: <div className="text-center text-lg font-bold">{qt(locale, "Which country is larger by area?", "Welches Land ist flächenmäßig größer?")}</div>,
-      options: opts([a, other].map((c) => ({ id: c.cca3, label: countryName(c, locale) })), rng),
+      ...alone(qt(locale, "Which country is larger by area?", "Welches Land hat die größere Fläche?")),
+      options: opts(countryOptions([a, other], locale), rng),
       correctId: bigger.cca3,
       accepted: [countryName(bigger, locale)],
       answerLabel: countryName(bigger, locale),
@@ -278,8 +265,8 @@ const builders: Builder[] = [
     if (!correct) return null;
     return {
       key: `min-area-${four.map((country) => country.cca3).sort().join("-")}`,
-      prompt: <Q>{qt(locale, "Which country is the smallest by area?", "Welches Land ist flächenmäßig am kleinsten?")}</Q>,
-      options: opts(four.map((country) => ({ id: country.cca3, label: countryName(country, locale) })), rng),
+      ...alone(qt(locale, "Which country is the smallest by area?", "Welches Land hat die kleinste Fläche?")),
+      options: opts(countryOptions(four, locale), rng),
       correctId: correct.cca3,
       accepted: countryAccepted(correct),
       answerLabel: countryName(correct, locale),
@@ -294,8 +281,8 @@ const builders: Builder[] = [
     if (!correct) return null;
     return {
       key: `min-pop-${four.map((country) => country.cca3).sort().join("-")}`,
-      prompt: <Q>{qt(locale, "Which country has the smallest population?", "Welches Land hat die kleinste Bevölkerung?")}</Q>,
-      options: opts(four.map((country) => ({ id: country.cca3, label: countryName(country, locale) })), rng),
+      ...alone(qt(locale, "Which country has the smallest population?", "Welches Land hat die kleinste Bevölkerung?")),
+      options: opts(countryOptions(four, locale), rng),
       correctId: correct.cca3,
       accepted: countryAccepted(correct),
       answerLabel: countryName(correct, locale),
@@ -310,8 +297,8 @@ const builders: Builder[] = [
     if (!correct) return null;
     return {
       key: `max-borders-${four.map((country) => country.cca3).sort().join("-")}`,
-      prompt: <Q>{qt(locale, "Which country has the most land neighbours?", "Welches Land hat die meisten Landnachbarn?")}</Q>,
-      options: opts(four.map((country) => ({ id: country.cca3, label: countryName(country, locale) })), rng),
+      ...alone(qt(locale, "Which country has the most land neighbours?", "Welches Land hat die meisten Landnachbarn?")),
+      options: opts(countryOptions(four, locale), rng),
       correctId: correct.cca3,
       accepted: countryAccepted(correct),
       answerLabel: countryName(correct, locale),
@@ -327,7 +314,7 @@ const builders: Builder[] = [
     const correct = String(count);
     return {
       key: `border-count-${a.cca3}`,
-      prompt: <Q>{qt(locale, `How many countries border ${countryName(a, locale)}?`, `An wie viele Länder grenzt ${countryName(a, locale)}?`)}</Q>,
+      ...about(a, locale, "How many countries border it?", "An wie viele Länder grenzt es?", { en: "land neighbours", de: "Nachbarländer" }),
       options: values.map((value) => ({ id: String(value), label: String(value) })),
       correctId: correct,
       accepted: [correct],
@@ -344,8 +331,8 @@ const builders: Builder[] = [
     const distractors = sampleWith(mainland, 3, rng);
     return {
       key: `island-${correct.cca3}`,
-      prompt: <Q>{qt(locale, "Which of these countries has no land border?", "Welches dieser Länder hat keine Landgrenze?")}</Q>,
-      options: opts([correct, ...distractors].map((country) => ({ id: country.cca3, label: countryName(country, locale) })), rng),
+      ...alone(qt(locale, "Which of these countries has no land border?", "Welches dieser Länder hat keine Landgrenze?")),
+      options: opts(countryOptions([correct, ...distractors], locale), rng),
       correctId: correct.cca3,
       accepted: countryAccepted(correct),
       answerLabel: countryName(correct, locale),
@@ -361,8 +348,8 @@ const builders: Builder[] = [
     const distractors = shuffleWith(north, rng).filter((country) => !crossesEquator(country)).slice(0, 3);
     return {
       key: `southern-${correct.cca3}`,
-      prompt: <Q>{qt(locale, "Which country lies in the Southern Hemisphere?", "Welches Land liegt auf der Südhalbkugel?")}</Q>,
-      options: opts([correct, ...distractors].map((country) => ({ id: country.cca3, label: countryName(country, locale) })), rng),
+      ...alone(qt(locale, "Which country lies in the Southern Hemisphere?", "Welches Land liegt auf der Südhalbkugel?")),
+      options: opts(countryOptions([correct, ...distractors], locale), rng),
       correctId: correct.cca3,
       accepted: countryAccepted(correct),
       answerLabel: countryName(correct, locale),
@@ -380,8 +367,8 @@ const builders: Builder[] = [
     if (distract.length < 3) return null;
     return {
       key: `fact-${fq.cca3}-${seedFromKey(fq.q.en)}`,
-      prompt: <div className="text-center text-base font-semibold">{qt(locale, fq.q.en, fq.q.de)}</div>,
-      options: opts([ans, ...distract].map((c) => ({ id: c.cca3, label: countryName(c, locale) })), rng),
+      ...alone(qt(locale, fq.q.en, fq.q.de)),
+      options: opts(countryOptions([ans, ...distract], locale, false), rng),
       correctId: ans.cca3,
       accepted: countryAccepted(ans),
       answerLabel: countryName(ans, locale),
@@ -391,10 +378,6 @@ const builders: Builder[] = [
 ];
 
 export const CHALLENGE_BUILDER_COUNT = builders.length;
-
-function popPrompt(locale: Locale) {
-  return locale === "de" ? "Welches Land hat mehr Einwohner?" : "Which country has more people?";
-}
 
 function isValidChoiceRound(round: QuizRound): boolean {
   if (!round.options?.length) return true;

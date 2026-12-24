@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { dexScore, dexStateOf } from "./dex";
+import { getCountryByCca3 } from "@/data/countries";
+import { DEX_POOL, DEX_SIZE, dexFacts, dexScore, dexStateOf } from "./dex";
 
 describe("Geo-Dex mastery", () => {
   it("keeps fully unlocked and mastered countries discovered", () => {
@@ -24,5 +25,17 @@ describe("Geo-Dex mastery", () => {
   it("ignores corrupted or negative persisted hit counts", () => {
     expect(dexScore({ flags: NaN, capitals: Infinity, trivia: -5 })).toBe(0);
     expect(dexStateOf({ flags: NaN, capitals: Infinity, trivia: -5 })).toBe("locked");
+  });
+
+  it("knows how many countries there are without loading them", () => {
+    expect(DEX_SIZE).toBe(DEX_POOL.length);
+  });
+
+  it("names capital, currency and neighbours in the reader's language", () => {
+    const value = (code: string, locale: "de" | "en", label: string) => dexFacts(getCountryByCca3(code)!, 20, locale).find((fact) => fact.label === label)?.value;
+    expect([value("AUT", "de", "Hauptstadt"), value("AUT", "en", "Capital")]).toEqual(["Wien", "Vienna"]);
+    expect([value("GBR", "de", "Währung"), value("GBR", "en", "Currency")]).toEqual(["Pfund", "Pound"]);
+    expect(value("DEU", "de", "Nachbarn")).toBe("Österreich, Belgien, Tschechien, Dänemark und 5 mehr");
+    expect(value("ISL", "de", "Nachbarn")).toBe("Keine Landgrenze");
   });
 });

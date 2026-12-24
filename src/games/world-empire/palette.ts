@@ -1,6 +1,6 @@
 import type { RivalId } from "./engine";
 
-/* Colours of the war table (dark) and the parchment (light). Rivals also differ by pattern and crest. */
+/* The same sea and land as on every other map of the site. Rivals also differ by pattern and crest. */
 
 export interface Tone {
   fill: string;
@@ -86,7 +86,7 @@ export function buildPalette(ctx: CanvasRenderingContext2D, dark: boolean, rival
       target: "#6b7c98", border: "rgba(12, 18, 30, 0.85)", dot: "#c5d2e6", select: "#fff3c4", crest: "#ffffff", label: "rgba(8, 13, 24, 0.9)", labelText: "#ffffff", empires,
     }
     : {
-      sea: ["#dfe9e6", "#b9cdd0"], graticule: "rgba(70, 90, 100, 0.13)", shore: "rgba(255, 255, 255, 0.42)", land: "#efe2c4", landSide: "#a58d63", outside: "#d8d2bf",
-      target: "#fff6dc", border: "rgba(112, 86, 48, 0.75)", dot: "#5f4a28", select: "#3b2503", crest: "#ffffff", label: "rgba(255, 253, 246, 0.95)", labelText: "#2a1d08", empires,
+      sea: ["#cde4f4", "#a5cbe6"], graticule: "rgba(38, 92, 140, 0.13)", shore: "rgba(255, 255, 255, 0.5)", land: "#f3eede", landSide: "#8fa3b5", outside: "#dfe3e2",
+      target: "#fffdf2", border: "rgba(82, 106, 134, 0.8)", dot: "#3f5672", select: "#10263f", crest: "#ffffff", label: "rgba(255, 255, 255, 0.96)", labelText: "#10203a", empires,
     };
 }

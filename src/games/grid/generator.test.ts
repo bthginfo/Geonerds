@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { COUNTRIES } from "@/data/countries";
-import { countryFitsCell, generateFallbackGrid, generateGrid, validateGridEntry } from "./generator";
+import { COUNTRIES, getCountryByCca3 } from "@/data/countries";
+import { countryFitsCell, exampleSolution, generateFallbackGrid, generateGrid, matchesGridConstraint, validateGridEntry, type GridConstraint, type GridConstraintKind } from "./generator";
+
+const clue = (kind: GridConstraintKind, value: string): GridConstraint => ({ id: `${kind}:${value}`, kind, value });
+const fits = (code: string, kind: GridConstraintKind, value: string) => matchesGridConstraint(getCountryByCca3(code)!, clue(kind, value));
 
 describe("Geo Grid generator", () => {
   for (const difficulty of ["easy", "medium", "hard"] as const) {
@@ -51,5 +54,39 @@ describe("Geo Grid generator", () => {
     const signatures = puzzles.map((puzzle) => [...puzzle.rows, ...puzzle.columns].map((clue) => clue.id).join("|"));
     expect(new Set(signatures).size).toBeGreaterThanOrEqual(55);
     expect(puzzles.filter((puzzle) => puzzle.fallback).length).toBeLessThanOrEqual(2);
+  });
+
+  it("mixes the clues and never crosses two that exclude or repeat each other", () => {
+    for (const difficulty of ["easy", "medium", "hard"] as const) {
+      for (let seed = 0; seed < 80; seed++) {
+        const { rows, columns, cells } = generateGrid(COUNTRIES, difficulty, seed);
+        const kinds = [...rows, ...columns].map((entry) => entry.kind);
+        for (const kind of kinds) expect(kinds.filter((entry) => entry === kind).length).toBeLessThanOrEqual(2);
+        for (const { row, column, candidates } of cells) {
+          if (rows[row].kind === columns[column].kind) expect(["language", "border"]).toContain(rows[row].kind);
+          if (difficulty === "easy") expect(candidates.filter((code) => getCountryByCca3(code)!.difficulty <= 2).length).toBeGreaterThanOrEqual(3);
+        }
+      }
+    }
+  });
+
+  it("accepts every defensible answer", () => {
+    expect(fits("TUR", "region", "Europe") && fits("TUR", "region", "Asia")).toBe(true);
+    expect(fits("KEN", "hemisphere", "north") && fits("KEN", "hemisphere", "south")).toBe(true);
+    expect(fits("BRA", "border", "FRA")).toBe(true);
+    // With and without the border to Kosovo.
+    expect(fits("ALB", "borders", "medium") && fits("SRB", "borders", "many")).toBe(true);
+    expect(fits("ZWE", "currency", "Euro")).toBe(false);
+    expect(fits("DEU", "region", "Asia") || fits("DEU", "hemisphere", "south") || fits("DEU", "border", "ITA")).toBe(false);
+  });
+
+  it("fills the open cells with different, fitting countries when a run is lost", () => {
+    for (let seed = 0; seed < 40; seed++) {
+      const puzzle = generateGrid(COUNTRIES, "hard", seed), answers = { 0: puzzle.witness[0], 5: puzzle.witness[5] };
+      const examples = exampleSolution(puzzle, COUNTRIES, answers);
+      expect(Object.keys(examples)).toHaveLength(7);
+      expect(new Set([...Object.values(examples), ...Object.values(answers)]).size).toBe(9);
+      for (const [index, code] of Object.entries(examples)) expect(puzzle.cells[Number(index)].candidates).toContain(code);
+    }
   });
 });

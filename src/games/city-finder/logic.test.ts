@@ -4,8 +4,8 @@ import data from "@/data/country-cities.json";
 import { DIFFICULTY_MULTIPLIER } from "@/lib/scoring";
 import { haversineKm } from "@/lib/utils";
 import {
-  MIN_CITIES, POOL_SIZE, accuracyOf, cityName, cityPool, dealRounds, fullPointsRadiusKm, playableCountryCodes,
-  roundsFor, scaleKm, scoreGuess, unwrapLongitudes, zeroPointsRadiusKm, type City, type CityData,
+  MIN_CITIES, POOL_SIZE, accuracyOf, cityKey, cityName, cityPool, countryOfKeys, dealRounds, freshRounds, fullPointsRadiusKm,
+  playableCountryCodes, roundedPeople, roundsFor, scaleKm, scoreGuess, unwrapLongitudes, zeroPointsRadiusKm, type City, type CityData,
 } from "./logic";
 
 const CITY_DATA = data as unknown as CityData;
@@ -218,5 +218,46 @@ describe("country-cities.json", () => {
     expect(CITY_DATA.countries.USA.map((c) => c.n)).not.toContain("Honolulu");
     expect(CITY_DATA.countries.PRT.map((c) => c.n)).not.toContain("Ponta Delgada");
     expect(CITY_DATA.countries.RUS.map((c) => c.n)).not.toContain("Sevastopol");
+  });
+});
+
+describe("free runs and practice", () => {
+  const cities = CITY_DATA.countries.DEU;
+  const keys = (list: { n: string }[]) => list.map((city) => cityKey("DEU", city));
+
+  it("asks cities first that did not come up lately", () => {
+    const first = freshRounds(cities, "medium", 10, "a", "DEU");
+    expect(first).toEqual(dealRounds(cities, "medium", 10, "a", "DEU"));
+    const second = freshRounds(cities, "medium", 10, "b", "DEU", { seen: keys(first), missed: [] });
+    expect(keys(second).filter((key) => keys(first).includes(key))).toEqual([]);
+    expect(new Set(keys(second)).size).toBe(10);
+    // Missed cities come back, but only a few at a time.
+    const third = freshRounds(cities, "medium", 10, "c", "DEU", { seen: keys([...first, ...second]), missed: keys(first) });
+    expect(keys(third).some((key) => keys(first).includes(key))).toBe(true);
+    expect(third).toHaveLength(10);
+  });
+
+  it("follows the seed alone while the history is about other countries", () => {
+    expect(freshRounds(cities, "medium", 10, "a", "DEU", { seen: ["fra:Paris"], missed: ["fra:Lyon"] })).toEqual(dealRounds(cities, "medium", 10, "a", "DEU"));
+  });
+
+  it("finds the country again from the keys of missed cities", () => {
+    expect(countryOfKeys(new Set(["deu:Kassel", "deu:Jena"]))).toBe("DEU");
+    expect(countryOfKeys(new Set())).toBeNull();
+    expect(countryOfKeys(undefined)).toBeNull();
+  });
+});
+
+describe("population in words", () => {
+  it("rounds an estimate to what it is worth", () => {
+    const words = (people: number) => [roundedPeople(people, "de"), roundedPeople(people, "en")];
+    expect(words(3_406_000)).toEqual(["3,4 Millionen", "3.4 million"]);
+    expect(words(1_004_000)).toEqual(["1 Million", "1 million"]);
+    expect(words(960_000)).toEqual(["1 Million", "1 million"]);
+    expect(words(35_676_000)).toEqual(["36 Millionen", "36 million"]);
+    expect(words(269_427)).toEqual(["270.000", "270,000"]);
+    expect(words(64_300)).toEqual(["64.000", "64,000"]);
+    expect(words(1_240)).toEqual(["1.200", "1,200"]);
+    expect(words(12)).toEqual(["100", "100"]);
   });
 });

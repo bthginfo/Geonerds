@@ -42,6 +42,9 @@ const MAX_SCORE: Record<string, Rule> = {
   route: (c, _, m) => 60 * m * c,
   "atlas-match": (c) => 1000 * c,
   "sky-courier": (c, _, m, run) => 528 * m * c + 10 * m * (1 + run.durationMs / 6000),
+  // Correct: holes at par or better. Correct: borders crossed through the right ring.
+  "country-golf": (c, miss, m) => 300 * m * c + 100 * m * miss,
+  "balloon-voyage": (c, miss, m) => 250 * m * c + 50 * m * (miss + 1),
   "world-empire": (c, _, m) => 90 * m * c + 560 * m,
   "speed-duel": (c, miss) => 150 * c + 500 * Math.floor((c + miss) / 3),
   "sleigh-drop": (c, _, m) => 150 * m * c,
@@ -57,6 +60,7 @@ const MAX_TOTAL: Record<string, number> = {
   ranking: 50, "flag-scratch": 5, "rare-finds": 5, "five-pins": 5, "size-up": 6, "city-finder": 40, jigsaw: 72, connections: 6, grid: 9, minesweeper: 4,
   "geo-groups": 4, "letter-atlas": 1, "place-trails": 8, "geo-brackets": 12,
   "sleigh-drop": 12, "advent-doors": 24, "midnight-chase": 12, "flag-fireworks": 12,
+  "country-golf": 9,
 };
 /**
  * Average time per right answer below which a run of five or more is no longer
@@ -68,6 +72,7 @@ const MIN_MS: Record<string, number> = {
   "atlas-match": 1400, "city-finder": 1500, "geo-brackets": 3000, "higher-lower": 1500, "place-trails": 2000, "rare-finds": 3000, "speed-duel": 2000,
   connections: 1500, draw: 3000, grid: 3000, millionaire: 2000, neighbors: 2500, pin: 2500, route: 1300, "sky-courier": 300, waters: 1500,
   "sleigh-drop": 1500, "advent-doors": 1500, "midnight-chase": 900, "flag-fireworks": 1500,
+  "country-golf": 3000, "balloon-voyage": 1500,
 };
 
 /** Null when the result is possible for a person playing this game. Expects a well-formed run. */

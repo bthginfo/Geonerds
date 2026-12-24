@@ -16,8 +16,8 @@ export interface GameCategory {
 export const GAME_CATEGORIES: GameCategory[] = [
   {
     id: "flags",
-    name: { de: "Flaggen & Farben", en: "Flags & colors" },
-    description: { de: "Erkenne die Welt an ihren Farben, Mustern und Symbolen.", en: "Read the world through its colors, patterns and symbols." },
+    name: { de: "Flaggen & Farben", en: "Flags & colours" },
+    description: { de: "Erkenne die Welt an ihren Farben, Mustern und Symbolen.", en: "Read the world through its colours, patterns and symbols." },
     icon: Flag,
     games: ["flags", "flag-scratch", "colorflag", "flag-pie", "flag-mosaic", "atlas-match"],
   },
@@ -33,7 +33,7 @@ export const GAME_CATEGORIES: GameCategory[] = [
     name: { de: "Karten & Formen", en: "Maps & shapes" },
     description: { de: "Vom Umriss zum Ort: Schärfe deinen Blick für Geografie.", en: "From silhouette to location: sharpen your geographic eye." },
     icon: Shapes,
-    games: ["map-click", "five-pins", "sky-courier", "city-finder", "size-up", "outline", "country-radar", "pin", "jigsaw", "draw", "atlas-blast", "waters", "adastra"],
+    games: ["map-click", "country-golf", "balloon-voyage", "five-pins", "sky-courier", "city-finder", "size-up", "outline", "country-radar", "pin", "jigsaw", "draw", "atlas-blast", "waters", "adastra"],
   },
   {
     id: "logic",
@@ -55,14 +55,14 @@ export const SEASON_CATEGORIES: Record<Season, GameCategory> = {
   holiday: {
     id: "season",
     name: { de: "Feiertagsspiele", en: "Holiday games" },
-    description: { de: "Geschenke, Türchen und Bräuche aus aller Welt. Nur bis zum 30. Dezember.", en: "Presents, doors and customs from around the world. Only until December 30." },
+    description: { de: "Geschenke, Türchen und Bräuche aus aller Welt. Nur bis zum 30. Dezember.", en: "Presents, doors and customs from around the world. Only until 30 December." },
     icon: Snowflake,
     games: ["sleigh-drop", "advent-doors"],
   },
   newyear: {
     id: "season",
     name: { de: "Silvesterspiele", en: "New Year games" },
-    description: { de: "Mitternacht, Zeitzonen und Feuerwerk. Nur bis zum 2. Januar.", en: "Midnight, time zones and fireworks. Only until January 2." },
+    description: { de: "Mitternacht, Zeitzonen und Feuerwerk. Nur bis zum 2. Januar.", en: "Midnight, time zones and fireworks. Only until 2 January." },
     icon: PartyPopper,
     games: ["midnight-chase", "flag-fireworks"],
   },
@@ -76,7 +76,10 @@ export function categoryOf(id: string): GameCategory | undefined {
 /** Every game keeps a permanent category; a live feature temporarily takes its place. */
 export function getGameCategories(now: number | null, registry: readonly Pick<GameConfig, "id" | "featuredSince">[] = GAMES, season: Season | null = null): GameCategory[] {
   const catalogued = new Set(GAME_CATEGORIES.flatMap((group) => group.games));
-  const featured = [...new Set(registry.filter((game) => catalogued.has(game.id) && isFeaturedGame(game, now)).map((game) => game.id))];
+  // The latest day first; games of one day stay in the order of the registry.
+  const day = (game: Pick<GameConfig, "featuredSince">) => (game.featuredSince ?? "").slice(0, 10);
+  const live = registry.filter((game) => catalogued.has(game.id) && isFeaturedGame(game, now)).sort((a, b) => day(b).localeCompare(day(a)));
+  const featured = [...new Set(live.map((game) => game.id))];
   const featuredIds = new Set(featured);
   const regular = GAME_CATEGORIES.map((group) => ({ ...group, games: group.games.filter((id) => !featuredIds.has(id)) })).filter((group) => group.games.length > 0);
   const themed = season ? [SEASON_CATEGORIES[season]] : [];

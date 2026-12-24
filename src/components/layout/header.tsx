@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { basePath } from "@/i18n/locale-path";
+import { isGameScreen } from "@/lib/game-path";
 import { Settings } from "lucide-react";
 import { useT } from "@/i18n/I18nProvider";
 import { ThemeToggle } from "./theme-toggle";
@@ -22,17 +23,17 @@ export function Header() {
   const { t, locale } = useT();
   const pathname = basePath(usePathname());
   // Hide global chrome inside an active game for a focused experience.
-  if (pathname.startsWith("/play/")) return null;
+  if (isGameScreen(pathname)) return null;
 
   return (
-    <header className="sticky top-0 z-40 pt-[env(safe-area-inset-top,0px)]">
+    <header className="site-chrome sticky top-0 z-40 pt-[env(safe-area-inset-top,0px)]">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-card focus:p-3 focus:text-primary">{locale === "de" ? "Zum Inhalt" : "Skip to content"}</a>
       <div className="geo-glass">
       <div className="mx-auto flex min-h-17 w-full max-w-6xl items-center justify-between gap-2 px-3 sm:px-5">
-        <Link href="/" aria-label={t("app.name")} className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl font-bold tracking-tight">
+        <Link href="/" aria-label={t("app.name")} className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl sm:gap-2.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <span className="relative"><img src="/logo.svg" alt="" width={36} height={36} className="h-9 w-9 rounded-xl" /><span aria-hidden="true" className="geo-hat" /></span>
-          <span className="hidden text-lg sm:inline">{t("app.name")}</span>
+          <span className="font-display text-xl font-bold leading-none max-[359px]:hidden sm:text-2xl">{t("app.name")}</span>
         </Link>
 
         <nav aria-label={locale === "de" ? "Hauptnavigation" : "Main navigation"} className="hidden items-center gap-1 lg:flex">

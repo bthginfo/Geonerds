@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { AlertCircle, Check, CircleDot, Eye, Info, Send, Shuffle, Sparkles, X } from "lucide-react";
+import { Check, Eye, Lightbulb, Shuffle, X } from "lucide-react";
 import type { PlayHandlers } from "@/components/game/game-shell";
-import { GameTopBar, ScorePill, StreakPill } from "@/components/game/hud";
+import { AnswerDock } from "@/components/game/answer-dock";
+import { useGameInfo } from "@/components/game/game-help";
+import { GameTopBar, LivesPill, ProgressBar, ScorePill, StreakPill } from "@/components/game/hud";
 import { FlagImage } from "@/components/flag-image";
 import { Button } from "@/components/ui/button";
 import { countryName, getCountryByCca3 } from "@/data/countries";
@@ -12,19 +14,18 @@ import { useT } from "@/i18n/I18nProvider";
 import { haptic } from "@/lib/haptics";
 import { DIFFICULTY_MULTIPLIER } from "@/lib/scoring";
 import { sound } from "@/lib/sound";
-import { cn, formatNumber } from "@/lib/utils";
-import { dailyPuzzleNumber, dailyStreak, isDailyVariant, puzzleSeed, readDailyRecord, writeDailyRecord } from "@/games/puzzle-kit";
-import { DailyGate } from "@/games/daily-gate";
-import { PuzzleWrapUp } from "@/games/puzzle-wrapup";
+import { cn } from "@/lib/utils";
+import { dailyPuzzleNumber, dailyStreak, isDailyVariant, puzzleSeed, writeDailyRecord } from "@/games/puzzle-kit";
 import { useCommitOnLeave } from "@/games/use-commit-on-leave";
 import { useGameTimeouts } from "@/games/use-game-timeouts";
+import { GroupMap, preloadGroupMap } from "./group-map";
 import {
-  GROUP_LEVELS,
   MAX_MISTAKES,
   categoryLabelKey,
   evaluateGuess,
   generateBoard,
   geoGroupsScore,
+  getCategory,
   guessKey,
   shareRows,
   type GeoGroup,
@@ -33,22 +34,22 @@ import {
 
 const GAME_ID = "geo-groups" as const;
 
-/** Category colours with dark-mode variants; text contrast stays well above 4.5:1. */
+/** After this many mistakes the game says what kind of group is still open. */
+const HINT_AFTER = 2;
+
+/** One colour per group, the same as in the shared result. */
 const LEVEL_SURFACE: Record<GroupLevel, string> = {
-  0: "border-amber-300 bg-amber-200 text-amber-950 dark:border-amber-300/40 dark:bg-amber-400/20 dark:text-amber-50",
-  1: "border-emerald-300 bg-emerald-200 text-emerald-950 dark:border-emerald-300/40 dark:bg-emerald-400/20 dark:text-emerald-50",
-  2: "border-sky-300 bg-sky-200 text-sky-950 dark:border-sky-300/40 dark:bg-sky-400/20 dark:text-sky-50",
-  3: "border-violet-300 bg-violet-200 text-violet-950 dark:border-violet-300/40 dark:bg-violet-400/25 dark:text-violet-50",
+  0: "border-amber-400/70 bg-amber-200 text-amber-950 dark:border-amber-300/40 dark:bg-amber-400/20 dark:text-amber-50",
+  1: "border-emerald-400/70 bg-emerald-200 text-emerald-950 dark:border-emerald-300/40 dark:bg-emerald-400/20 dark:text-emerald-50",
+  2: "border-sky-400/70 bg-sky-200 text-sky-950 dark:border-sky-300/40 dark:bg-sky-400/20 dark:text-sky-50",
+  3: "border-violet-400/70 bg-violet-200 text-violet-950 dark:border-violet-300/40 dark:bg-violet-400/25 dark:text-violet-50",
 };
-
-const LEVEL_SWATCH: Record<GroupLevel, string> = {
-  0: "bg-amber-300 text-amber-950",
-  1: "bg-emerald-300 text-emerald-950",
-  2: "bg-sky-300 text-sky-950",
-  3: "bg-violet-300 text-violet-950",
+const LEVEL_HIT: Record<GroupLevel, string> = {
+  0: "fill-amber-600 dark:fill-amber-300",
+  1: "fill-emerald-600 dark:fill-emerald-300",
+  2: "fill-sky-600 dark:fill-sky-300",
+  3: "fill-violet-600 dark:fill-violet-300",
 };
-
-const TILE_HEIGHT = "h-[78px] min-[400px]:h-[86px] sm:h-24";
 
 interface SolvedEntry {
   level: GroupLevel;
@@ -60,9 +61,11 @@ interface Feedback {
   text: string;
 }
 
+/** Names a group across runs; the codes put its countries on the map of the run. */
+const groupKey = (group: GeoGroup) => `${group.categoryId.toLowerCase()} ${group.members.join(" ")}`;
+
 interface Summary {
   won: boolean;
-  perfect: boolean;
   found: number;
   mistakes: number;
   score: number;
@@ -79,14 +82,7 @@ function shuffled<T>(values: readonly T[]): T[] {
   return result;
 }
 
-function LevelBadge({ level }: { level: GroupLevel }) {
-  return (
-    <span aria-hidden className={cn("inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-black tabular-nums", LEVEL_SWATCH[level])}>
-      {level + 1}
-    </span>
-  );
-}
-
+/** A finished group: what it was, who belonged to it and where that is. */
 function SolvedBar({ group, byPlayer }: { group: GeoGroup; byPlayer: boolean }) {
   const { t, locale } = useT();
   const label = t(categoryLabelKey(group.categoryId));
@@ -97,34 +93,20 @@ function SolvedBar({ group, byPlayer }: { group: GeoGroup; byPlayer: boolean }) 
   return (
     <div
       role="group"
-      aria-label={`${t("geogroups.levelBadge", { n: group.level + 1 })}, ${t(`geogroups.level.${group.level}`)}: ${label}`}
-      className={cn(
-        "flex min-h-[78px] w-full flex-col items-center justify-center rounded-xl border px-3 py-2 text-center min-[400px]:min-h-[86px] sm:min-h-24",
-        LEVEL_SURFACE[group.level],
-        !byPlayer && "border-2 border-dashed",
-      )}
+      aria-label={`${label}. ${t(`geogroups.level.${group.level}`)}`}
+      className={cn("relative h-full w-full overflow-hidden rounded-2xl border-2", LEVEL_SURFACE[group.level], !byPlayer && "border-dashed")}
     >
-      <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-[11px] font-semibold uppercase tracking-wide opacity-90">
-        <LevelBadge level={group.level} />
-        <span>{t(`geogroups.level.${group.level}`)}</span>
-        {!byPlayer && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-black/10 px-1.5 py-px normal-case tracking-normal dark:bg-white/15">
-            <Eye className="h-3 w-3" aria-hidden />
-            {t("geogroups.revealed")}
-          </span>
-        )}
-      </p>
-      <p className="mt-0.5 text-sm font-extrabold leading-snug sm:text-base">{label}</p>
-      <p className="mt-0.5 text-xs leading-snug sm:text-sm" lang={locale}>{names.join(" · ")}</p>
+      <GroupMap codes={group.members} hitClass={LEVEL_HIT[group.level]} className="absolute inset-y-0 right-0 h-full w-[46%] [mask-image:linear-gradient(to_right,transparent,black_38%)]" />
+      <div className="relative flex h-full w-[68%] flex-col justify-center px-3.5 py-1 lg:px-5">
+        <p className={cn("text-pretty font-display font-bold", label.length > 34 ? "text-[15px] lg:text-xl" : "text-[17px] lg:text-[22px]", "leading-[1.1] lg:leading-[1.1]")}>{label}</p>
+        <p className="mt-1 text-[13px] leading-snug lg:text-[15px]" lang={locale}>{new Intl.ListFormat(locale, { type: "conjunction" }).format(names)}</p>
+        {!byPlayer && <span className="sr-only">{t("geogroups.revealed")}</span>}
+      </div>
     </div>
   );
 }
 
 export function GeoGroupsGame(handlers: PlayHandlers) {
-  return <DailyGate gameId={GAME_ID} handlers={handlers}>{(active) => <GeoGroupsBoard {...active} />}</DailyGate>;
-}
-
-function GeoGroupsBoard(handlers: PlayHandlers) {
   const { t, locale } = useT();
   const reducedMotion = useReducedMotion();
   const { schedule } = useGameTimeouts();
@@ -135,12 +117,18 @@ function GeoGroupsBoard(handlers: PlayHandlers) {
   // The day the board was dealt: finishing after UTC midnight still counts for that day.
   const [dealtAt] = useState(() => new Date());
   const [puzzleNumber] = useState(() => dailyPuzzleNumber(dealtAt));
-  const [priorDaily] = useState(() => (daily && !practice ? readDailyRecord(GAME_ID, difficulty) : null));
   const board = useMemo(() => generateBoard(seed, difficulty), [seed, difficulty]);
+  // Practising mistakes: the groups found last time are on the board already.
+  const only = useGameInfo()?.only;
+  const [given] = useState<GroupLevel[]>(() => {
+    const open = only ? board.groups.filter((group) => only.has(groupKey(group))) : board.groups;
+    return open.length < 2 ? [] : board.groups.filter((group) => !open.includes(group)).map((group) => group.level);
+  });
+  const wanted = board.groups.length - given.length;
 
-  const [order, setOrder] = useState<string[]>(() => board.tiles);
+  const [order, setOrder] = useState<string[]>(() => board.tiles.filter((code) => !board.groups.some((group) => given.includes(group.level) && group.members.includes(code))));
   const [selected, setSelected] = useState<string[]>([]);
-  const [solved, setSolved] = useState<SolvedEntry[]>([]);
+  const [solved, setSolved] = useState<SolvedEntry[]>(() => given.map((level) => ({ level, byPlayer: true })));
   const [guesses, setGuesses] = useState<string[][]>([]);
   const [mistakes, setMistakes] = useState(0);
   const [streak, setStreak] = useState(0);
@@ -154,7 +142,7 @@ function GeoGroupsBoard(handlers: PlayHandlers) {
 
   const startedAt = useRef(0);
   const finished = useRef(false);
-  /** Set as soon as the board is won or lost, before the reveal animation ends. */
+  /** Set as soon as the board is won or lost, before the last animation ends. */
   const decided = useRef<Summary | null>(null);
   const reported = useRef(false);
   const hits = useRef<string[]>([]);
@@ -163,6 +151,7 @@ function GeoGroupsBoard(handlers: PlayHandlers) {
 
   useEffect(() => {
     startedAt.current = Date.now();
+    preloadGroupMap();
   }, []);
 
   // After a group locks in, keep keyboard focus inside the grid.
@@ -171,38 +160,33 @@ function GeoGroupsBoard(handlers: PlayHandlers) {
     restoreFocus.current = false;
     if (document.activeElement && document.activeElement !== document.body) return;
     const first = order[0];
-    if (first) tileRefs.current.get(first)?.focus();
+    if (first) tileRefs.current.get(first)?.focus({ preventScroll: true });
   }, [order]);
 
   const multiplier = DIFFICULTY_MULTIPLIER[difficulty];
-  const solvedByPlayer = solved.filter((entry) => entry.byPlayer).length;
-  const liveScore = practice ? 0 : geoGroupsScore({ solvedByPlayer, mistakes, multiplier });
+  const found = solved.filter((entry) => entry.byPlayer).length - given.length;
+  const liveScore = practice ? 0 : geoGroupsScore({ solvedByPlayer: found, mistakes, multiplier });
   const busy = locking !== null || phase !== "playing";
-  const mistakesLeft = Math.max(0, MAX_MISTAKES - mistakes);
   const groupByLevel = useMemo(() => new Map(board.groups.map((group) => [group.level, group])), [board]);
   const activeIndex = Math.min(focusIndex, Math.max(0, order.length - 1));
   const difficultyLabel = t(`difficulty.${difficulty}`);
+  const labelOf = (level: GroupLevel) => t(categoryLabelKey(groupByLevel.get(level)!.categoryId));
+  /** The easiest group that is still open. */
+  const nextGroup = board.groups.find((group) => !solved.some((entry) => entry.level === group.level));
+  const hint = mistakes >= HINT_AFTER && phase === "playing" && nextGroup ? t(`geogroups.hint.${getCategory(nextGroup.categoryId)!.family}`) : null;
 
   /** Fixes the result right away, so leaving during the reveal still counts the run. */
   function decide(final: { found: number; mistakes: number; guesses: string[][] }): Summary {
     if (decided.current) return decided.current;
-    const won = final.found === 4;
+    const won = final.found === wanted;
     const score = practice ? 0 : geoGroupsScore({ solvedByPlayer: final.found, mistakes: final.mistakes, multiplier });
     const name = t("games.geo-groups.name");
     const header = daily
       ? `GeoNerds ${name} #${puzzleNumber} (${difficultyLabel})`
-      : `GeoNerds ${name} · ${t("geogroups.shareEndless")} (${difficultyLabel})`;
+      : `GeoNerds ${name}, ${t("geogroups.shareEndless")} (${difficultyLabel})`;
     const share = [header, ...shareRows(board, final.guesses), "geo-nerds.com"].join("\n");
     if (daily && !practice) writeDailyRecord(GAME_ID, difficulty, { solved: won, score, share, at: Date.now() }, dealtAt);
-    decided.current = {
-      won,
-      perfect: won && final.mistakes === 0,
-      found: final.found,
-      mistakes: final.mistakes,
-      score,
-      share,
-      streak: daily && !practice ? dailyStreak(GAME_ID, dealtAt) : 0,
-    };
+    decided.current = { won, found: final.found, mistakes: final.mistakes, score, share, streak: daily && !practice ? dailyStreak(GAME_ID, dealtAt) : 0 };
     return decided.current;
   }
 
@@ -212,7 +196,6 @@ function GeoGroupsBoard(handlers: PlayHandlers) {
     const result = decide(final);
     setSummary(result);
     setPhase("done");
-    sound.finish();
     if (result.won) haptic.success();
   }
 
@@ -227,7 +210,7 @@ function GeoGroupsBoard(handlers: PlayHandlers) {
       schedule(() => {
         setOrder((current) => current.filter((code) => !group.members.includes(code)));
         setSolved((current) => [...current, { level: group.level, byPlayer: false }]);
-        if (index === remaining.length - 1) finishBoard(final);
+        if (index === remaining.length - 1) schedule(() => finishBoard(final), reducedMotion ? 0 : 500);
       }, reducedMotion ? 0 : 350 + index * 650);
     });
     if (!remaining.length) finishBoard(final);
@@ -235,13 +218,43 @@ function GeoGroupsBoard(handlers: PlayHandlers) {
 
   function toggle(code: string) {
     if (busy) return;
+    if (!selected.includes(code) && selected.length >= 4) {
+      setFeedback({ tone: "muted", text: t("geogroups.full") });
+      return;
+    }
+    haptic.tap();
     setFeedback(null);
-    setSelected((current) => {
-      if (current.includes(code)) return current.filter((value) => value !== code);
-      if (current.length >= 4) return current;
-      haptic.tap();
-      return [...current, code];
-    });
+    setSelected((current) => (current.includes(code) ? current.filter((value) => value !== code) : [...current, code]));
+  }
+
+  /** Four that belong together: gather them in the first free row, then turn them into a bar. */
+  function lockIn(guess: string[], level: GroupLevel, done: { found: number; guesses: string[][]; streak: number; solved: number }) {
+    sound.correct();
+    haptic.success();
+    const group = groupByLevel.get(level)!;
+    const state = { found: done.found + 1, guesses: [...done.guesses, guess], streak: done.streak + 1, solved: done.solved + 1 };
+    setGuesses(state.guesses);
+    setStreak(state.streak);
+    setBestStreak((best) => Math.max(best, state.streak));
+    setFeedback({ tone: "success", text: t("geogroups.correct", { category: labelOf(level) }) });
+    setSelected(guess);
+    setOrder((current) => [...guess, ...current.filter((code) => !guess.includes(code))]);
+    setLocking(level);
+    hits.current.push(...group.members);
+    // The last four belong together by elimination, nobody has to tap them.
+    const last = state.solved === 3 ? board.groups.find((other) => other.level !== level && !solved.some((entry) => entry.level === other.level)) : undefined;
+    if (last) decide({ found: state.found + 1, mistakes, guesses: [...state.guesses, last.members] });
+    schedule(() => {
+      restoreFocus.current = !last && state.solved < 4;
+      setOrder((current) => current.filter((code) => !guess.includes(code)));
+      setSolved((current) => [...current, { level, byPlayer: true }]);
+      setSelected([]);
+      setLocking(null);
+      if (last) {
+        setPhase("revealing");
+        schedule(() => lockIn(last.members, last.level, state), reducedMotion ? 150 : 520);
+      } else if (state.solved === 4) schedule(() => finishBoard({ found: state.found, mistakes, guesses: state.guesses }), reducedMotion ? 0 : 420);
+    }, reducedMotion ? 150 : 560);
   }
 
   function submit() {
@@ -251,36 +264,14 @@ function GeoGroupsBoard(handlers: PlayHandlers) {
       setFeedback({ tone: "muted", text: t("geogroups.already") });
       return;
     }
-    const nextGuesses = [...guesses, guess];
-    setGuesses(nextGuesses);
     const outcome = evaluateGuess(board, guess);
-
     if (outcome.kind === "correct") {
-      sound.correct();
-      haptic.success();
-      const nextStreak = streak + 1;
-      setStreak(nextStreak);
-      setBestStreak((best) => Math.max(best, nextStreak));
-      const group = groupByLevel.get(outcome.level)!;
-      setFeedback({ tone: "success", text: t("geogroups.correct", { category: t(categoryLabelKey(group.categoryId)) }) });
-      // Gather the four tiles in the first free row, then lock them in as a bar.
-      setOrder((current) => [...guess, ...current.filter((code) => !guess.includes(code))]);
-      setLocking(outcome.level);
-      const found = solvedByPlayer + 1;
-      const completes = solved.length + 1 === 4;
-      hits.current.push(...group.members);
-      if (completes) decide({ found, mistakes, guesses: nextGuesses });
-      schedule(() => {
-        restoreFocus.current = true;
-        setOrder((current) => current.filter((code) => !guess.includes(code)));
-        setSolved((current) => [...current, { level: outcome.level, byPlayer: true }]);
-        setSelected([]);
-        setLocking(null);
-        if (completes) finishBoard({ found, mistakes, guesses: nextGuesses });
-      }, reducedMotion ? 150 : 560);
+      lockIn(guess, outcome.level, { found, guesses, streak, solved: solved.length });
       return;
     }
 
+    const nextGuesses = [...guesses, guess];
+    setGuesses(nextGuesses);
     sound.wrong();
     haptic.error();
     setStreak(0);
@@ -293,10 +284,10 @@ function GeoGroupsBoard(handlers: PlayHandlers) {
     else if (practice) setFeedback({ tone: "danger", text: t("geogroups.wrongPractice") });
     else if (left > 0) setFeedback({ tone: "danger", text: left === 1 ? t("geogroups.wrongOne") : t("geogroups.wrong", { n: left }) });
     if (!practice && left <= 0) {
-      setLocking(null);
+      const final = { found, mistakes: nextMistakes, guesses: nextGuesses };
       setPhase("revealing");
-      decide({ found: solvedByPlayer, mistakes: nextMistakes, guesses: nextGuesses });
-      schedule(() => revealRemaining({ found: solvedByPlayer, mistakes: nextMistakes, guesses: nextGuesses }, t("geogroups.outOfMistakes")), reducedMotion ? 400 : 900);
+      decide(final);
+      schedule(() => revealRemaining(final, t("geogroups.outOfMistakes")), reducedMotion ? 400 : 900);
     }
   }
 
@@ -309,217 +300,182 @@ function GeoGroupsBoard(handlers: PlayHandlers) {
       case "ArrowUp": next = index - 4; break;
       case "Home": next = 0; break;
       case "End": next = order.length - 1; break;
+      case "Enter":
+        // With four chosen, Enter checks them; Space still takes one back.
+        if (selected.length === 4 && !event.repeat) { event.preventDefault(); submit(); }
+        return;
       default: return;
     }
     event.preventDefault();
     next = Math.max(0, Math.min(order.length - 1, next));
     setFocusIndex(next);
-    tileRefs.current.get(order[next])?.focus();
+    tileRefs.current.get(order[next])?.focus({ preventScroll: true });
   }
 
-  function handleContinue() {
+  const mistakesText = (count: number) => (count === 0 ? t("geogroups.mistakesNone") : count === 1 ? t("geogroups.mistakeOne") : t("geogroups.mistakesMany", { n: count }));
+  const titleOf = (result: Summary) => (practice && !result.won ? t("geogroups.practiceTitle") : result.won ? t(result.mistakes === 0 && !given.length ? "geogroups.perfectTitle" : "geogroups.winTitle") : t("geogroups.lossTitle"));
+  const detailOf = (result: Summary) => `${t("geogroups.detail", { found: result.found, total: wanted, mistakes: mistakesText(result.mistakes) })}${result.streak > 1 ? ` ${t("geogroups.streak", { n: result.streak })}` : ""}`;
+
+  function handOver() {
     const result = decided.current;
     if (!result || reported.current) return;
     reported.current = true;
     handlers.onFinish({
       score: result.score,
       correct: result.found,
-      total: 4,
+      total: wanted,
       bestStreak: Math.min(bestStreak, result.found),
       durationMs: Math.max(500, Date.now() - (startedAt.current || Date.now())),
       countryHits: [...hits.current],
+      review: board.groups.filter((group) => !given.includes(group.level)).map((group) => ({
+        key: groupKey(group),
+        good: hits.current.includes(group.members[0]),
+        answer: labelOf(group.level),
+        subject: new Intl.ListFormat(locale, { type: "conjunction" }).format(group.members.map((code) => countryName(getCountryByCca3(code)!, locale))),
+      })),
+      wrap: { title: titleOf(result), detail: detailOf(result), share: practice ? undefined : result.share, daily: daily && !practice },
     });
   }
-  useCommitOnLeave(handleContinue);
-
-  function exit() {
-    if (decided.current) handleContinue();
-    else handlers.onExit();
-  }
+  useCommitOnLeave(handOver, { hiddenMs: 20_000 });
 
   const layoutTransition = { duration: reducedMotion ? 0 : 0.38, ease: [0.22, 1, 0.36, 1] as const };
-  const mistakesText = !summary ? "" : summary.mistakes === 1 ? t("geogroups.mistakeOne") : t("geogroups.mistakesMany", { n: summary.mistakes });
-  const wrapTitle = !summary ? "" : practice ? t("geogroups.practiceTitle") : summary.perfect ? t("geogroups.perfectTitle") : summary.won ? t("geogroups.winTitle") : t("geogroups.lossTitle");
-  const wrapDetail = !summary ? "" : [
-    practice
-      ? t("geogroups.detailPractice", { found: summary.found, mistakes: mistakesText })
-      : t("geogroups.detail", { found: summary.found, mistakes: mistakesText, points: formatNumber(summary.score, locale) }),
-    summary.streak > 0 ? t("geogroups.streak", { n: summary.streak }) : "",
-  ].filter(Boolean).join(" · ");
-
-  const FeedbackIcon = feedback?.tone === "success" ? Sparkles : feedback?.tone === "warning" ? CircleDot : feedback?.tone === "danger" ? AlertCircle : Info;
 
   return (
     <div className="flex flex-1 flex-col">
-      <GameTopBar title={t("games.geo-groups.name")} onExit={exit}>
-        {!practice && <ScorePill value={liveScore} />}
+      <GameTopBar
+        title={t("games.geo-groups.name")}
+        onExit={() => { if (decided.current) handOver(); else handlers.onExit(); }}
+        leave={phase === "playing" ? { done: found + mistakes, total: wanted, practice, challenge: handlers.challenge } : undefined}
+      >
+        {!practice && <LivesPill lives={Math.max(0, MAX_MISTAKES - mistakes)} max={MAX_MISTAKES} />}
         <StreakPill value={streak} />
+        {!practice && <ScorePill value={liveScore} />}
       </GameTopBar>
+      <ProgressBar value={found / wanted} />
 
-      <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-10 pt-4 sm:pt-6">
-        <header className="mb-4 text-center">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">
-            {daily ? t("geogroups.kickerDaily", { n: puzzleNumber }) : t("geogroups.kickerEndless")} · {difficultyLabel}
-          </p>
-          <h1 className="mt-1 text-xl font-extrabold tracking-tight sm:text-2xl">{t("geogroups.prompt")}</h1>
-          {priorDaily && phase === "playing" && (
-            <p className="mx-auto mt-2 max-w-sm text-xs leading-relaxed text-muted-foreground">{t("geogroups.dailyDone")}</p>
-          )}
+      <div className="play-stage max-lg:pb-0! lg:content-center lg:gap-y-5!">
+        <header className={cn("pb-2.5 pt-1 text-center lg:col-start-2 lg:row-start-1 lg:self-end lg:p-0 lg:text-left", phase === "done" && "max-lg:hidden")}>
+          <p className="text-sm font-medium text-muted-foreground max-lg:hidden">{daily ? t("geogroups.kickerDaily", { n: puzzleNumber }) : t("geogroups.kickerEndless")}, {difficultyLabel}</p>
+          <h2 className="text-balance font-display text-[22px] font-bold leading-tight sm:text-2xl lg:mt-1 lg:text-[34px] lg:leading-[1.05]">{t("geogroups.prompt")}</h2>
+          {hint
+            ? <p className="mt-1 text-balance text-sm leading-snug lg:mt-3 lg:text-base"><Lightbulb className="mb-0.5 mr-1 inline h-4 w-4 text-amber-600 dark:text-amber-300" aria-hidden />{hint}</p>
+            : <p className="mt-3 text-base leading-snug text-muted-foreground max-lg:hidden">{t("geogroups.promptMore")}</p>}
         </header>
 
-        <div className="grid grid-cols-4 gap-1.5 min-[400px]:gap-2" role="group" aria-label={t("geogroups.board")}>
-          {solved.map((entry) => (
-            <motion.div
-              key={`bar-${entry.level}`}
-              layout
-              initial={reducedMotion ? false : { opacity: 0, scale: 0.94 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={reducedMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 28 }}
-              className="col-span-4"
-            >
-              <SolvedBar group={groupByLevel.get(entry.level)!} byPlayer={entry.byPlayer} />
-            </motion.div>
-          ))}
-          {order.map((code, index) => {
-            const country = getCountryByCca3(code);
-            if (!country) return null;
-            const name = countryName(country, locale);
-            const isSelected = selected.includes(code);
-            const isLocking = locking !== null && isSelected;
-            const isShaking = Boolean(shaking?.codes.includes(code));
-            const long = name.length > 15;
-            return (
-              <motion.button
-                key={code}
-                layout
-                type="button"
-                ref={(element) => {
-                  if (element) tileRefs.current.set(code, element);
-                  else tileRefs.current.delete(code);
-                }}
-                tabIndex={index === activeIndex ? 0 : -1}
-                aria-pressed={isSelected}
-                aria-disabled={busy || undefined}
-                aria-label={name}
-                onClick={() => toggle(code)}
-                onKeyDown={(event) => onTileKey(event, index)}
-                onFocus={() => setFocusIndex(index)}
-                animate={{
-                  x: isShaking && !reducedMotion ? (shaking!.nonce % 2 ? [0, -7, 7, -5, 5, 0] : [0, 7, -7, 5, -5, 0]) : 0,
-                  scale: isLocking && !reducedMotion ? [1, 1.06, 1] : 1,
-                }}
-                transition={{ layout: layoutTransition, x: { duration: 0.42 }, scale: { duration: 0.32 } }}
-                className={cn(
-                  TILE_HEIGHT,
-                  "relative flex min-w-0 select-none flex-col items-center justify-center gap-1 rounded-xl border px-1 py-1.5 text-center font-semibold leading-tight shadow-sm transition-colors duration-150",
-                  "focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                  isLocking
-                    ? LEVEL_SURFACE[locking]
-                    : isSelected
-                      ? "border-foreground bg-foreground text-background"
-                      : "border-border bg-card text-foreground hover:border-foreground/30 hover:bg-muted active:bg-muted",
-                  isShaking && "ring-2 ring-danger",
-                  busy && !isLocking && "cursor-default",
-                )}
+        <div className="play-picture lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:h-[min(74dvh,38rem)]!">
+          <div className="grid h-full w-full grid-cols-4 gap-1.5 min-[400px]:gap-2 lg:gap-2.5" style={{ gridTemplateRows: "repeat(4, minmax(0, 1fr))" }} role="group" aria-label={t("geogroups.board")}>
+            {solved.map((entry) => (
+              <motion.div
+                key={`bar-${entry.level}`}
+                layout="position"
+                initial={reducedMotion || given.includes(entry.level) ? false : { opacity: 0, scale: 0.94 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={reducedMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 28 }}
+                className="col-span-4 min-h-0"
               >
-                {isSelected && !isLocking && <Check className="absolute right-1 top-1 h-3 w-3 opacity-80" aria-hidden />}
-                <FlagImage code={country.flag} rounded={false} className="h-4 w-auto max-w-[80%] shrink-0 rounded-[3px] min-[400px]:h-5" />
-                <span
-                  lang={locale}
+                <SolvedBar group={groupByLevel.get(entry.level)!} byPlayer={entry.byPlayer} />
+              </motion.div>
+            ))}
+            {order.map((code, index) => {
+              const country = getCountryByCca3(code);
+              if (!country) return null;
+              const name = countryName(country, locale);
+              const isSelected = selected.includes(code);
+              const isLocking = locking !== null && isSelected;
+              const isShaking = Boolean(shaking?.codes.includes(code));
+              const longest = Math.max(...name.split(/[\s-]/).map((word) => word.length));
+              return (
+                <motion.button
+                  key={code}
+                  layout="position"
+                  type="button"
+                  ref={(element) => {
+                    if (element) tileRefs.current.set(code, element);
+                    else tileRefs.current.delete(code);
+                  }}
+                  tabIndex={index === activeIndex ? 0 : -1}
+                  aria-pressed={isSelected}
+                  aria-disabled={busy || undefined}
+                  onClick={() => toggle(code)}
+                  onKeyDown={(event) => onTileKey(event, index)}
+                  onFocus={() => setFocusIndex(index)}
+                  animate={{
+                    x: isShaking && !reducedMotion ? (shaking!.nonce % 2 ? [0, -7, 7, -5, 5, 0] : [0, 7, -7, 5, -5, 0]) : 0,
+                    scale: isLocking && !reducedMotion ? [1, 1.06, 1] : 1,
+                  }}
+                  transition={{ layout: layoutTransition, x: { duration: 0.42 }, scale: { duration: 0.32 } }}
                   className={cn(
-                    "block w-full hyphens-auto break-words [overflow-wrap:anywhere]",
-                    long ? "text-[10px] min-[400px]:text-[11px] sm:text-xs" : "text-[11px] min-[400px]:text-xs sm:text-sm",
+                    "relative flex min-h-0 min-w-0 select-none flex-col items-center justify-center gap-1.5 overflow-hidden rounded-2xl border-2 px-1 text-center font-semibold transition-[background-color,border-color,color] duration-150 lg:gap-2.5",
+                    "focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    isLocking
+                      ? LEVEL_SURFACE[locking]
+                      : isShaking
+                        ? "border-danger bg-danger/12"
+                        : isSelected
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-transparent bg-card text-card-foreground shadow-[0_1px_2px_oklch(0.2_0.02_255/.08),0_5px_14px_-8px_oklch(0.2_0.02_255/.28)] hover:border-primary/60 dark:border-border dark:shadow-none",
+                    busy && !isLocking && "cursor-default hover:border-transparent",
                   )}
                 >
-                  {name}
-                </span>
-              </motion.button>
-            );
-          })}
+                  <span className="relative flex h-[min(2.4rem,8.4cqh)] max-w-[78%] items-center justify-center lg:h-[min(3.4rem,9.4cqh)]">
+                    <FlagImage code={country.flag} rounded={false} className="max-h-full max-w-full rounded-[4px] shadow-[0_2px_5px_-2px_rgb(0_0_0/.4)]" style={{ height: "100%" }} />
+                    {isSelected && !isLocking && !isShaking && <span className="absolute -right-2 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-card text-primary shadow-md lg:-right-2.5 lg:-top-2 lg:h-6 lg:w-6"><Check className="h-3 w-3 lg:h-4 lg:w-4" strokeWidth={3.6} aria-hidden /></span>}
+                  </span>
+                  <span
+                    lang={locale}
+                    className={cn("line-clamp-3 w-full hyphens-auto break-words", longest > 11 ? "text-[11px] sm:text-[13px] lg:text-sm" : "text-[12.5px] sm:text-sm lg:text-base", "leading-[1.15] sm:leading-[1.15] lg:leading-tight")}
+                  >
+                    {name}
+                  </span>
+                </motion.button>
+              );
+            })}
+          </div>
         </div>
 
-        {phase !== "done" && (
-          <>
-            <p role="status" aria-live="polite" className={cn(
-              "mt-3 flex min-h-6 items-center justify-center gap-1.5 text-center text-sm font-semibold",
-              feedback?.tone === "success" && "text-success",
-              feedback?.tone === "warning" && "text-warning",
-              feedback?.tone === "danger" && "text-danger",
-              (!feedback || feedback.tone === "muted") && "text-muted-foreground",
-            )}>
-              {feedback && <FeedbackIcon className="h-4 w-4 shrink-0" aria-hidden />}
-              <span>{feedback?.text ?? t("geogroups.selected", { n: selected.length })}</span>
-            </p>
-
-            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
-              {practice ? (
-                <>
-                  <span>{t("geogroups.mistakesPractice", { n: mistakes })}</span>
-                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => revealRemaining({ found: solvedByPlayer, mistakes, guesses }, t("geogroups.revealedAll"))}>
-                    <Eye className="h-4 w-4" aria-hidden />
-                    {t("geogroups.revealAll")}
-                  </Button>
-                </>
-              ) : (
-                <span className="flex items-center gap-2" role="img" aria-label={t("geogroups.mistakesAria", { n: mistakesLeft })}>
-                  <span aria-hidden>{t("geogroups.mistakesLeft")}</span>
-                  <span className="flex items-center gap-1.5" aria-hidden>
-                    {Array.from({ length: MAX_MISTAKES }, (_, index) => (
-                      <motion.span
-                        key={index}
-                        initial={false}
-                        animate={{ scale: index < mistakesLeft ? 1 : 0.8 }}
-                        transition={{ duration: reducedMotion ? 0 : 0.25 }}
-                        className={cn("h-3 w-3 rounded-full", index < mistakesLeft ? "bg-foreground/80" : "border-2 border-muted-foreground/70")}
-                      />
-                    ))}
+        <div className="flex min-w-0 flex-col pt-2 lg:col-start-2 lg:row-start-2 lg:self-start lg:pt-0">
+          {phase === "done" && summary ? (
+            <AnswerDock good={summary.won} title={titleOf(summary)} points={summary.score} last onNext={handOver} className="max-lg:mt-2">
+              <p>{detailOf(summary)}</p>
+            </AnswerDock>
+          ) : (
+            <>
+              <p
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  "flex min-h-10 items-center justify-center text-balance text-center text-[15px] font-semibold leading-tight lg:justify-start lg:text-left lg:text-lg",
+                  feedback?.tone === "success" && "text-success",
+                  feedback?.tone === "warning" && "text-amber-800 dark:text-warning",
+                  feedback?.tone === "danger" && "text-danger",
+                  (!feedback || feedback.tone === "muted") && "text-muted-foreground",
+                )}
+              >
+                {feedback?.text ?? t("geogroups.selected", { n: selected.length })}
+              </p>
+              <div className={cn("mt-2 flex gap-2 lg:mt-3", !practice && "max-lg:pb-[max(12px,env(safe-area-inset-bottom))]")}>
+                <Button variant="secondary" size="lg" className="w-14 shrink-0 rounded-2xl px-0" aria-label={t("geogroups.shuffle")} title={t("geogroups.shuffle")} disabled={busy} onClick={() => { setOrder((current) => shuffled(current)); setFeedback(null); }}>
+                  <Shuffle className="h-5 w-5" aria-hidden />
+                </Button>
+                <Button variant="secondary" size="lg" className="w-14 shrink-0 rounded-2xl px-0" aria-label={t("geogroups.deselect")} title={t("geogroups.deselect")} disabled={busy || selected.length === 0} onClick={() => { setSelected([]); setFeedback(null); }}>
+                  <X className="h-5 w-5" aria-hidden />
+                </Button>
+                <Button size="lg" className="min-w-0 flex-1 rounded-2xl" disabled={busy || selected.length !== 4} onClick={submit}>
+                  {t("geogroups.submit")}
+                  <span aria-hidden className="grid grid-cols-4 gap-1">
+                    {[0, 1, 2, 3].map((index) => <span key={index} className={cn("h-2.5 w-2.5 rounded-[3px] border-[1.5px] border-current transition-colors", index < selected.length && "bg-current")} />)}
                   </span>
-                </span>
+                </Button>
+              </div>
+              {practice && (
+                <Button variant="ghost" className="my-1 w-full" disabled={busy} onClick={() => revealRemaining({ found, mistakes, guesses }, t("geogroups.revealedAll"))}>
+                  <Eye className="h-4 w-4" aria-hidden />{t("geogroups.revealAll")}
+                </Button>
               )}
-            </div>
-
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              <Button variant="outline" className="px-2" disabled={busy} onClick={() => { setOrder((current) => shuffled(current)); setFeedback(null); }}>
-                <Shuffle className="h-4 w-4 shrink-0" aria-hidden />
-                {t("geogroups.shuffle")}
-              </Button>
-              <Button variant="outline" className="px-2" disabled={busy || selected.length === 0} onClick={() => { setSelected([]); setFeedback(null); }}>
-                <X className="h-4 w-4 shrink-0 max-[399px]:hidden" aria-hidden />
-                {t("geogroups.deselect")}
-              </Button>
-              <Button className="px-2" disabled={busy || selected.length !== 4} onClick={submit}>
-                <Send className="h-4 w-4 shrink-0" aria-hidden />
-                {t("geogroups.submit")}
-              </Button>
-            </div>
-
-            <p className="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-xs text-muted-foreground">
-              <span className="flex items-center gap-1" aria-hidden>
-                {GROUP_LEVELS.map((level) => <LevelBadge key={level} level={level} />)}
-              </span>
-              <span>{t("geogroups.legend")}</span>
-            </p>
-          </>
-        )}
-
-        {phase === "done" && summary && (
-          <motion.div
-            initial={reducedMotion ? false : { opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.35 }}
-            className="mt-5"
-          >
-            <PuzzleWrapUp
-              solved={summary.won}
-              title={wrapTitle}
-              detail={wrapDetail}
-              share={practice ? undefined : summary.share}
-              daily={daily && !practice}
-              onContinue={handleContinue}
-            />
-          </motion.div>
-        )}
-      </main>
+            </>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

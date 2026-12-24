@@ -13,6 +13,10 @@ export interface CountryFrame {
 
 const MAX_RING_SAMPLES = 2500;
 
+/** Land drawn beyond the canvas, in px. */
+export interface Bleed { x: number; top: number; bottom: number }
+export const NO_BLEED: Bleed = { x: 0, top: 0, bottom: 0 };
+
 /**
  * Points that outline the play region: the country's largest landmass plus
  * all of its listed places. Far-flung parts that hold no listed place (French
@@ -40,6 +44,7 @@ export function fitCountryProjection(
   height: number,
   padding = 0.06,
   reserve: { right?: number; bottom?: number } = {},
+  bleed: Bleed = NO_BLEED,
 ): CountryFrame {
   const multi: GeoJSON.MultiPoint = { type: "MultiPoint", coordinates: points.map((point) => [point[0], point[1]]) };
   const [[west, south], [eastRaw, north]] = geoBounds(multi);
@@ -64,7 +69,7 @@ export function fitCountryProjection(
     x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]);
     x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]);
   }
-  projection.clipExtent([[-2, -2], [width + 2, height + 2]]);
+  projection.clipExtent([[-bleed.x - 2, -bleed.top - 2], [width + bleed.x + 2, height + bleed.bottom + 2]]);
   return { projection, box: [[x0, y0], [x1, y1]], center: [lng, lat], kind: conic ? "conic" : "mercator" };
 }
 
@@ -79,19 +84,4 @@ export function frameWidthKm(frame: CountryFrame, width: number, height: number)
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * toRad) * Math.cos(b[1] * toRad) * Math.sin(dLng / 2) ** 2;
   const km = 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
   return Number.isFinite(km) && km > 0 ? km : 1000;
-}
-
-export type ControlsSide = "right" | "bottom";
-
-/**
- * Fits the country while keeping the zoom buttons off it: tries the buttons
- * as a column on the right and as a row along the bottom, and keeps whichever
- * leaves the country larger (portrait phones usually pick the bottom row).
- */
-export function fitAroundControls(points: readonly LngLat[], width: number, height: number, controls: number): CountryFrame & { controls: ControlsSide } {
-  const beside = fitCountryProjection(points, width, height, 0.06, { right: controls });
-  const below = fitCountryProjection(points, width, height, 0.06, { bottom: controls });
-  return below.projection.scale() > beside.projection.scale() * 1.001
-    ? { ...below, controls: "bottom" }
-    : { ...beside, controls: "right" };
 }

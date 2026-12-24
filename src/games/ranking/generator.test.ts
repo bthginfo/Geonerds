@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { COUNTRIES } from "@/data/countries";
 import { createSeededRandom } from "@/lib/random";
-import { generateRankingRounds, rankingValue } from "./generator";
+import { generateRankingRounds, rankingKey, rankingValue } from "./generator";
 
 describe("ranking puzzle variety", () => {
   it.each(["easy", "medium", "hard"] as const)("produces 50 unique unsolved %s puzzles with all five metrics", (difficulty) => {
@@ -24,5 +24,27 @@ describe("ranking puzzle variety", () => {
     expect(generateRankingRounds(COUNTRIES.slice(0, 2), "easy", 10)).toEqual([]);
     expect(generateRankingRounds(COUNTRIES, "easy", NaN)).toEqual([]);
     expect(generateRankingRounds(COUNTRIES, "easy", 10000)).toHaveLength(100);
+  });
+  it("never starts solved, whichever end is on top", () => {
+    for (const round of generateRankingRounds(COUNTRIES, "easy", 60, createSeededRandom("ends"))) {
+      const items = round.items.map((country) => country.cca3), sorted = round.sorted.map((country) => country.cca3);
+      expect(items).not.toEqual(sorted);
+      expect(items).not.toEqual([...sorted].reverse());
+    }
+  });
+  it("brings back a few old mistakes and leaves out what was asked lately", () => {
+    const first = generateRankingRounds(COUNTRIES, "medium", 10, createSeededRandom("a"));
+    const keys = first.map((round) => rankingKey(round.metric, round.items));
+    const recent = { seen: keys, missed: [keys[2], keys[5], keys[7], "area:XXX,DEU", "bogus"] };
+    const next = generateRankingRounds(COUNTRIES, "medium", 10, createSeededRandom("a"), recent);
+    const repeated = next.map((round) => rankingKey(round.metric, round.items)).filter((key) => keys.includes(key));
+    expect(next).toHaveLength(10);
+    expect(new Set(next.map((round) => rankingKey(round.metric, round.items))).size).toBe(10);
+    expect(repeated).toHaveLength(2);
+    expect(repeated.every((key) => recent.missed.includes(key))).toBe(true);
+    expect(recent.missed).not.toContain(rankingKey(next[0].metric, next[0].items));
+    // Puzzles of another level have another size and stay away.
+    const hard = generateRankingRounds(COUNTRIES, "hard", 10, createSeededRandom("a"), recent);
+    expect(hard.every((round) => round.items.length === 5)).toBe(true);
   });
 });

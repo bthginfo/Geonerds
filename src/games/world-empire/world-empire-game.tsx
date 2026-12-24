@@ -3,18 +3,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import { useReducedMotion } from "framer-motion";
-import { Coins, Heart, Newspaper } from "lucide-react";
+import { Coins, Flag, Heart, Newspaper } from "lucide-react";
+import { AnswerDock } from "@/components/game/answer-dock";
 import type { PlayHandlers } from "@/components/game/game-shell";
 import { GameTopBar, ScorePill } from "@/components/game/hud";
+import type { ReviewItem } from "@/components/game/review";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { countryName } from "@/data/countries";
+import { capitalLabel } from "@/games/aliases";
 import { useT } from "@/i18n/I18nProvider";
 import { haptic } from "@/lib/haptics";
 import { newRunSeed } from "@/lib/random";
 import { subregionLabel } from "@/lib/regions";
 import { sound } from "@/lib/sound";
-import { cn, formatNumber, pickOne } from "@/lib/utils";
+import { cn, pickOne } from "@/lib/utils";
 import { ChallengePanel } from "./challenge-panel";
 import { Crest, type CrestId } from "./crest";
 import {
@@ -24,15 +27,18 @@ import {
 import { MapBoard, type BoardHandle } from "./map-board";
 import { countryOf, empireMap, incomeOf, type MapId } from "./maps";
 import { OrdersPanel, useReport } from "./orders-panel";
-import { RIVAL_LOOK } from "./palette";
+import { PLAYER_COLOR, RIVAL_LOOK } from "./palette";
 import { SetupPanel } from "./setup-panel";
 import { loadSave, storeCampaign, type EmpireSave } from "./storage";
 
 const NO_CODES: string[] = [];
 
+/** A well-known country with several ways to expand. */
 function randomHome(map: MapId): string {
-  const known = empireMap(map).countries.filter((code) => countryOf(code).difficulty <= 2);
-  return pickOne(known);
+  const { countries, links } = empireMap(map);
+  const known = countries.filter((code) => countryOf(code).difficulty <= 2);
+  const open = known.filter((code) => links[code].length >= 3);
+  return pickOne(open.length >= 4 ? open : known);
 }
 
 export function WorldEmpireGame(handlers: PlayHandlers) {
@@ -62,7 +68,7 @@ export function WorldEmpireGame(handlers: PlayHandlers) {
   const latest = useRef<Campaign | null>(null);
   const finished = useRef(false);
   const alive = useRef(true);
-  const session = useRef({ startedAt: 0, correct: 0, total: 0, streak: 0, best: 0, hits: [] as string[] });
+  const session = useRef({ startedAt: 0, correct: 0, total: 0, streak: 0, best: 0, hits: [] as string[], review: [] as ReviewItem[] });
   const [tally, setTally] = useState({ correct: 0, total: 0 });
   /** Campaign score when this session began; only the difference counts. */
   const [scoreBefore, setScoreBefore] = useState(0);
@@ -103,7 +109,7 @@ export function WorldEmpireGame(handlers: PlayHandlers) {
   }
 
   function begin(c: Campaign) {
-    session.current = { startedAt: Date.now(), correct: 0, total: 0, streak: 0, best: 0, hits: [] };
+    session.current = { startedAt: Date.now(), correct: 0, total: 0, streak: 0, best: 0, hits: [], review: [] };
     setTally({ correct: 0, total: 0 });
     setScoreBefore(c.stats.score);
     setNotice(null);
@@ -144,6 +150,14 @@ export function WorldEmpireGame(handlers: PlayHandlers) {
     const right = option === question.correct;
     const s = session.current;
     s.total++;
+    const label = (code: string) => (question.type === "capital" ? capitalLabel(countryOf(code), locale) : name(code));
+    const target = question.options[question.correct];
+    const place = countryOf(question.country).latlng;
+    s.review.push({
+      key: `${question.key}-${s.total}`, good: right, answer: label(target), flag: countryOf(target).flag,
+      subject: t(`worldempire.r.${question.type}`, { country: name(question.country) }), ...(place ? { at: place } : {}),
+      ...(right ? {} : { picked: label(question.options[option]) }),
+    });
     if (right) {
       s.correct++;
       s.streak++;
@@ -197,6 +211,8 @@ export function WorldEmpireGame(handlers: PlayHandlers) {
       correct: s.correct, total: Math.max(1, s.total), bestStreak: s.best,
       durationMs: Math.min(86_000_000, Math.max(500, Date.now() - s.startedAt)),
       countryHits: s.hits, mode: campaign.map, difficulty: campaign.difficulty,
+      review: s.review,
+      wrap: { ...(phase === "won" || phase === "lost" ? { title: t(`worldempire.end.${phase}`) } : {}), detail: t("worldempire.end.line", { held: countriesOf(campaign, PLAYER).length, goal, turn: campaign.turn }) },
     });
   }
   function leave() {
@@ -212,6 +228,7 @@ export function WorldEmpireGame(handlers: PlayHandlers) {
   };
 
   const phase = campaign?.phase ?? "setup";
+  const over = !moving && (phase === "won" || phase === "lost");
   const openQuestion = challenge && challenge.picked === null ? challenge.questions[challenge.index].type : null;
   const arrow = challenge && !busy ? { from: challenge.from, to: challenge.target, by: challenge.kind === "defend" ? challenge.by : PLAYER } : null;
   const goal = goalCount(campaign?.map ?? mapId);
@@ -222,7 +239,7 @@ export function WorldEmpireGame(handlers: PlayHandlers) {
   return (
     <div className="flex h-dvh min-h-[560px] flex-col">
       <GameTopBar title={t("games.world-empire.name")} onExit={leave}>
-        {campaign && <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums">{t("worldempire.status.turn", { n: campaign.turn })}</span>}
+        {campaign && <span className="grid min-h-7 place-items-center rounded-full bg-muted px-2.5 text-[13px] font-bold tabular-nums sm:min-h-8 sm:text-sm">{t("worldempire.status.turn", { n: campaign.turn })}</span>}
         {campaign && !practice && <ScorePill value={campaign.stats.score - scoreBefore} />}
       </GameTopBar>
 
@@ -235,18 +252,21 @@ export function WorldEmpireGame(handlers: PlayHandlers) {
 
         {campaign && (
           <div className="pointer-events-none absolute inset-x-2 top-2 z-10 lg:right-[432px]">
-            <div className="flex items-center gap-3 rounded-2xl border border-border/70 bg-card/95 px-3 py-2 shadow-md">
+            <div className="flex items-center gap-3.5 rounded-2xl bg-card/95 px-3.5 py-2 shadow-[0_4px_16px_-6px_oklch(0.2_0.04_250/.45)]">
               <span role="img" aria-label={t("worldempire.status.hearts", { n: campaign.hearts, max: MAX_HEARTS })} className="flex shrink-0 gap-0.5">
-                {Array.from({ length: MAX_HEARTS }, (_, i) => <Heart key={i} aria-hidden className={cn("h-4 w-4", i < campaign.hearts ? "fill-danger text-danger" : "text-muted-foreground/40")} />)}
+                {Array.from({ length: MAX_HEARTS }, (_, i) => <Heart key={i} aria-hidden className={cn("h-[18px] w-[18px]", i < campaign.hearts ? "fill-danger text-danger" : "text-muted-foreground/40")} />)}
               </span>
-              <span role="img" aria-label={t("worldempire.status.gold", { n: campaign.gold, income: incomeFor(campaign) })} className="flex shrink-0 items-center gap-1 text-sm font-bold tabular-nums">
-                <Coins className="h-4 w-4 text-amber-600 dark:text-amber-400" aria-hidden />{campaign.gold}<span className="text-xs font-semibold text-muted-foreground">+{incomeFor(campaign)}</span>
+              <span role="img" aria-label={t("worldempire.status.gold", { n: campaign.gold, income: incomeFor(campaign) })} className="flex shrink-0 items-center gap-1 text-[15px] font-bold tabular-nums">
+                <Coins className="h-[18px] w-[18px] text-amber-600 dark:text-amber-400" aria-hidden />{campaign.gold}<span className="text-[13px] font-semibold text-muted-foreground">+{incomeFor(campaign)}</span>
               </span>
-              <span className="ml-auto text-sm font-bold tabular-nums" aria-label={t("worldempire.status.share", { held, goal })} role="img">{held}<span className="text-muted-foreground">/{goal}</span></span>
+              <span className="flex min-w-0 flex-1 items-center justify-end gap-2 text-[15px] font-bold tabular-nums" aria-label={t("worldempire.status.share", { held, goal })} role="img">
+                <span className="hidden h-2 min-w-0 max-w-40 flex-1 overflow-hidden rounded-full bg-muted min-[380px]:block"><span className="block h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${Math.min(100, (held / goal) * 100)}%` }} /></span>
+                <span className="flex items-center gap-1"><Flag className="h-4 w-4 text-primary" aria-hidden /><span>{held}<span className="text-muted-foreground">/{goal}</span></span></span>
+              </span>
             </div>
             <div aria-hidden className="mt-1.5 flex h-6 items-center gap-1">
               {empires.filter((entry) => entry.held > 0).map(({ by, id, held: count }) => (
-                <span key={id} className="flex h-6 min-w-[42px] items-center gap-1 rounded-full border border-black/25 bg-card/95 pr-1.5 text-xs font-bold tabular-nums shadow transition-[flex-grow] duration-500 dark:border-white/20" style={{ flexGrow: count, borderBottomWidth: 3, borderBottomColor: by ? RIVAL_LOOK[id as keyof typeof RIVAL_LOOK].light : "#2f86f0" }}>
+                <span key={id} className="flex h-6 min-w-[44px] items-center gap-1 rounded-full border border-black/25 bg-card/95 pr-1.5 text-[13px] font-bold tabular-nums shadow transition-[flex-grow] duration-500 dark:border-white/20" style={{ flexGrow: count, borderBottomWidth: 3, borderBottomColor: by ? RIVAL_LOOK[id as keyof typeof RIVAL_LOOK].light : PLAYER_COLOR.light }}>
                   <Crest id={id} className="h-5 w-5" />{count}
                 </span>
               ))}
@@ -254,10 +274,10 @@ export function WorldEmpireGame(handlers: PlayHandlers) {
           </div>
         )}
 
-        <div ref={panelRef} className={cn(
+        {!over && <div ref={panelRef} className={cn(
           "absolute inset-x-0 bottom-0 z-20 mx-auto flex max-h-[68%] w-full max-w-xl flex-col rounded-t-3xl border border-b-0 border-border/70 bg-card px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3.5 shadow-2xl",
           "lg:bottom-4 lg:left-auto lg:right-4 lg:mx-0 lg:max-h-[calc(100%-2rem)] lg:w-[400px] lg:rounded-3xl lg:border-b lg:pb-4",
-          phase === "orders" && !busy && "h-[max(43%,320px)] lg:h-[min(620px,calc(100%-2rem))]", phase === "setup" && "max-h-[72%]",
+          phase === "orders" && !busy && "h-[max(43%,320px)] lg:h-[min(620px,calc(100%-2rem))]", phase === "setup" && "max-h-[74%]", challenge && !moving && "max-h-[78%]",
         )}>
           {phase === "setup" && (
             <SetupPanel mapId={mapId} home={home} save={save} practice={practice}
@@ -268,8 +288,8 @@ export function WorldEmpireGame(handlers: PlayHandlers) {
 
           {campaign && moving && (
             <div role="status">
-              <h2 className="text-base font-bold">{t("worldempire.rivals.moving")}</h2>
-              <ul className="mt-1.5 space-y-1 text-sm leading-snug text-muted-foreground">
+              <h2 className="font-display text-xl font-bold">{t("worldempire.rivals.moving")}</h2>
+              <ul className="mt-2 space-y-1.5 text-[15px] leading-snug text-muted-foreground">
                 {moving.length ? moving.slice(0, 7).map((move, i) => (
                   <li key={i} className="flex items-center gap-2"><Crest id={campaign.rivals[move.by - 1].id} className="h-5 w-5" /><span className={cn(move.previous === PLAYER && "font-semibold text-foreground")}>{describe(move)}</span></li>
                 )) : <li>{t("worldempire.rivals.quiet")}</li>}
@@ -288,27 +308,19 @@ export function WorldEmpireGame(handlers: PlayHandlers) {
           )}
 
           {campaign && !moving && phase === "event" && campaign.event && <EventPanel campaign={campaign} onChoose={(choice) => { setNotice(null); commit(chooseEvent(campaign, choice)); }} />}
+        </div>}
 
-          {campaign && !moving && (phase === "won" || phase === "lost") && (
-            <div className="-mx-1 min-h-0 overflow-y-auto p-1">
-              <div className="flex items-center gap-3">
-                <Crest id={phase === "won" ? "player" : campaign.reason === "rival" ? leader(campaign).id : "player"} className={cn("h-12 w-12", phase === "lost" && campaign.reason === "hearts" && "opacity-50 grayscale")} />
-                <h2 className="text-2xl font-extrabold tracking-tight">{t(`worldempire.end.${phase}`)}</h2>
-              </div>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t(`worldempire.end.${campaign.reason}`, { held, turns: campaign.turn, empire: t(`worldempire.rival.${leader(campaign).id}`) })}</p>
-              <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
-                {([["answers", `${campaign.stats.correct}/${campaign.stats.total}`], ["claimed", formatNumber(campaign.stats.claimed, locale)], ["defended", formatNumber(campaign.stats.defended, locale)]] as const).map(([key, value]) => (
-                  <div key={key} className="flex flex-col-reverse justify-end rounded-xl bg-muted/60 px-1 py-2.5"><dt className="text-xs leading-tight text-muted-foreground">{t(`worldempire.end.${key}`)}</dt><dd className="text-xl font-bold tabular-nums">{value}</dd></div>
-                ))}
-              </dl>
-              <Button size="lg" autoFocus className="mt-4 w-full" onClick={finish}>{t("worldempire.end.results")}</Button>
-            </div>
-          )}
-        </div>
+        {campaign && over && (
+          <div ref={panelRef} className="absolute inset-x-0 bottom-0 z-20 mx-auto w-full max-w-xl lg:bottom-4 lg:left-auto lg:right-4 lg:w-[400px]">
+            <AnswerDock className="mx-0" good={phase === "won"} last onNext={finish} title={t(`worldempire.end.${phase}`)} answer={t("worldempire.end.score", { n: campaign.stats.claimed, defended: campaign.stats.defended })}>
+              <p>{t(`worldempire.end.${campaign.reason}`, { held, turns: campaign.turn, empire: t(`worldempire.rival.${leader(campaign).id}`) })}</p>
+            </AnswerDock>
+          </div>
+        )}
       </div>
 
-      <Modal open={paused} onClose={() => setPaused(false)} title={t("worldempire.pause.title")}>
-        <p className="text-sm leading-relaxed">{t("worldempire.pause.text", tally)}</p>
+      <Modal game="world-empire" open={paused} onClose={() => setPaused(false)} title={t("worldempire.pause.title")}>
+        <p className="text-[15px] leading-relaxed">{t("worldempire.pause.text", tally)}</p>
         <div className="mt-5 flex flex-col gap-2">
           <Button onClick={() => { setPaused(false); finish(); }}>{t("worldempire.pause.leave")}</Button>
           <Button variant="secondary" onClick={() => setPaused(false)}>{t("worldempire.pause.stay")}</Button>
@@ -329,9 +341,11 @@ function EventPanel({ campaign, onChoose }: { campaign: Campaign; onChoose: (cho
   const vars = { country: event.country ? countryName(countryOf(event.country), locale) : "", empire: event.rival ? t(`worldempire.rival.${campaign.rivals[event.rival - 1].id}`) : "" };
   return (
     <div className="-mx-1 min-h-0 overflow-y-auto p-1">
-      <p className="flex items-center gap-1.5 text-sm font-semibold text-primary"><Newspaper className="h-4 w-4" aria-hidden />{t("worldempire.event.title")}</p>
-      <h2 className="mt-1 text-xl font-bold leading-tight tracking-tight">{t(`worldempire.event.${event.id}`, vars)}</h2>
-      <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{t(`worldempire.event.${event.id}.text`, vars)}</p>
+      <div className="flex items-center gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/12 text-primary"><Newspaper className="h-5 w-5" aria-label={t("worldempire.event.title")} /></span>
+        <h2 className="min-w-0 text-balance font-display text-2xl font-bold leading-tight">{t(`worldempire.event.${event.id}`, vars)}</h2>
+      </div>
+      <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{t(`worldempire.event.${event.id}.text`, vars)}</p>
       <div className="mt-4 grid gap-2">
         {([0, 1] as const).map((choice) => (
           <Button key={choice} variant={choice ? "secondary" : "primary"} className="w-full" disabled={event.id === "harvest" && choice === 1 && campaign.hearts >= MAX_HEARTS} onClick={() => onChoose(choice)}>{t(`worldempire.event.${event.id}.${choice}`, vars)}</Button>

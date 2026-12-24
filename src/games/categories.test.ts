@@ -77,7 +77,9 @@ describe("themed game catalog", () => {
     const launched = getGameCategories(Date.parse("2026-11-26T12:00:00Z"));
     expect(launched[0].id).toBe("new");
     expect(launched[0].games).toEqual(ids);
-    const expired = getGameCategories(Date.parse("2027-01-22T00:00:00Z"));
+    // The latest arrivals lead.
+    expect(getGameCategories(Date.parse("2026-12-26T00:00:00Z"))[0].games.slice(0, 2)).toEqual(["country-golf", "balloon-voyage"]);
+    const expired = getGameCategories(Date.parse("2027-02-01T00:00:00Z"));
     expect(expired.some((category) => category.id === "new")).toBe(false);
     for (const id of ids) {
       expect(expired.find((category) => category.games.some((entry) => entry === id))?.id).toBe(GAME_CATEGORIES.find((category) => category.games.some((entry) => entry === id))?.id);

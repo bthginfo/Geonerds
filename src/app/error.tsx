@@ -25,8 +25,8 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
   }, [error]);
   return (
     <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-20 text-center">
-      <h1 className="text-2xl font-bold">{de ? "Da ist etwas schiefgelaufen" : "Something went wrong"}</h1>
-      <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">{de ? "Dein gespeicherter Fortschritt ist nicht betroffen. Lade die Seite neu oder versuche es noch einmal." : "Your saved progress is safe. Reload the page or try again."}</p>
+      <h1 className="font-display text-3xl font-bold leading-tight">{de ? "Da ist etwas schiefgelaufen" : "Something went wrong"}</h1>
+      <p className="max-w-sm text-[15px] leading-relaxed text-muted-foreground">{de ? "Dein gespeicherter Fortschritt ist nicht betroffen. Lade die Seite neu oder versuche es noch einmal." : "Your saved progress is safe. Reload the page or try again."}</p>
       <div className="mt-2 flex flex-wrap justify-center gap-2">
         <Button onClick={() => window.location.reload()}>{de ? "Neu laden" : "Reload"}</Button>
         <Button variant="secondary" onClick={reset}>{de ? "Noch einmal versuchen" : "Try again"}</Button>

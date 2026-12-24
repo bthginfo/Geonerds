@@ -2,11 +2,12 @@
 
 import { useEffect, useRef } from "react";
 import { useReducedMotion } from "framer-motion";
-import { Check, CheckCircle2, CircleSlash2, X, XCircle } from "lucide-react";
+import { Check, CircleSlash2, X } from "lucide-react";
 import { countryName, getCountryByCca3 } from "@/data/countries";
 import { capitalLabel } from "@/games/aliases";
 import { useT } from "@/i18n/I18nProvider";
 import { FlagImage } from "@/components/flag-image";
+import { KeyHint, tileClass } from "@/components/game/answers";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Crest } from "./crest";
@@ -30,7 +31,7 @@ export function ChallengePanel({ campaign, busy, onAnswer, onFifty, onContinue }
   const next = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
-  useEffect(() => { if (revealed) { next.current?.focus({ preventScroll: true }); next.current?.scrollIntoView({ block: "nearest" }); } else heading.current?.focus({ preventScroll: true }); }, [revealed, question.key]);
+  useEffect(() => { if (revealed) { next.current?.focus({ preventScroll: true }); } else heading.current?.focus({ preventScroll: true }); }, [revealed, question.key]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('[role="dialog"]')) return;
@@ -64,14 +65,14 @@ export function ChallengePanel({ campaign, busy, onAnswer, onFifty, onContinue }
     <div>
       <div className="flex items-center gap-2.5">
         {defending ? <Crest id={rival!.id} className="h-8 w-8" /> : <Crest id="player" className="h-8 w-8" />}
-        <p className={cn("min-w-0 flex-1 text-sm font-bold leading-snug", defending && "text-danger")}>{title}</p>
+        <p className={cn("min-w-0 flex-1 text-[15px] font-bold leading-snug", defending && "text-danger")}>{title}</p>
         {total > 1 && (
           <span role="img" className="flex shrink-0 gap-1" aria-label={t("worldempire.challenge.step", { n: challenge.index + 1, total })}>
             {challenge.questions.map((q, i) => {
               const done = i < challenge.index || (i === challenge.index && revealed && right);
               const missed = i === challenge.index && revealed && !right;
               return (
-                <span key={q.key} className={cn("flex h-6 w-6 items-center justify-center rounded-md border-2 text-xs font-bold", done ? "border-success bg-success text-white dark:text-slate-950" : missed ? "border-danger bg-danger text-white dark:text-slate-950" : i === challenge.index ? "border-primary text-primary" : "border-border text-muted-foreground")}>
+                <span key={q.key} className={cn("flex h-7 w-7 items-center justify-center rounded-full border-2 text-[13px] font-bold", done ? "border-success bg-success text-white dark:text-slate-950" : missed ? "border-danger bg-danger text-white dark:text-slate-950" : i === challenge.index ? "border-primary text-primary" : "border-border text-muted-foreground")}>
                   {done ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : missed ? <X className="h-3.5 w-3.5" strokeWidth={3} /> : i + 1}
                 </span>
               );
@@ -79,9 +80,9 @@ export function ChallengePanel({ campaign, busy, onAnswer, onFifty, onContinue }
           </span>
         )}
       </div>
-      {defending && !revealed && <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t(challenge.target === campaign.home ? "worldempire.challenge.stakesHome" : "worldempire.challenge.stakes")}</p>}
+      {defending && !revealed && <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{t(challenge.target === campaign.home ? "worldempire.challenge.stakesHome" : "worldempire.challenge.stakes")}</p>}
 
-      <h2 ref={heading} tabIndex={-1} className="mt-2.5 text-balance text-lg font-bold leading-snug tracking-tight outline-none">
+      <h2 ref={heading} tabIndex={-1} className="mt-2 text-balance font-display text-[23px] font-bold leading-[1.12] outline-none">
         {t(`worldempire.q.${question.type}`, { country, other: name(answer) })}
       </h2>
 
@@ -106,18 +107,17 @@ export function ChallengePanel({ campaign, busy, onAnswer, onFifty, onContinue }
               onClick={() => onAnswer(index)}
               aria-label={revealed ? `${spoken}: ${name(code)}` : spoken}
               className={cn(
-                "relative flex min-h-[52px] min-w-0 flex-col items-center justify-center rounded-xl border-2 border-border bg-background px-2.5 py-2 text-center text-[15px] font-semibold leading-tight transition-[transform,background-color,border-color,opacity] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none",
-                !revealed && !gone && "hover:border-primary hover:bg-primary/5 active:scale-[0.98]",
-                gone && "opacity-25", revealed && !isRight && !isWrong && "opacity-55",
-                isRight && "border-success bg-success/15", isWrong && "border-danger bg-danger/10",
+                tileClass(isRight ? "right" : isWrong ? "wrong" : revealed ? "rest" : "open"),
+                "border-border bg-background shadow-none dark:border-border", (visual || question.type === "location" || revealed) && "flex-col justify-center gap-1 text-center", question.type === "location" && "px-1 lg:px-1",
+                isRight && "border-success bg-success", isWrong && "border-danger bg-danger", gone && "opacity-25",
               )}
             >
-              {!visual && question.type !== "location" && <kbd className="absolute left-2 top-1.5 hidden font-sans text-[11px] font-medium text-muted-foreground lg:block">{index + 1}</kbd>}
-              {question.type === "flag" && <FlagImage code={flag} className="h-[60px] max-w-full" rounded={false} />}
-              {question.type === "outline" && <OutlineTile cca3={code} label={spoken} />}
+              {!visual && question.type !== "location" && !revealed && <KeyHint index={index} />}
+              {question.type === "flag" && <FlagImage code={flag} className="h-14 max-w-full rounded-md" />}
+              {question.type === "outline" && <OutlineTile cca3={code} label={spoken} bright={isRight || isWrong} />}
               {!visual && <span className="max-w-full hyphens-auto break-words">{optionText(code, index)}</span>}
-              {revealed && question.type !== "borders" && question.type !== "notBorders" && <span className="mt-1 max-w-full hyphens-auto break-words text-xs font-medium text-muted-foreground">{name(code)}</span>}
-              {(isRight || isWrong) && <span className="absolute right-1.5 top-1.5">{isRight ? <CheckCircle2 className="h-5 w-5 text-success" aria-hidden /> : <XCircle className="h-5 w-5 text-danger" aria-hidden />}</span>}
+              {revealed && question.type !== "borders" && question.type !== "notBorders" && <span className="max-w-full hyphens-auto break-words font-display text-sm font-semibold leading-none">{name(code)}</span>}
+              {(isRight || isWrong) && <span className="absolute right-1.5 top-1.5">{isRight ? <Check className="h-4 w-4" strokeWidth={3.2} aria-hidden /> : <X className="h-4 w-4" strokeWidth={3.2} aria-hidden />}</span>}
             </button>
           );
         })}
@@ -125,7 +125,7 @@ export function ChallengePanel({ campaign, busy, onAnswer, onFifty, onContinue }
 
       <div className="mt-3 flex min-h-11 items-center gap-3">
         {revealed ? <>
-          <p role="status" className="min-w-0 flex-1 text-sm leading-snug">
+          <p role="status" className="min-w-0 flex-1 text-[15px] leading-snug">
             <strong className={right ? "text-success" : "text-danger"}>{t(right ? "worldempire.a.right" : "worldempire.a.wrong")}</strong>{" "}
             {t(`worldempire.a.${question.type}`, { country, answer: question.type === "capital" ? capitalLabel(getCountryByCca3(answer)!, locale) : name(answer), letter: LETTERS[question.correct] })}
           </p>

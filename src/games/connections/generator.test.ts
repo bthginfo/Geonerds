@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COUNTRIES } from "@/data/countries";
-import { buildConnectionPuzzle, evidenceLabel, isClearMismatch, matchesRelation } from "./generator";
+import { buildConnectionPuzzle, connectionKey, evidenceLabel, isClearMismatch, matchesRelation } from "./generator";
 
 function seeded(seed: number) {
   return () => {
@@ -36,5 +36,36 @@ describe("Geo Connections generator", () => {
     for (let seed = 1; seed <= 40; seed++) for (const step of buildConnectionPuzzle(COUNTRIES, "hard", seeded(seed))!.steps) {
       for (const candidate of step.candidates) if (candidate !== step.answer) expect(isClearMismatch(step.anchor, candidate, step.relation)).toBe(true);
     }
+  });
+
+  it("never uses a disputed case as a wrong option", () => {
+    const country = (code: string) => COUNTRIES.find((entry) => entry.cca3 === code)!;
+    expect(isClearMismatch(country("BRA"), country("FRA"), "border")).toBe(false);
+    // Austria borders Western Europe and is often counted as part of it.
+    expect(isClearMismatch(country("DEU"), country("AUT"), "subregion")).toBe(false);
+    expect(isClearMismatch(country("DEU"), country("GRC"), "subregion")).toBe(true);
+  });
+
+  it("sets harder traps on hard and mixes the kinds of links", () => {
+    const share = (difficulty: "easy" | "hard") => {
+      let near = 0, all = 0;
+      for (let seed = 1; seed <= 30; seed++) for (const step of buildConnectionPuzzle(COUNTRIES, difficulty, seeded(seed))!.steps) {
+        for (const candidate of step.candidates) if (candidate !== step.answer) { all++; if (candidate.region === step.anchor.region) near++; }
+      }
+      return near / all;
+    };
+    expect(share("hard")).toBeGreaterThan(0.85);
+    expect(share("easy")).toBeLessThan(0.75);
+    let repeats = 0, links = 0;
+    for (let seed = 1; seed <= 40; seed++) buildConnectionPuzzle(COUNTRIES, "hard", seeded(seed))!.steps.forEach((step, index, steps) => { links++; if (index && steps[index - 1].relation === step.relation) repeats++; });
+    expect(repeats / links).toBeLessThan(0.05);
+  });
+
+  it("avoids links that were asked lately", () => {
+    const first = buildConnectionPuzzle(COUNTRIES, "medium", seeded(7))!;
+    const keys = new Set(first.steps.map(connectionKey));
+    const second = buildConnectionPuzzle(COUNTRIES, "medium", seeded(7), keys)!;
+    expect(second.steps.map(connectionKey).filter((key) => keys.has(key))).toEqual([]);
+    expect(buildConnectionPuzzle(COUNTRIES, "medium", seeded(7))!.steps.map(connectionKey)).toEqual([...keys]);
   });
 });

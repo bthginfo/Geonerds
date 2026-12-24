@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { Ban, Check, CheckCircle2, RotateCw, Rows3, Tag, X, XCircle } from "lucide-react";
+import { Ban, Check, RotateCw, Rows3, Waves, X } from "lucide-react";
+import { AnswerDock } from "@/components/game/answer-dock";
+import { tileClass } from "@/components/game/answers";
+import { useGameInfo } from "@/components/game/game-help";
 import type { PlayHandlers } from "@/components/game/game-shell";
-import { GameTopBar, ScorePill, StreakPill } from "@/components/game/hud";
-import { Button } from "@/components/ui/button";
-import { FlagImage } from "@/components/flag-image";
+import { GameTopBar, ScorePill } from "@/components/game/hud";
 import { countryName, getCountryByCca3 } from "@/data/countries";
 import { useT } from "@/i18n/I18nProvider";
 import { newRunSeed } from "@/lib/random";
@@ -18,31 +19,17 @@ import type { Country } from "@/lib/types";
 import { useCommitOnLeave } from "@/games/use-commit-on-leave";
 import { useGameTimeouts } from "@/games/use-game-timeouts";
 import {
-  BOARD_SIZE,
-  canPlace,
-  createRun,
-  fitsAnywhere,
-  getPiece,
-  nameTrayPiece,
-  orientedShape,
-  pieceFits,
-  rotateTrayPiece,
-  trayShape,
-  placeTrayPiece,
-  previewClear,
-  suggestAnchor,
-  summarize,
-  trayChoices,
-  type BlastState,
-  type PieceShape,
+  BOARD_SIZE, TIDE_EVERY, TIDE_SHAPE, canPlace, createRun, fitsAnywhere, nameTrayPiece, pieceFits, placeTrayPiece, previewClear,
+  rotateTrayPiece, spendTide, suggestAnchor, suggestTide, summarize, tideCells, trayChoices, trayShape, type PieceShape,
 } from "./engine";
-import { CountryOutline, PieceBlocks, blockClass, flagSliceStyle } from "./piece-art";
+import { SeaBoard, TideGhost, type Anchor, type Wash } from "./board";
+import { CountryOutline, PieceBlocks } from "./piece-art";
 
 const DRAG_THRESHOLD = 6;
 
-type Anchor = { row: number; col: number };
 type AimMode = "pointer" | "touch" | "keys";
-interface CellFill { flag: string | null; w: number; h: number; r: number; c: number }
+/** The piece in hand, or the tide. */
+type Hand = number | "tide" | null;
 interface DragInfo {
   slot: number;
   pointerId: number;
@@ -56,9 +43,7 @@ interface DragInfo {
   grabY: number;
   pieceW: number;
   pieceH: number;
-  pitch: number;
   cell: number;
-  gap: number;
   grid: DOMRect;
 }
 
@@ -72,17 +57,10 @@ function centredAnchor(shape: PieceShape, row: number, col: number): Anchor {
   };
 }
 
-function fillFor(game: BlastState, id: number, index: number): CellFill | null {
-  const placement = game.placements[id];
-  if (!placement) return null;
-  const shape = orientedShape(placement.cca3, placement.rotation);
-  return {
-    flag: placement.named ? country(placement.cca3).flag : null,
-    w: shape.w,
-    h: shape.h,
-    r: Math.floor(index / BOARD_SIZE) - placement.row,
-    c: (index % BOARD_SIZE) - placement.col,
-  };
+/** Rows (or columns) of which every square was cleared. */
+function fullLines(cells: ReadonlySet<number>, column: boolean): number[] {
+  return Array.from({ length: BOARD_SIZE }, (_, i) => i).filter((i) =>
+    Array.from({ length: BOARD_SIZE }, (_, j) => (column ? j * BOARD_SIZE + i : i * BOARD_SIZE + j)).every((index) => cells.has(index)));
 }
 
 export function AtlasBlastGame(handlers: PlayHandlers) {
@@ -91,20 +69,20 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
   const { schedule } = useGameTimeouts();
   const { difficulty, practice } = handlers;
   const [seed] = useState(() => handlers.seed ?? newRunSeed());
-  const [game, setGame] = useState(() => createRun(seed, difficulty, practice));
-  const [selected, setSelected] = useState<number | null>(null);
+  // Practising mistakes: the countries that were named wrong come first.
+  const only = useGameInfo()?.only;
+  const [game, setGame] = useState(() => createRun(seed, difficulty, practice, only));
+  const [hand, setHand] = useState<Hand>(0);
   const [aim, setAim] = useState<AimMode>("pointer");
   const [ghost, setGhost] = useState<Anchor | null>(null);
-  const [naming, setNaming] = useState<{ slot: number; pick: string | null } | null>(null);
   const [dragSlot, setDragSlot] = useState<number | null>(null);
   const [dragCell, setDragCell] = useState(40);
-  const [dragGap, setDragGap] = useState(2);
+  /** The last answer, by position in the piece sequence. */
+  const [answered, setAnswered] = useState<{ index: number; pick: string } | null>(null);
   const [message, setMessage] = useState(() => t("atlasblast.status.start"));
-  const [bursts, setBursts] = useState<{ key: number; origin: Anchor; cells: (CellFill & { index: number })[] } | null>(null);
-  const [floater, setFloater] = useState<{ key: number; text: string; sub: string } | null>(null);
+  const [washing, setWashing] = useState<Wash | null>(null);
+  const [floater, setFloater] = useState<{ key: number; points: string; name: string; note: string } | null>(null);
   const [showOver, setShowOver] = useState(false);
-  /** The player pressed X mid-run and chooses between playing on and banking the score. */
-  const [ending, setEnding] = useState(false);
   const startedAt = useRef(0);
   const finished = useRef(false);
   const dragRef = useRef<DragInfo | null>(null);
@@ -119,23 +97,23 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
   }, []);
 
   const name = useCallback((cca3: string) => countryName(country(cca3), locale), [locale]);
+  const selected = typeof hand === "number" ? hand : null;
+  const flooding = hand === "tide";
   const selectedPiece = selected !== null ? game.tray[selected] : null;
-  const selectedShape = selectedPiece ? trayShape(selectedPiece) : null;
-  const activeSlot = dragSlot ?? selected;
-  const activeShape = activeSlot !== null && game.tray[activeSlot] ? trayShape(game.tray[activeSlot]!) : null;
-  const ghostValid = Boolean(ghost && activeShape && canPlace(game.board, activeShape, ghost.row, ghost.col));
-  const ghostCells = useMemo(() => {
-    if (!ghost || !activeShape) return new Set<number>();
-    return new Set(activeShape.cells.map(([r, c]) => (ghost.row + r) * BOARD_SIZE + ghost.col + c));
-  }, [ghost, activeShape]);
-  const clearCells = useMemo(
-    () => new Set(ghost && activeShape && ghostValid ? previewClear(game.board, activeShape, ghost.row, ghost.col) : []),
-    [ghost, activeShape, ghostValid, game.board],
+  const selectedShape = flooding ? TIDE_SHAPE : selectedPiece ? trayShape(selectedPiece) : null;
+  const activePiece = dragSlot !== null ? game.tray[dragSlot] : selectedPiece;
+  const activeShape = dragSlot !== null ? (activePiece ? trayShape(activePiece) : null) : selectedShape;
+  const tideNow = flooding && dragSlot === null;
+  const ghostValid = Boolean(ghost && activeShape && (tideNow || canPlace(game.board, activeShape, ghost.row, ghost.col)));
+  const clearing = useMemo(
+    () => new Set(!ghost || !activeShape || !ghostValid ? [] : tideNow ? tideCells(game.board, ghost.row, ghost.col) : previewClear(game.board, activeShape, ghost.row, ghost.col)),
+    [ghost, activeShape, ghostValid, tideNow, game.board],
   );
   const fits = useMemo(
     () => game.tray.map((piece) => (piece ? { any: pieceFits(game.board, piece.cca3), now: fitsAnywhere(game.board, trayShape(piece)) } : { any: false, now: false })),
     [game],
   );
+  const stuck = !game.over && !fits.some((fit) => fit.any);
   const filled = game.board.filter((cell) => cell !== 0).length;
 
   const updateGhost = useCallback((next: Anchor | null) => {
@@ -147,17 +125,11 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
 
   const describeGhost = useCallback((shape: PieceShape, anchor: Anchor, board: readonly number[]) => {
     const where = t("atlasblast.status.position", { row: anchor.row + 1, col: anchor.col + 1 });
+    if (shape === TIDE_SHAPE) return `${where} ${t("atlasblast.tide.frees", { n: tideCells(board, anchor.row, anchor.col).length })}`;
     if (!canPlace(board, shape, anchor.row, anchor.col)) return `${where} ${t("atlasblast.status.blocked")}`;
-    const cleared = previewClear(board, shape, anchor.row, anchor.col).length;
-    if (!cleared) return `${where} ${t("atlasblast.status.fits")}`;
-    // Count the lines (rows + columns) that the cleared cells form.
-    const placed = [...board];
-    for (const [r, c] of shape.cells) placed[(anchor.row + r) * BOARD_SIZE + anchor.col + c] = -1;
-    let lines = 0;
-    for (let i = 0; i < BOARD_SIZE; i++) {
-      if (placed.slice(i * BOARD_SIZE, i * BOARD_SIZE + BOARD_SIZE).every((cell) => cell !== 0)) lines++;
-      if (Array.from({ length: BOARD_SIZE }, (_, j) => placed[j * BOARD_SIZE + i]).every((cell) => cell !== 0)) lines++;
-    }
+    const cleared = new Set(previewClear(board, shape, anchor.row, anchor.col));
+    const lines = fullLines(cleared, false).length + fullLines(cleared, true).length;
+    if (!lines) return `${where} ${t("atlasblast.status.fits")}`;
     return `${where} ${lines === 1 ? t("atlasblast.status.clears1") : t("atlasblast.status.clearsN", { n: lines })}`;
   }, [t]);
 
@@ -165,33 +137,26 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
     if (finished.current) return;
     finished.current = true;
     const summary = summarize(game);
-    handlers.onFinish({ ...summary, durationMs: Math.max(500, Date.now() - startedAt.current) });
-  }, [game, handlers]);
+    handlers.onFinish({
+      ...summary,
+      durationMs: Math.max(500, Date.now() - startedAt.current),
+      review: game.named.map(({ cca3, pick }) => ({
+        key: cca3, good: pick === cca3, answer: name(cca3), flag: country(cca3).flag,
+        ...(pick === cca3 ? {} : { picked: name(pick) }),
+      })),
+      wrap: { detail: t("atlasblast.over.line", { lines: formatNumber(game.lines, locale), placed: formatNumber(game.placed, locale) }) },
+    });
+  }, [game, handlers, locale, name, t]);
 
   // An endless run is over when the player leaves it; the score so far counts.
   useCommitOnLeave(finish, { active: game.placed > 0 && !practice });
 
-  function exit() {
-    if (game.over) finish();
-    else if (practice || game.placed === 0) handlers.onExit();
-    else { clearSelection(); setNaming(null); setEnding(true); }
-  }
-
-  function clearSelection() {
-    setSelected(null);
-    updateGhost(null);
-  }
-
   function select(slot: number, mode: AimMode) {
     const piece = game.tray[slot];
     if (!piece || game.over) return;
-    if (selected === slot && mode !== "keys") {
-      clearSelection();
-      setMessage(t("atlasblast.status.start"));
-      return;
-    }
+    if (hand === slot && mode !== "keys") { rotate(slot); return; }
     const shape = trayShape(piece);
-    setSelected(slot);
+    setHand(slot);
     setAim(mode);
     const label = piece.naming === "unknown" ? t("atlasblast.pieceShort", { n: slot + 1 }) : name(piece.cca3);
     if (mode === "keys") {
@@ -205,6 +170,40 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
     }
   }
 
+  function toggleTide(mode: AimMode) {
+    if (game.over || (!flooding && game.tides < 1)) return;
+    if (flooding) {
+      updateGhost(null);
+      setHand(game.tray.findIndex(Boolean));
+      return;
+    }
+    haptic.tap();
+    setFloater(null);
+    const anchor = suggestTide(game.board);
+    setHand("tide");
+    setAim(mode);
+    updateGhost(mode === "pointer" ? null : anchor);
+    setMessage(`${t("atlasblast.tide.aim")} ${t("atlasblast.tide.hint")}`);
+    boardRef.current?.focus({ preventScroll: true });
+  }
+
+  function flood(anchor: Anchor) {
+    const result = spendTide(game, anchor.row, anchor.col);
+    if (!result) { haptic.error(); setMessage(t("atlasblast.tide.none")); return; }
+    sound.correct();
+    haptic.success();
+    const key = -(game.placed * 10 + result.state.tides + 1);
+    if (!reducedMotion) {
+      setWashing({ key, cells: result.cleared, rows: [], cols: [], tide: anchor });
+      schedule(() => setWashing((current) => (current?.key === key ? null : current)), 900);
+    }
+    setGame(result.state);
+    updateGhost(null);
+    setHand(result.state.tray.findIndex(Boolean));
+    setMessage(t("atlasblast.tide.done", { n: result.cleared.length }));
+    if (result.state.over) schedule(() => setShowOver(true), reducedMotion ? 150 : 1000);
+  }
+
   function place(slot: number, anchor: Anchor) {
     const piece = game.tray[slot];
     if (!piece) return false;
@@ -216,54 +215,49 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
     }
     const last = next.last!;
     const placedName = name(piece.cca3);
+    const points = formatNumber(last.points.total, locale);
     const parts = [
       piece.naming === "unknown"
-        ? practice ? t("atlasblast.status.placedUnknownPractice", { name: placedName }) : t("atlasblast.status.placedUnknown", { name: placedName, points: formatNumber(last.points.total, locale) })
-        : practice ? t("atlasblast.status.placedPractice", { name: placedName }) : t("atlasblast.status.placed", { name: placedName, points: formatNumber(last.points.total, locale) }),
+        ? practice ? t("atlasblast.status.placedUnknownPractice", { name: placedName }) : t("atlasblast.status.placedUnknown", { name: placedName, points })
+        : practice ? t("atlasblast.status.placedPractice", { name: placedName }) : t("atlasblast.status.placed", { name: placedName, points }),
     ];
-    let sub = "";
+    let note = "";
     if (last.linesCleared) {
-      sub = last.linesCleared === 1 ? t("atlasblast.status.lines1") : t("atlasblast.status.linesN", { n: last.linesCleared });
-      if (last.combo >= 2) sub += ` ${t("atlasblast.status.combo", { n: last.combo })}`;
-      parts.push(sub);
+      note = last.linesCleared === 1 ? t("atlasblast.status.lines1") : t("atlasblast.status.linesN", { n: last.linesCleared });
+      if (last.combo >= 2) note += `, ${t("atlasblast.status.combo", { n: last.combo })}`;
+      parts.push(note);
       sound.correct();
       haptic.success();
       if (!reducedMotion) {
-        setBursts({
-          key: last.placementId,
-          origin: anchor,
-          cells: last.cleared.map(({ index, id }) => ({ index, ...(fillFor(next, id, index) ?? { flag: null, w: 1, h: 1, r: 0, c: 0 }) })),
-        });
-        schedule(() => setBursts((current) => (current?.key === last.placementId ? null : current)), 700);
+        const cells = new Set(last.cleared.map(({ index }) => index));
+        setWashing({ key: last.placementId, cells: last.cleared, rows: fullLines(cells, false), cols: fullLines(cells, true), tide: null });
+        schedule(() => setWashing((current) => (current?.key === last.placementId ? null : current)), 900);
       }
     } else {
+      sound.tick();
       haptic.tap();
     }
-    if (!reducedMotion && (!practice || sub)) {
-      setFloater({ key: last.placementId, text: practice ? "" : `+${formatNumber(last.points.total, locale)}`, sub });
-      schedule(() => setFloater((current) => (current?.key === last.placementId ? null : current)), 1000);
-    }
+    setFloater({ key: last.placementId, points: practice ? "" : `+${points}`, name: placedName, note });
+    schedule(() => setFloater((current) => (current?.key === last.placementId ? null : current)), note ? 1900 : 1500);
     setGame(next);
-    clearSelection();
+    setHand(next.tray.findIndex(Boolean));
+    setAim((mode) => (mode === "keys" ? mode : "pointer"));
+    updateGhost(null);
     setMessage(parts.join(" "));
-    if (next.over) {
-      schedule(() => {
-        sound.finish();
-        setShowOver(true);
-      }, reducedMotion ? 150 : 900);
-    }
+    if (next.over) schedule(() => setShowOver(true), reducedMotion ? 150 : 1000);
     return true;
   }
 
   function rotate(slot: number) {
     const piece = game.tray[slot];
-    if (!piece || game.over || naming || dragSlot !== null) return;
+    if (!piece || game.over || dragSlot !== null) return;
     const next = rotateTrayPiece(game, slot);
     const shape = trayShape(next.tray[slot]!);
     setGame(next);
     haptic.tap();
     let text = t("atlasblast.status.rotated", { name: piece.naming === "unknown" ? t("atlasblast.pieceShort", { n: slot + 1 }) : name(piece.cca3) });
-    if (selected === slot && ghostRef.current) {
+    if (hand !== slot) { setHand(slot); updateGhost(null); }
+    else if (ghostRef.current) {
       let anchor: Anchor = { row: clamp(ghostRef.current.row, 0, BOARD_SIZE - shape.h), col: clamp(ghostRef.current.col, 0, BOARD_SIZE - shape.w) };
       // Keyboard aiming jumps to the nearest free spot when the turned piece no longer fits here.
       if (aim === "keys" && !canPlace(next.board, shape, anchor.row, anchor.col)) anchor = suggestAnchor(next.board, shape) ?? anchor;
@@ -273,45 +267,42 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
     setMessage(text);
   }
 
-  function openNaming(slot: number) {
-    const piece = game.tray[slot];
-    if (!piece || piece.naming !== "unknown" || game.over) return;
-    clearSelection();
-    setNaming({ slot, pick: null });
-  }
-
   function answer(pick: string) {
-    if (!naming || naming.pick) return;
-    const piece = game.tray[naming.slot];
-    if (!piece) return;
-    const next = nameTrayPiece(game, naming.slot, pick);
-    const correct = pick === piece.cca3;
+    if (selected === null || !selectedPiece || selectedPiece.naming !== "unknown" || game.over) return;
+    const next = nameTrayPiece(game, selected, pick);
+    const correct = pick === selectedPiece.cca3;
     if (correct) { sound.correct(); haptic.success(); } else { sound.wrong(); haptic.error(); }
     setGame(next);
-    setNaming({ ...naming, pick });
-    setMessage(correct
-      ? practice ? t("atlasblast.status.namedRightPractice", { name: name(piece.cca3) }) : t("atlasblast.status.namedRight", { name: name(piece.cca3) })
-      : t("atlasblast.status.namedWrong", { name: name(piece.cca3) }));
+    setAnswered({ index: selectedPiece.index, pick });
+    setMessage([
+      correct
+        ? practice ? t("atlasblast.status.namedRightPractice", { name: name(selectedPiece.cca3) }) : t("atlasblast.status.namedRight", { name: name(selectedPiece.cca3) })
+        : t("atlasblast.status.namedWrong", { name: name(selectedPiece.cca3) }),
+      next.tides > game.tides ? t("atlasblast.tide.won") : "",
+    ].filter(Boolean).join(" "));
+    if (next.over) schedule(() => setShowOver(true), 1600);
   }
 
-  function closeNaming() {
-    const slot = naming?.slot;
-    setNaming(null);
-    if (slot !== undefined) requestAnimationFrame(() => trayRefs.current[slot]?.focus());
+  /** Uses what is in hand: the piece or the tide. */
+  function settle(anchor: Anchor) {
+    if (flooding) flood(anchor);
+    else if (selected !== null) place(selected, anchor);
   }
+
+  const choices = selectedPiece && selected !== null ? trayChoices(game, selected) : [];
+  /** Names in two rows. Their room stays when nothing or the tide is in hand, so that the board keeps its size. */
+  const twoRows = difficulty === "hard";
 
   // --- Pointer: drag from the tray, or tap to select -----------------------
 
   function onTrayPointerDown(event: ReactPointerEvent<HTMLButtonElement>, slot: number) {
     const piece = game.tray[slot];
-    if (!piece || game.over || naming || event.button !== 0 || !gridRef.current) return;
+    if (!piece || game.over || event.button !== 0 || !gridRef.current) return;
     const shape = trayShape(piece);
     const grid = gridRef.current.getBoundingClientRect();
-    const gap = parseFloat(getComputedStyle(gridRef.current).columnGap) || 2;
-    const cell = (grid.width - gap * (BOARD_SIZE - 1)) / BOARD_SIZE;
-    const pitch = cell + gap;
-    const pieceW = shape.w * cell + (shape.w - 1) * gap;
-    const pieceH = shape.h * cell + (shape.h - 1) * gap;
+    const cell = grid.width / BOARD_SIZE;
+    const pieceW = shape.w * cell;
+    const pieceH = shape.h * cell;
     const touch = event.pointerType !== "mouse";
     let grabX = pieceW / 2;
     let grabY = pieceH + Math.max(26, cell * 0.9);
@@ -325,7 +316,7 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
     event.currentTarget.setPointerCapture(event.pointerId);
     dragRef.current = {
       slot, pointerId: event.pointerId, touch, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY,
-      started: false, grabX, grabY, pieceW, pieceH, pitch, cell, gap, grid,
+      started: false, grabX, grabY, pieceW, pieceH, cell, grid,
     };
   }
 
@@ -345,9 +336,8 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
     if (!drag.started) {
       if (Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < DRAG_THRESHOLD) return;
       drag.started = true;
-      setSelected(null);
+      setHand(drag.slot);
       setDragCell(drag.cell);
-      setDragGap(drag.gap);
       setDragSlot(drag.slot);
     }
     positionFloat(drag);
@@ -356,7 +346,7 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
     const top = drag.y - drag.grabY;
     const cx = left + drag.pieceW / 2;
     const cy = top + drag.pieceH / 2;
-    const { grid, pitch } = drag;
+    const { grid, cell: pitch } = drag;
     if (cx < grid.left - pitch / 2 || cx > grid.right + pitch / 2 || cy < grid.top - pitch / 2 || cy > grid.bottom + pitch / 2) {
       updateGhost(null);
       return;
@@ -394,24 +384,24 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
   }
 
   function onBoardPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
-    if (event.pointerType !== "mouse" || selected === null || !selectedShape || dragSlot !== null) return;
+    if (event.pointerType !== "mouse" || !selectedShape || dragSlot !== null || game.over) return;
     const cell = cellAt(event);
     updateGhost(cell ? centredAnchor(selectedShape, cell.row, cell.col) : null);
     if (aim !== "pointer") setAim("pointer");
   }
 
   function onBoardPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
-    if (selected === null || !selectedShape || dragSlot !== null || naming || game.over) return;
+    if (!selectedShape || dragSlot !== null || game.over || (event.target as HTMLElement).closest("button")) return;
     const cell = cellAt(event);
     if (!cell) return;
     if (event.pointerType === "mouse") {
-      place(selected, centredAnchor(selectedShape, cell.row, cell.col));
+      settle(centredAnchor(selectedShape, cell.row, cell.col));
       return;
     }
     const current = ghostRef.current;
     const insideGhost = current && cell.row >= current.row && cell.row < current.row + selectedShape.h && cell.col >= current.col && cell.col < current.col + selectedShape.w;
-    if (current && insideGhost && canPlace(game.board, selectedShape, current.row, current.col)) {
-      place(selected, current);
+    if (current && insideGhost && ghostValid) {
+      settle(current);
       return;
     }
     const anchor = centredAnchor(selectedShape, cell.row, cell.col);
@@ -424,36 +414,30 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
 
   const keyHandler = useRef<(event: KeyboardEvent) => void>(() => {});
   const onKey = (event: KeyboardEvent) => {
-    if (naming || showOver || ending || game.over || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (game.over || event.altKey || event.ctrlKey || event.metaKey) return;
     const target = event.target as HTMLElement | null;
-    if (target?.closest("input, textarea, select, [role='dialog']")) return;
+    if (target?.closest("input, textarea, select, [role='dialog']") || document.querySelector("[role='dialog']")) return;
     const onBoard = target === boardRef.current || target === document.body;
     if (/^[1-3]$/.test(event.key)) {
       const slot = Number(event.key) - 1;
       if (game.tray[slot]) { event.preventDefault(); select(slot, "keys"); }
       return;
     }
-    if (selected === null || !selectedShape) return;
+    if (/^[ft]$/i.test(event.key)) { event.preventDefault(); toggleTide("keys"); return; }
+    if (!selectedShape) return;
     if (event.key === "Escape") {
       event.preventDefault();
-      clearSelection();
-      setMessage(t("atlasblast.status.start"));
+      if (flooding) toggleTide("keys");
+      else updateGhost(null);
       return;
     }
-    if (event.key === "r" || event.key === "R") {
-      event.preventDefault();
-      rotate(selected);
-      return;
-    }
-    if (event.key === "n" || event.key === "N") {
-      event.preventDefault();
-      openNaming(selected);
-      return;
-    }
+    if (/^r$/i.test(event.key) && selected !== null) { event.preventDefault(); rotate(selected); return; }
+    const letter = "abcd".indexOf(event.key.toLowerCase());
+    if (letter >= 0 && choices[letter]) { event.preventDefault(); answer(choices[letter]); return; }
     const moves: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
     if (moves[event.key] && (onBoard || aim === "keys")) {
       event.preventDefault();
-      const base = ghostRef.current ?? suggestAnchor(game.board, selectedShape) ?? centredAnchor(selectedShape, 4, 4);
+      const base = ghostRef.current ?? (flooding ? suggestTide(game.board) : suggestAnchor(game.board, selectedShape)) ?? centredAnchor(selectedShape, 4, 4);
       const [dr, dc] = moves[event.key];
       const anchor = {
         row: clamp(base.row + (ghostRef.current ? dr : 0), 0, BOARD_SIZE - selectedShape.h),
@@ -467,8 +451,8 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
     }
     if ((event.key === "Enter" || event.key === " ") && onBoard) {
       event.preventDefault();
-      const anchor = ghostRef.current ?? suggestAnchor(game.board, selectedShape);
-      if (anchor) place(selected, anchor);
+      const anchor = ghostRef.current ?? (flooding ? null : suggestAnchor(game.board, selectedShape));
+      if (anchor) settle(anchor);
     }
   };
 
@@ -492,29 +476,81 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
 
   // --- Render --------------------------------------------------------------
 
-  const flagChips = game.hits.map((cca3) => country(cca3));
-  const namingPiece = naming ? game.tray[naming.slot] : null;
-  const namingShape = namingPiece ? getPiece(namingPiece.cca3) : null;
-  const namingChoices = naming ? trayChoices(game, naming.slot) : [];
+  const flagOf = (piece: { cca3: string; naming: string }) => (piece.naming === "correct" ? country(piece.cca3).flag : null);
+  const label = t(practice ? "atlasblast.naming.title" : "atlasblast.naming.titleBonus");
+  const streakLeft = TIDE_EVERY - (game.namingStreak % TIDE_EVERY);
 
   return (
-    <div className="flex flex-1 flex-col">
-      <GameTopBar title={t("games.atlas-blast.name")} onExit={exit}>
+    <div className="play-ground flex flex-1 flex-col">
+      <GameTopBar title={t("games.atlas-blast.name")} onExit={game.over ? finish : handlers.onExit} leave={game.over ? undefined : { done: game.placed, total: 0, practice, challenge: handlers.challenge, onFinish: finish }}>
         {!practice && <ScorePill value={game.score} />}
-        <span aria-label={t("atlasblast.lines", { n: game.lines })} className="flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground min-[420px]:text-sm">
+        <span aria-label={t("atlasblast.lines", { n: game.lines })} className="flex min-h-7 items-center gap-1 rounded-full bg-muted px-2.5 text-[13px] font-bold tabular-nums sm:min-h-8 sm:text-sm">
           <Rows3 className="h-3.5 w-3.5" aria-hidden />
-          {game.lines}
+          {formatNumber(game.lines, locale)}
         </span>
-        <StreakPill value={game.namingStreak} />
       </GameTopBar>
 
-      <div className="mx-auto flex w-full max-w-[552px] flex-1 flex-col items-center gap-2.5 px-4 pb-4 pt-2.5 sm:gap-3 sm:pt-4">
-        <p aria-live="polite" className="flex min-h-10 w-full items-center justify-center text-balance text-center text-[13px] font-medium leading-snug text-foreground sm:text-sm">
-          {message}
-        </p>
+      <p aria-live="polite" className="sr-only">{message}</p>
 
-        <div className="relative flex w-full flex-col items-center gap-2.5 sm:gap-3">
-          {/* Board */}
+      <div className={cn(
+        "mx-auto grid w-full max-w-[34rem] flex-1 content-start gap-2 px-3 pb-3 pt-2 sm:gap-3 sm:px-4 lg:max-w-[70rem] lg:grid-cols-[minmax(0,1fr)_25rem] lg:grid-rows-[auto_auto_1fr] lg:gap-x-10 lg:pt-6",
+        twoRows ? "[--room:23.9rem]" : "[--room:20.5rem]",
+      )}>
+        {/* The question about the piece in hand */}
+        <section className="lg:col-start-2" aria-label={t("atlasblast.naming.title")}>
+          <div className="flex min-h-11 items-center justify-between gap-2">
+            <p className={cn("min-w-0 text-balance font-display text-lg font-bold leading-[1.1] sm:text-xl", !flooding && selectedPiece && (selectedPiece.naming === "correct" ? "text-success" : selectedPiece.naming === "wrong" && "text-danger"))}>
+              {flooding ? t("atlasblast.tide.aim")
+                : stuck && game.tides ? t("atlasblast.stuck.tide")
+                : stuck && selectedPiece?.naming !== "wrong" ? t(streakLeft === 1 ? "atlasblast.stuck.name" : "atlasblast.stuck.names", { n: streakLeft })
+                : !selectedPiece || selectedPiece.naming === "unknown" ? label
+                : selectedPiece.naming === "correct" ? t(practice ? "atlasblast.naming.right" : "atlasblast.naming.rightBonus") : t("atlasblast.naming.answer", { name: name(selectedPiece.cca3) })}
+            </p>
+            <button
+              type="button"
+              disabled={game.over || (!game.tides && !flooding)}
+              aria-pressed={flooding}
+              aria-label={game.tides ? t("atlasblast.tide.have", { n: game.tides }) : t("atlasblast.tide.progress", { n: streakLeft })}
+              title={t("atlasblast.tide.progress", { n: streakLeft })}
+              onClick={(event) => toggleTide(event.detail === 0 ? "keys" : matchMedia("(hover: hover)").matches ? "pointer" : "touch")}
+              className={cn(
+                "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[15px] font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                game.tides ? "bg-sky-700 text-white shadow-[0_4px_14px_-4px_oklch(0.5_0.13_235/.7)] hover:bg-sky-800" : "bg-muted text-muted-foreground",
+                stuck && game.tides > 0 && !flooding && "animate-pulse motion-reduce:animate-none",
+              )}
+            >
+              {flooding ? <X className="h-4 w-4" aria-hidden /> : <Waves className="h-4 w-4" aria-hidden />}
+              {flooding ? t("atlasblast.tide.cancel") : <>{t("atlasblast.tide")}{game.tides > 1 && ` ×${game.tides}`}</>}
+              {!flooding && !game.tides && <span aria-hidden className="flex gap-1">{Array.from({ length: TIDE_EVERY }, (_, i) => <span key={i} className={cn("h-2 w-2 rounded-full", i < TIDE_EVERY - streakLeft ? "bg-sky-600 dark:bg-sky-400" : "bg-current opacity-25")} />)}</span>}
+            </button>
+          </div>
+          {flooding ? (
+            <p className={cn("mt-1 grid place-items-center rounded-xl bg-card px-3 text-center text-[15px] font-medium", twoRows ? "min-h-[6.375rem]" : "min-h-12")}>{t("atlasblast.tide.hint")}</p>
+          ) : (
+            <div className={cn("mt-1 grid gap-1.5 lg:gap-2", twoRows ? "grid-cols-2" : "grid-cols-3 lg:grid-cols-1", !choices.length && (twoRows ? "min-h-[6.375rem]" : "min-h-12"))}>
+              {choices.map((cca3, index) => {
+                const piece = selectedPiece!;
+                const open = piece.naming === "unknown" && !game.over;
+                const right = !open && cca3 === piece.cca3;
+                const wrong = !open && answered?.index === piece.index && answered.pick === cca3 && !right;
+                return (
+                  <button
+                    key={`${piece.index}-${cca3}`} type="button" disabled={!open} onClick={() => answer(cca3)}
+                    className={cn(tileClass(open ? "open" : right ? "right" : wrong ? "wrong" : "rest"), "min-h-12 justify-center gap-1 rounded-xl px-1.5 py-1 text-center font-display text-[15px] leading-[1.05] lg:min-h-12 lg:justify-start lg:gap-2.5 lg:px-3 lg:text-left lg:text-lg")}
+                  >
+                    <kbd aria-hidden className="hidden h-7 w-7 shrink-0 place-items-center rounded-lg bg-muted font-sans text-xs font-bold text-muted-foreground lg:pointer-fine:grid">{"ABCD"[index]}</kbd>
+                    <span className="min-w-0 hyphens-auto break-words">{name(cca3)}</span>
+                    {right && <Check className="h-4 w-4 shrink-0" strokeWidth={3} aria-hidden />}
+                    {wrong && <X className="h-4 w-4 shrink-0" strokeWidth={3} aria-hidden />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Board */}
+        <div className="flex justify-center lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:[--room:6.6rem]">
           <div
             ref={boardRef}
             tabIndex={0}
@@ -524,395 +560,118 @@ export function AtlasBlastGame(handlers: PlayHandlers) {
             onPointerMove={onBoardPointerMove}
             onPointerLeave={(event) => { if (event.pointerType === "mouse" && aim === "pointer" && dragSlot === null) updateGhost(null); }}
             onPointerUp={onBoardPointerUp}
-            className="relative touch-manipulation rounded-2xl [--board-room:356px] sm:[--board-room:388px] border border-border bg-card p-1 sm:p-1.5 outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-            style={{ width: "max(288px, min(100%, 520px, calc(100dvh - var(--board-room))))" }}
+            className="relative self-start touch-manipulation rounded-md bg-[oklch(0.97_0.012_95)] p-2 shadow-[0_10px_30px_-14px_oklch(0.25_0.06_250/.6)] outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background dark:bg-[oklch(0.8_0.02_95)]"
+            style={{ width: "max(17rem, min(100%, 44rem, calc(100dvh - var(--room))))" }}
           >
-            <div ref={gridRef} className="grid grid-cols-9 gap-[2px] sm:gap-[3px]">
-              {game.board.map((id, index) => {
-                const fill = id ? fillFor(game, id, index) : null;
-                const inGhost = ghostCells.has(index);
-                const willClear = clearCells.has(index);
-                return (
-                  <div
-                    key={index}
-                    className={cn(
-                      "relative aspect-square rounded-[18%]",
-                      fill ? blockClass(fill.flag) : "bg-muted shadow-[inset_0_1px_2px_oklch(0.2_0.02_255/0.12)] dark:bg-muted/80",
-                    )}
-                    style={fill?.flag ? flagSliceStyle(fill.flag, fill.w, fill.h, fill.r, fill.c) : undefined}
-                  >
-                    {willClear && !inGhost && <span className="absolute inset-0 rounded-[inherit] bg-amber-200/45 ring-2 ring-inset ring-amber-500 dark:bg-amber-300/25 dark:ring-amber-300" />}
-                    {inGhost && (
-                      <span
-                        className={cn(
-                          "absolute inset-0 rounded-[inherit] ring-2 ring-inset",
-                          ghostValid
-                            ? willClear ? "bg-amber-300/60 ring-amber-500 dark:ring-amber-300" : "bg-primary/35 ring-primary"
-                            : "bg-[repeating-linear-gradient(135deg,var(--danger)_0_3px,transparent_3px_8px)] bg-danger/15 ring-danger",
-                        )}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Clear burst */}
-            {bursts && (
-              <div aria-hidden className="pointer-events-none absolute inset-0 grid grid-cols-9 gap-[2px] p-1 sm:gap-[3px] sm:p-1.5">
-                {bursts.cells.map((cell) => {
-                  const row = Math.floor(cell.index / BOARD_SIZE);
-                  const col = cell.index % BOARD_SIZE;
-                  const distance = Math.abs(row - bursts.origin.row) + Math.abs(col - bursts.origin.col);
-                  return (
-                    <motion.span
-                      key={`${bursts.key}-${cell.index}`}
-                      className={cn("aspect-square rounded-[18%]", blockClass(cell.flag))}
-                      style={{ gridRow: row + 1, gridColumn: col + 1, ...(cell.flag ? flagSliceStyle(cell.flag, cell.w, cell.h, cell.r, cell.c) : null) }}
-                      initial={{ scale: 1, opacity: 1, filter: "brightness(1)" }}
-                      animate={{ scale: [1, 1.14, 0.2], opacity: [1, 1, 0], filter: ["brightness(1)", "brightness(1.8)", "brightness(2)"] }}
-                      transition={{ duration: 0.5, delay: Math.min(0.25, distance * 0.025), ease: "easeOut" }}
-                    />
-                  );
-                })}
-              </div>
-            )}
-
-            {floater && (
-              <motion.div
-                key={floater.key}
-                aria-hidden
-                className="pointer-events-none absolute inset-x-0 top-[38%] z-10 flex flex-col items-center gap-1"
-                initial={{ opacity: 0, y: 10, scale: 0.9 }}
-                animate={{ opacity: [0, 1, 1, 0], y: [10, -4, -6, -18], scale: [0.9, 1, 1, 1] }}
-                transition={{ duration: 0.95, times: [0, 0.2, 0.75, 1], ease: "easeOut" }}
-              >
-                {floater.text && <span className="rounded-full bg-primary px-3 py-1 text-lg font-bold tabular-nums text-primary-foreground shadow-lg">{floater.text}</span>}
-                {floater.sub && <span className="rounded-full bg-card px-3 py-1 text-sm font-bold text-foreground shadow-md ring-1 ring-border">{floater.sub}</span>}
-              </motion.div>
-            )}
+            <SeaBoard game={game} washing={washing} clearing={clearing} gridRef={gridRef}>
+              {ghost && tideNow && <TideGhost anchor={ghost} />}
+              {ghost && !tideNow && activePiece && activeShape && (
+                <span className={cn("pointer-events-none absolute", ghostValid && "opacity-80 drop-shadow-[0_0_5px_white]")} style={{ left: `calc(${ghost.col} * var(--cell))`, top: `calc(${ghost.row} * var(--cell))` }}>
+                  <PieceBlocks shape={activeShape} flag={flagOf(activePiece)} bad={!ghostValid} showOutline={false} />
+                </span>
+              )}
+              {ghost && ghostValid && activeShape && aim === "touch" && dragSlot === null && (
+                <button
+                  type="button"
+                  onClick={() => settle(ghost)}
+                  className="absolute z-10 inline-flex h-11 -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-4 text-[15px] font-bold text-slate-950 shadow-[0_4px_16px_oklch(0.2_0.06_250/.5)]"
+                  style={{ left: `clamp(4.6rem, calc(${ghost.col + activeShape.w / 2} * var(--cell)), calc(100% - 4.6rem))`, top: ghost.row + activeShape.h <= 6 ? `calc(${ghost.row + activeShape.h} * var(--cell) + 6px)` : `calc(${ghost.row} * var(--cell) - 50px)` }}
+                >
+                  <Check className="h-4 w-4" strokeWidth={3} aria-hidden />{t(flooding ? "atlasblast.tide.here" : "atlasblast.here")}
+                </button>
+              )}
+              {!game.placed && !ghost && <p className="pointer-events-none absolute inset-x-6 bottom-[9%] text-balance text-center font-display text-xl font-bold leading-tight text-white [text-shadow:0_1px_6px_oklch(0.25_0.08_250/.8)] sm:text-2xl">{t("atlasblast.status.start")}</p>}
+              {floater && (
+                <motion.div
+                  key={floater.key}
+                  aria-hidden
+                  className="pointer-events-none absolute inset-x-3 top-[36%] z-10 flex flex-col items-center gap-1.5 text-center"
+                  initial={reducedMotion ? false : { opacity: 0, y: 14, scale: 0.92 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ duration: 0.2, ease: "easeOut" }}
+                >
+                  <span className="flex flex-wrap items-baseline justify-center gap-x-2.5 rounded-2xl bg-slate-950/85 px-4 py-1.5 font-display text-2xl font-bold leading-tight text-white">
+                    {floater.name}{floater.points && <span className="tabular-nums text-amber-300">{floater.points}</span>}
+                  </span>
+                  {floater.note && <span className="rounded-full bg-white px-3.5 py-1 text-[15px] font-bold text-slate-950 shadow-md">{floater.note}</span>}
+                </motion.div>
+              )}
+            </SeaBoard>
           </div>
+        </div>
 
-          {/* Tray */}
-          <div className="grid w-full grid-cols-3 gap-2 [--cell:14px] [--gap:2px] min-[360px]:[--cell:16px] min-[380px]:[--cell:17px] sm:[--cell:20px]" style={{ maxWidth: 520 }}>
+        {/* Tray */}
+        {showOver ? (
+          <AnswerDock
+            className="-mx-3 sm:mx-0 lg:col-start-2 lg:self-start" good last onNext={finish} title={t("atlasblast.over.title")}
+            answer={t("atlasblast.over.line", { lines: formatNumber(game.lines, locale), placed: formatNumber(game.placed, locale) })}
+          >
+            <p className="hidden sm:block">{t("atlasblast.over.detail")}</p>
+          </AnswerDock>
+        ) : (
+          <div className="grid grid-cols-3 gap-2 [--cell:clamp(13px,2.35dvh,17px)] lg:col-start-2 lg:mt-2 lg:self-start lg:[--cell:19px]">
             {game.tray.map((piece, slot) => {
-              if (!piece) {
-                return <div key={`empty-${slot}`} className="flex min-h-[calc(5*var(--cell)+4*var(--gap)+4.75rem)] items-center justify-center rounded-2xl border border-dashed border-border text-xs text-muted-foreground"><span className="sr-only">{t("atlasblast.pieceUsed", { n: slot + 1 })}</span></div>;
-              }
+              if (!piece) return <div key={`empty-${slot}`} className="min-h-[calc(5*var(--cell)+3.6rem)] rounded-2xl border-2 border-dashed border-border/80"><span className="sr-only">{t("atlasblast.pieceUsed", { n: slot + 1 })}</span></div>;
               const shape = trayShape(piece);
               const noRoom = !fits[slot].any;
               const rotateHint = fits[slot].any && !fits[slot].now;
-              const isSelected = selected === slot || dragSlot === slot;
+              const isSelected = hand === slot;
               const known = piece.naming !== "unknown";
-              const label = t("atlasblast.piece", {
-                n: slot + 1,
-                country: known ? name(piece.cca3) : t("atlasblast.pieceUnknown"),
-                cells: shape.cells.length,
-              }) + (noRoom ? `, ${t("atlasblast.pieceNoRoom")}` : rotateHint ? `, ${t("atlasblast.rotateToFit")}` : "");
+              const text = t("atlasblast.piece", { n: slot + 1, country: known ? name(piece.cca3) : t("atlasblast.pieceUnknown"), cells: shape.cells.length })
+                + (noRoom ? `, ${t("atlasblast.pieceNoRoom")}` : rotateHint ? `, ${t("atlasblast.rotateToFit")}` : "");
               return (
-                <div key={piece.index} className={cn("relative flex flex-col gap-1 rounded-2xl border bg-card p-1", isSelected ? "border-primary ring-2 ring-primary/40" : "border-border")}>
+                <div key={piece.index} className={cn("relative flex min-w-0 flex-col overflow-hidden rounded-2xl border-2 bg-card transition-[border-color,box-shadow] duration-150", isSelected ? "border-primary shadow-[0_6px_18px_-8px_oklch(0.3_0.08_250/.55)]" : "border-transparent shadow-[0_1px_2px_oklch(0.2_0.02_255/.1)] dark:border-border")}>
                   <button
                     ref={(element) => { trayRefs.current[slot] = element; }}
                     type="button"
-                    aria-label={label}
-                    aria-pressed={selected === slot}
+                    aria-label={text}
+                    aria-pressed={isSelected}
                     disabled={game.over}
                     onPointerDown={(event) => onTrayPointerDown(event, slot)}
                     onPointerMove={onTrayPointerMove}
                     onPointerUp={(event) => endDrag(event, false)}
                     onPointerCancel={(event) => endDrag(event, true)}
                     onKeyDown={(event) => onTrayKeyDown(event, slot)}
-                    className={cn(
-                      "relative flex h-[calc(5*var(--cell)+4*var(--gap)+1.75rem)] touch-none pt-5 select-none items-center justify-center rounded-xl outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary",
-                      isSelected ? "bg-primary/10" : "hover:bg-muted/70",
-                      game.over && "cursor-default",
-                    )}
+                    className="relative flex h-[calc(5*var(--cell)+0.75rem)] touch-none select-none items-center justify-center outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring"
                   >
-                    <span aria-hidden className="absolute left-1.5 top-1 text-[11px] font-semibold tabular-nums text-muted-foreground">{slot + 1}</span>
                     <motion.span
-                      className={cn("flex", dragSlot === slot && "opacity-25", noRoom && "opacity-40 grayscale")}
-                      animate={reducedMotion ? undefined : { scale: isSelected ? 1.06 : 1 }}
+                      className={cn("flex", dragSlot === slot && "opacity-20", noRoom && "opacity-45 grayscale")}
+                      animate={reducedMotion ? undefined : { scale: isSelected ? 1.05 : 0.94 }}
                       transition={{ duration: 0.15 }}
                     >
-                      <PieceBlocks shape={shape} flag={piece.naming === "correct" ? country(piece.cca3).flag : null} fit={5} showOutline={piece.rotation === 0} />
+                      <PieceBlocks shape={shape} flag={flagOf(piece)} fit={5} showOutline={piece.rotation === 0} />
                     </motion.span>
                     {piece.rotation !== 0 && (
-                      <span aria-hidden title={t("atlasblast.outlineNorth")} className="absolute bottom-1 left-1 flex h-8 w-8 items-center justify-center rounded-md bg-muted p-0.5">
+                      <span aria-hidden title={t("atlasblast.outlineNorth")} className="absolute bottom-0.5 left-1 flex h-8 w-8 items-center justify-center rounded-lg bg-muted p-1">
                         <CountryOutline shape={shape} className="max-h-full max-w-full" />
-                      </span>
-                    )}
-                    {(noRoom || rotateHint) && (
-                      <span className={cn("absolute inset-x-1 bottom-1 flex items-center justify-center gap-1 rounded-md bg-card/90 px-1 py-0.5 text-[11px] font-semibold", noRoom ? "text-danger" : "text-amber-700 dark:text-amber-300")}>
-                        {noRoom ? <Ban className="h-3 w-3 shrink-0" aria-hidden /> : <RotateCw className="h-3 w-3 shrink-0" aria-hidden />}
-                        {t(noRoom ? "atlasblast.noRoom" : "atlasblast.rotateToFit")}
                       </span>
                     )}
                   </button>
                   <button
                     type="button"
                     aria-label={t("atlasblast.rotate", { n: slot + 1 })}
-                    disabled={game.over}
+                    disabled={game.over || noRoom}
                     onClick={() => rotate(slot)}
-                    className="absolute right-0 top-0 z-10 flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40"
+                    className={cn("flex h-11 items-center justify-center gap-1.5 border-t border-border/70 px-1 text-[13px] font-semibold leading-tight outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring", noRoom ? "text-danger" : rotateHint ? "bg-amber-100 text-amber-900 dark:bg-amber-400/20 dark:text-amber-200" : "text-muted-foreground")}
                   >
-                    <span className={cn("flex h-8 w-8 items-center justify-center rounded-full border bg-card shadow-sm", isSelected ? "border-primary text-primary" : "border-border")}>
-                      <RotateCw className="h-4 w-4" aria-hidden />
-                    </span>
+                    {noRoom ? <Ban className="h-3.5 w-3.5 shrink-0" aria-hidden /> : <RotateCw className="h-4 w-4 shrink-0" aria-hidden />}
+                    {t(noRoom ? "atlasblast.noRoom" : rotateHint ? "atlasblast.rotateToFit" : "atlasblast.turn")}
                   </button>
-                  {known ? (
-                    <div className={cn("flex h-11 items-center justify-center gap-1 px-1 text-center text-[11px] font-semibold leading-[1.15]", piece.naming === "correct" ? "text-success" : "text-muted-foreground")}>
-                      {piece.naming === "correct" ? <Check className="h-3.5 w-3.5 shrink-0" aria-hidden /> : <X className="h-3.5 w-3.5 shrink-0 text-danger" aria-hidden />}
-                      <span className={cn("line-clamp-3", piece.naming === "correct" ? "text-foreground" : "")}>{name(piece.cca3)}</span>
-                    </div>
-                  ) : (
-                    <Button size="sm" variant="secondary" className="h-11 w-full gap-1 rounded-xl px-1 text-xs" disabled={game.over} onClick={() => openNaming(slot)}>
-                      <Tag className="h-3.5 w-3.5 shrink-0" aria-hidden />{t("atlasblast.nameIt")}
-                    </Button>
-                  )}
                 </div>
               );
             })}
           </div>
+        )}
 
-          {/* Naming panel */}
-          {naming && namingPiece && namingShape && (
-            <NamingPanel
-              shape={namingShape}
-              answer={namingPiece.cca3}
-              choices={namingChoices}
-              pick={naming.pick}
-              practice={practice}
-              name={name}
-              onPick={answer}
-              onClose={closeNaming}
-            />
-          )}
-
-          {/* Game over */}
-          {(showOver || ending) && (
-            <GameOverPanel
-              ended={!game.over}
-              onBack={() => setEnding(false)}
-              score={game.score}
-              practice={practice}
-              lines={game.lines}
-              placed={game.placed}
-              bestCombo={game.bestCombo}
-              hits={flagChips}
-              onContinue={finish}
-            />
-          )}
-        </div>
-
-        <p id="atlas-blast-keys" className="hidden text-center text-xs text-muted-foreground sm:block">{t("atlasblast.keys")}</p>
+        <p id="atlas-blast-keys" className="hidden text-pretty text-[13px] leading-relaxed text-muted-foreground lg:col-start-2 lg:pointer-fine:block">{t("atlasblast.keys")}</p>
       </div>
 
       {/* Dragged piece */}
       {dragSlot !== null && game.tray[dragSlot] && (
-        <div ref={floatRef} aria-hidden className="pointer-events-none fixed left-0 top-0 z-50 drop-shadow-[0_10px_18px_oklch(0.2_0.03_255/0.35)]" style={{ "--cell": `${dragCell}px`, "--gap": `${dragGap}px` } as CSSProperties}>
-          <PieceBlocks
-            shape={trayShape(game.tray[dragSlot]!)}
-            showOutline={game.tray[dragSlot]!.rotation === 0}
-            flag={game.tray[dragSlot]!.naming === "correct" ? country(game.tray[dragSlot]!.cca3).flag : null}
-            className={cn(!ghostValid && ghost && "opacity-80")}
-          />
+        <div ref={floatRef} aria-hidden className="pointer-events-none fixed left-0 top-0 z-50 drop-shadow-[0_12px_18px_oklch(0.2_0.05_255/0.5)]" style={{ "--cell": `${dragCell}px` } as CSSProperties}>
+          <PieceBlocks shape={trayShape(game.tray[dragSlot]!)} showOutline={game.tray[dragSlot]!.rotation === 0} flag={flagOf(game.tray[dragSlot]!)} />
         </div>
       )}
     </div>
-  );
-}
-
-function NamingPanel({
-  shape,
-  answer,
-  choices,
-  pick,
-  practice,
-  name,
-  onPick,
-  onClose,
-}: {
-  shape: PieceShape;
-  answer: string;
-  choices: string[];
-  pick: string | null;
-  practice: boolean;
-  name: (cca3: string) => string;
-  onPick: (cca3: string) => void;
-  onClose: () => void;
-}) {
-  const { t } = useT();
-  const reducedMotion = useReducedMotion();
-  const firstRef = useRef<HTMLButtonElement>(null);
-  const backRef = useRef<HTMLButtonElement>(null);
-  const answered = pick !== null;
-  const correct = pick === answer;
-
-  useEffect(() => {
-    (answered ? backRef.current : firstRef.current)?.focus();
-  }, [answered]);
-
-  return (
-    <motion.div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="atlas-blast-naming-title"
-      className="absolute inset-0 z-20 flex flex-col justify-center gap-3 overflow-y-auto rounded-2xl border border-border bg-card p-3 shadow-xl sm:p-5"
-      initial={reducedMotion ? false : { opacity: 0, scale: 0.97 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.16 }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") { event.preventDefault(); onClose(); }
-        if (event.key === "Tab") {
-          const focusable = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not([disabled])")];
-          if (!focusable.length) return;
-          const first = focusable[0];
-          const last = focusable[focusable.length - 1];
-          if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-          else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-        }
-      }}
-    >
-      <div className="flex items-center gap-3">
-        <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-muted p-2 sm:h-28 sm:w-28">
-          <CountryOutline shape={shape} className="max-h-full max-w-full" />
-        </div>
-        <div className="min-w-0 flex-1" aria-live="polite">
-          {answered ? (
-            <>
-              <p id="atlas-blast-naming-title" className={cn("flex items-center gap-1.5 text-lg font-bold", correct ? "text-success" : "text-danger")}>
-                {correct ? <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden /> : <XCircle className="h-5 w-5 shrink-0" aria-hidden />}
-                {t(correct ? "atlasblast.naming.right" : "atlasblast.naming.wrong")}
-              </p>
-              <div className="mt-1 flex items-center gap-2 text-sm font-semibold">
-                <FlagImage code={country(answer).flag} className="h-5 shrink-0" rounded={false} />
-                <span>{t("atlasblast.naming.answer", { name: name(answer) })}</span>
-              </div>
-              {correct && !practice && <p className="mt-1 text-xs text-muted-foreground">{t("atlasblast.naming.bonus")}</p>}
-            </>
-          ) : (
-            <>
-              <p id="atlas-blast-naming-title" className="text-lg font-bold leading-tight">{t("atlasblast.naming.title")}</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t(practice ? "atlasblast.naming.hintPractice" : "atlasblast.naming.hint")}</p>
-            </>
-          )}
-        </div>
-      </div>
-
-      <div className={cn("grid gap-2", choices.length > 3 && "sm:grid-cols-2")}>
-        {choices.map((cca3, index) => {
-          const isAnswer = cca3 === answer;
-          const isPick = cca3 === pick;
-          return (
-            <Button
-              key={cca3}
-              ref={index === 0 ? firstRef : undefined}
-              variant="outline"
-              disabled={answered && !isAnswer && !isPick}
-              aria-disabled={answered}
-              onClick={() => onPick(cca3)}
-              className={cn(
-                "min-h-11 w-full justify-between gap-2 text-left",
-                answered && isAnswer && "border-success bg-success/10 text-foreground disabled:opacity-100",
-                answered && isPick && !isAnswer && "border-danger bg-danger/10 text-foreground",
-                answered && "pointer-events-none",
-              )}
-            >
-              <span className="min-w-0 break-words">{name(cca3)}</span>
-              {answered && isAnswer && <Check className="h-4 w-4 shrink-0 text-success" aria-hidden />}
-              {answered && isPick && !isAnswer && (
-                <span className="flex shrink-0 items-center gap-1 text-xs text-danger"><X className="h-4 w-4" aria-hidden />{t("atlasblast.naming.yourPick")}</span>
-              )}
-            </Button>
-          );
-        })}
-      </div>
-
-      <div className="flex justify-end">
-        {answered ? (
-          <Button ref={backRef} onClick={onClose} className="w-full sm:w-auto">{t("atlasblast.naming.back")}</Button>
-        ) : (
-          <Button variant="ghost" onClick={onClose} className="w-full sm:w-auto">{t("atlasblast.naming.cancel")}</Button>
-        )}
-      </div>
-    </motion.div>
-  );
-}
-
-function GameOverPanel({
-  ended,
-  onBack,
-  score,
-  practice,
-  lines,
-  placed,
-  bestCombo,
-  hits,
-  onContinue,
-}: {
-  /** The player stopped a run that could go on. */
-  ended: boolean;
-  onBack: () => void;
-  score: number;
-  practice: boolean;
-  lines: number;
-  placed: number;
-  bestCombo: number;
-  hits: Country[];
-  onContinue: () => void;
-}) {
-  const { t, locale } = useT();
-  const reducedMotion = useReducedMotion();
-  const continueRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => { continueRef.current?.focus(); }, []);
-  const stats = [
-    ...(practice ? [] : [{ label: t("atlasblast.over.score"), value: formatNumber(score, locale) }]),
-    { label: t("atlasblast.over.lines"), value: formatNumber(lines, locale) },
-    { label: t("atlasblast.over.placed"), value: formatNumber(placed, locale) },
-    { label: t("atlasblast.over.combo"), value: bestCombo >= 2 ? `×${bestCombo}` : "–" },
-  ];
-  return (
-    <motion.section
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="atlas-blast-over-title"
-      className="absolute inset-0 z-30 flex flex-col gap-3 overflow-y-auto rounded-2xl border border-border bg-card p-4 shadow-xl sm:p-5"
-      onKeyDown={(event) => { if (ended && event.key === "Escape") { event.preventDefault(); onBack(); } }}
-      initial={reducedMotion ? false : { opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22 }}
-    >
-      <div className="text-center">
-        <p id="atlas-blast-over-title" className="text-2xl font-bold tracking-tight">{t(ended ? "atlasblast.end.title" : "atlasblast.over.title")}</p>
-        <p className="mt-1 text-sm text-muted-foreground">{t(ended ? "atlasblast.end.detail" : "atlasblast.over.detail")}</p>
-      </div>
-      <dl className={cn("grid gap-2", stats.length === 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3")}>
-        {stats.map((stat) => (
-          <div key={stat.label} className="rounded-xl bg-muted px-2 py-2 text-center">
-            <dt className="text-xs font-medium text-muted-foreground">{stat.label}</dt>
-            <dd className="text-lg font-bold tabular-nums">{stat.value}</dd>
-          </div>
-        ))}
-      </dl>
-      <div className="shrink-0">
-        <p className="mb-2 text-sm font-semibold">{t("atlasblast.over.named", { n: hits.length })}</p>
-        {hits.length ? (
-          <ul className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto">
-            {hits.map((hit) => (
-              <li key={hit.cca3} className="flex items-center gap-1.5 rounded-full bg-muted py-1 pl-1.5 pr-2.5 text-xs font-semibold">
-                <FlagImage code={hit.flag} className="h-3.5 shrink-0" rounded={false} />
-                {countryName(hit, locale)}
-              </li>
-            ))}
-          </ul>
-        ) : !ended && (
-          <p className="text-xs leading-relaxed text-muted-foreground">{t("atlasblast.over.none")}</p>
-        )}
-      </div>
-      <div className="mt-auto grid gap-2">
-        {ended && <Button ref={continueRef} size="lg" variant="outline" className="w-full" onClick={onBack}>{t("atlasblast.end.back")}</Button>}
-        <Button ref={ended ? undefined : continueRef} size="lg" className="w-full" onClick={onContinue}>{t(ended ? "atlasblast.end.finish" : "atlasblast.continue")}</Button>
-      </div>
-    </motion.section>
   );
 }

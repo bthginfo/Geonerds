@@ -25,6 +25,9 @@ import {
   placementPoints,
   rotateCells,
   rotateTrayPiece,
+  spendTide,
+  suggestTide,
+  tideCells,
   orientedShape,
   trayShape,
   previewClear,
@@ -205,9 +208,70 @@ describe("rotation", () => {
     const placed = placeTrayPiece(turned, 0, 0, 0)!;
     expect(placed).not.toBeNull();
     expect(placed.placements[1].rotation).toBe(1);
-    // The run continues only if one of the fresh pieces fits in some rotation.
-    expect(placed.over).toBe(!placed.tray.some((piece) => piece && pieceFits(placed.board, piece.cca3)));
+    // Three fresh pieces that are not named yet could still earn a tide.
+    expect(placed.over).toBe(false);
+    const wrong = nameTrayPiece({ ...placed, board: checkerboard(1) }, 0, "XXX");
+    expect(wrong.over).toBe(true);
     expect(rotateTrayPiece(rotateTrayPiece(rotateTrayPiece(turned, 0), 0), 0).tray[0]!.rotation).toBe(0);
+  });
+});
+
+describe("tides", () => {
+  const nameAll = (state: BlastState) => state.tray.reduce((next, piece, slot) => (piece ? nameTrayPiece(next, slot, piece.cca3) : next), state);
+
+  it("earns one for three correct names in a row and keeps at most three", () => {
+    let run = createRun("tide", "easy");
+    expect(run.tides).toBe(0);
+    run = nameTrayPiece(nameTrayPiece(run, 0, run.tray[0]!.cca3), 1, "XXX");
+    expect(run.tides).toBe(0);
+    let state = createRun("tide", "easy");
+    for (let i = 0; i < 5; i++) {
+      state = nameAll(state);
+      expect(state.tides).toBe(Math.min(3, i + 1));
+      state = { ...state, tray: createRun(`tray-${i}`, "easy").tray };
+    }
+  });
+
+  it("washes a square free and does not score", () => {
+    const run = { ...createRun("tide-wash", "easy"), board: checkerboard(1), tides: 1 };
+    expect(tideCells(run.board, 0, 0)).toHaveLength(5);
+    const { state, cleared } = spendTide(run, 0, 0)!;
+    expect(cleared).toHaveLength(5);
+    expect(state.tides).toBe(0);
+    expect(state.score).toBe(run.score);
+    expect(state.board.filter(Boolean)).toHaveLength(run.board.filter(Boolean).length - 5);
+    expect(spendTide(state, 0, 0)).toBeNull();
+    expect(spendTide({ ...state, tides: 1 }, 0, 0)).toBeNull();
+  });
+
+  it("aims where the most land is", () => {
+    const board = emptyBoard();
+    for (const index of [cellIndex(6, 6), cellIndex(7, 7), cellIndex(8, 8), cellIndex(0, 0)]) board[index] = 1;
+    expect(suggestTide(board)).toEqual({ row: 6, col: 6 });
+  });
+
+  it("keeps a stuck run alive while a tide is in hand or can be earned", () => {
+    const stuck: BlastState = { ...createRun("tide-stuck", "medium"), board: checkerboard(1) };
+    const right = nameTrayPiece(stuck, 0, stuck.tray[0]!.cca3);
+    expect(right.over).toBe(false);
+    expect(nameTrayPiece(right, 1, "XXX").over).toBe(true);
+    const saved = nameAll(stuck);
+    expect(saved.tides).toBe(1);
+    expect(saved.over).toBe(false);
+  });
+});
+
+describe("practising mistakes", () => {
+  it("deals the wanted countries first, and only in practice", () => {
+    const wanted = ["FRA", "XXX", "PER", "CHE", "MLI"];
+    let run = createRun("again", "easy", true, wanted);
+    expect(run.tray.map((piece) => piece!.cca3)).toEqual(["FRA", "PER", "CHE"]);
+    for (const slot of [0, 1, 2]) {
+      const { row, col } = suggestAnchor(run.board, trayShape(run.tray[slot]!))!;
+      run = placeTrayPiece(run, slot, row, col)!;
+    }
+    expect(run.tray.map((piece) => piece!.cca3)).toEqual(["MLI", ...pieceSequence("again", "easy", 6).slice(4)]);
+    expect(createRun("again", "easy", false, wanted).tray).toEqual(createRun("again", "easy").tray);
   });
 });
 
@@ -270,8 +334,20 @@ function playOut(seed: string, difficulty: Difficulty, practice = false) {
   let state = createRun(seed, difficulty, practice);
   let moves = 0;
   while (!state.over && moves < 1500) {
+    moves++;
     const slot = state.tray.findIndex((piece) => piece && pieceFits(state.board, piece.cca3));
-    expect(slot).toBeGreaterThanOrEqual(0);
+    if (slot < 0) {
+      // Stuck: the run only goes on with a tide or with names that can earn one.
+      if (state.tides) {
+        const { row, col } = suggestTide(state.board);
+        state = spendTide(state, row, col)!.state;
+      } else {
+        const open = state.tray.findIndex((piece) => piece?.naming === "unknown");
+        expect(open).toBeGreaterThanOrEqual(0);
+        state = nameTrayPiece(state, open, moves % 3 ? state.tray[open]!.cca3 : "XXX");
+      }
+      continue;
+    }
     for (let turn = 0; turn < 4 && !fitsAnywhere(state.board, trayShape(state.tray[slot]!)); turn++) state = rotateTrayPiece(state, slot);
     const piece = state.tray[slot]!;
     if (piece.index % 2 === 0) {
@@ -280,7 +356,6 @@ function playOut(seed: string, difficulty: Difficulty, practice = false) {
     }
     const anchor = suggestAnchor(state.board, trayShape(piece))!;
     state = placeTrayPiece(state, slot, anchor.row, anchor.col)!;
-    moves++;
   }
   return state;
 }

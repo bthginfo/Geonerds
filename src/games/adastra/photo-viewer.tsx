@@ -65,15 +65,15 @@ export function NightPhotoViewer({ photo, revealed, onReady, onExit }: {
     if (event.key === "0") { event.preventDefault(); changeZoom(1); }
   }
 
-  return <figure className="min-w-0 overflow-hidden rounded-2xl border border-sky-900/60 bg-[#061221] text-slate-100 shadow-[0_16px_48px_-24px_rgba(0,0,0,0.8)]">
-    <div className="relative">
+  return <figure className="h-[100cqh] w-[100cqw] min-w-0 overflow-hidden rounded-3xl bg-[#02070d] text-slate-100 shadow-[0_18px_44px_-22px_rgba(0,0,0,0.8)] ring-1 ring-sky-900/60">
+    <div className="relative h-full">
       <div ref={viewport} role="region" tabIndex={0} aria-label={t("adastra.viewerLabel")} aria-describedby="adastra-viewer-help" aria-busy={status === "loading"}
         onKeyDown={keyboard} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={() => { drag.current = null; setDragging(false); }}
-        className={cn("aspect-[3/2] w-full overflow-auto overscroll-contain bg-[#02070d] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400 sm:aspect-auto sm:h-[44vh] sm:min-h-72", zoom > 1 ? dragging ? "cursor-grabbing" : "cursor-grab" : "cursor-default")}>
+        className={cn("h-full w-full overflow-auto overscroll-contain rounded-3xl outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400", zoom > 1 ? dragging ? "cursor-grabbing" : "cursor-grab" : "cursor-default")}>
         <div className="relative" style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }}>
           {/* Authentic photo: never recropped, recolored or synthesized. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img key={retry} src={photo.src} alt={revealed ? photo.title : t("adastra.photoAlt")} draggable={false}
+          <img key={retry} src={photo.src} alt={revealed ? photo.title : t("adastra.photoAlt")} lang={revealed ? "en" : undefined} draggable={false}
             onLoad={() => { setStatus("ready"); onReady(true); }} onError={() => { setStatus("error"); onReady(false); }}
             className={cn("h-full w-full select-none object-contain", status !== "ready" && "invisible")} />
         </div>
@@ -85,13 +85,13 @@ export function NightPhotoViewer({ photo, revealed, onReady, onExit }: {
         <ImageOff className="h-7 w-7 text-amber-300" aria-hidden /><p className="max-w-sm text-sm leading-relaxed text-slate-200">{t("adastra.failed")}</p>
         <div className="flex flex-wrap justify-center gap-2"><Button variant="secondary" className="bg-sky-100 text-slate-950 hover:bg-white" onClick={() => { setStatus("loading"); onReady(false); setRetry((value) => value + 1); }}>{t("adastra.retry")}</Button><Button variant="ghost" className="text-slate-100 hover:bg-slate-800" onClick={onExit}>{t("adastra.exit")}</Button></div>
       </div>}
-      {zoom > 1 && status === "ready" && <span aria-hidden className="pointer-events-none absolute left-2 top-2 flex max-w-[calc(100%-16px)] items-center gap-2 rounded-lg bg-black/80 px-2.5 py-1.5 text-xs text-slate-100"><Move className="h-3.5 w-3.5 shrink-0" />{zoom.toFixed(1)}× · {t("adastra.viewHint")}</span>}
+      {zoom > 1 && status === "ready" && <span aria-hidden className="pointer-events-none absolute left-2 top-2 flex max-w-[calc(100%-16px)] items-center gap-2 rounded-lg bg-black/80 px-2.5 py-1.5 text-xs text-slate-100"><Move className="h-3.5 w-3.5 shrink-0" />{zoom.toFixed(1)}×, {t("adastra.viewHint")}</span>}
       {status === "ready" && <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-xl bg-black/70 p-0.5 backdrop-blur-sm">
         {zoom > 1 && <Button variant="ghost" size="icon" onClick={() => changeZoom(1)} aria-label={t("adastra.reset")} title={t("adastra.reset")} className="h-11 w-11 text-sky-100 hover:bg-sky-900/60"><RotateCcw className="h-4 w-4" aria-hidden /></Button>}
         <Button variant="ghost" size="icon" disabled={zoom === 1} onClick={() => changeZoom(zoom - 1)} aria-label={t("adastra.zoomOut")} title={t("adastra.zoomOut")} className="h-11 w-11 text-sky-100 hover:bg-sky-900/60"><Minus className="h-4 w-4" aria-hidden /></Button>
         <Button variant="ghost" size="icon" disabled={zoom === 4} onClick={() => changeZoom(zoom + 1)} aria-label={t("adastra.zoomIn")} title={t("adastra.zoomIn")} className="h-11 w-11 text-sky-100 hover:bg-sky-900/60"><Plus className="h-4 w-4" aria-hidden /></Button>
       </div>}
     </div>
-    <p id="adastra-viewer-help" className="sr-only border-t border-sky-950 px-3 py-2 text-[11px] leading-relaxed text-slate-300 sm:not-sr-only sm:px-3 sm:py-2">{t("adastra.viewerHelp")}</p>
+    <p id="adastra-viewer-help" className="sr-only">{t("adastra.viewerHelp")}</p>
   </figure>;
 }

@@ -3,7 +3,7 @@ import colorFlags from "@/data/color-flags.json";
 import ratios from "@/data/flag-ratios.json";
 import { withViewBox } from "./template";
 
-describe("Color the Flag drawings", () => {
+describe("Colour the Flag drawings", () => {
   it("gives every flag a viewBox with its true proportions, so it scales instead of being cropped", () => {
     for (const flag of colorFlags) {
       const root = /<svg\b[^>]*>/i.exec(withViewBox(flag.template))![0];

@@ -1,6 +1,6 @@
 import outlines from "@/data/country-outlines.json";
 import { getCountryCuisine, type CountryCuisine } from "@/data/country-cuisines";
-import type { DexState } from "@/lib/dex";
+import type { DexState } from "@/lib/dex-state";
 
 export interface CountryDiscoveryPresentation {
   cuisine: CountryCuisine;
