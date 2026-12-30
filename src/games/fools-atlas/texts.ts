@@ -1,0 +1,56 @@
+import type { Locale } from "@/lib/types";
+import type { Kind } from "./pranks";
+
+/** Everything the game says apart from its name and rules. */
+export const TEXTS = {
+  en: {
+    ask: "What is wrong on this page?",
+    askTwo: "Two things are wrong on this page",
+    askLast: "One more prank is hiding here",
+    look: "Look closely, then tap the mistake.",
+    known: "You have checked that already.",
+    tries: (left: number) => (left === 1 ? "Last try" : `${left} tries left`),
+    hint: { names: "Have a look at the names.", flipped: "Have a look at the shapes of the countries.", size: "Have a look at how big the countries are.", missing: "Something is not there.", twin: "Something is there twice.", moved: "Something has drifted off.", island: "Have a look at the sea.", capital: "Have a look at the red stars.", flags: "Have a look at the flags.", seas: "Have a look at the names in the sea.", line: "Have a look at the red line.", compass: "Have a look at the compass.", title: "Have a look at the heading." } satisfies Record<Kind, string>,
+    caught: "Gotcha!",
+    fooled: "April fool!",
+    half: "One of two found",
+    solve: "Show the mistake",
+    turn: "Turn the page",
+    close: "Close the atlas",
+    result: "See result",
+    credit: "Map: Natural Earth",
+    map: "Map. Use the arrow keys to go from one thing to the next and Enter to tap it.",
+    checked: "checked",
+    catch: (n: number) => (n === 1 ? "1 paper fish" : `${n} paper fish`),
+    cover: "Atlas",
+    coverSub: "of the world",
+    end: (n: number, total: number) => (n === 0 ? "The prankster got away" : n === total ? "Every prank uncovered!" : `${n} of ${total} pages put right`),
+    custom: "In France, Italy and Belgium, children stick paper fish on people’s backs on 1 April.",
+  },
+  de: {
+    ask: "Was stimmt auf dieser Seite nicht?",
+    askTwo: "Hier stimmen zwei Dinge nicht",
+    askLast: "Ein Streich fehlt noch",
+    look: "Schau genau hin und tippe auf den Fehler.",
+    known: "Das hast du schon geprüft.",
+    tries: (left: number) => (left === 1 ? "Letzter Versuch" : `Noch ${left} Versuche`),
+    hint: { names: "Achte auf die Namen.", flipped: "Achte auf die Form der Länder.", size: "Achte auf die Größe der Länder.", missing: "Etwas ist nicht da.", twin: "Etwas gibt es doppelt.", moved: "Etwas ist abgetrieben.", island: "Achte auf das Meer.", capital: "Achte auf die roten Sterne.", flags: "Achte auf die Flaggen.", seas: "Achte auf die Namen im Meer.", line: "Achte auf die rote Linie.", compass: "Achte auf die Windrose.", title: "Achte auf die Überschrift." } satisfies Record<Kind, string>,
+    caught: "Erwischt!",
+    fooled: "April, April!",
+    half: "Einer von zweien",
+    solve: "Fehler zeigen",
+    turn: "Umblättern",
+    close: "Atlas zuklappen",
+    result: "Zum Ergebnis",
+    credit: "Karte: Natural Earth",
+    map: "Karte. Mit den Pfeiltasten gehst du von einer Sache zur nächsten, mit Enter tippst du sie an.",
+    checked: "geprüft",
+    catch: (n: number) => (n === 1 ? "1 Papierfisch" : `${n} Papierfische`),
+    cover: "Atlas",
+    coverSub: "der Welt",
+    end: (n: number, total: number) => (n === 0 ? "Der Scherzkeks ist entwischt" : n === total ? "Alle Streiche aufgedeckt!" : `${n} von ${total} Seiten berichtigt`),
+    custom: "In Frankreich, Italien und Belgien kleben Kinder anderen am 1. April Papierfische auf den Rücken.",
+  },
+} satisfies Record<Locale, unknown>;
+
+export type Texts = (typeof TEXTS)[Locale];
