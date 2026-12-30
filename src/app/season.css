@@ -354,3 +354,22 @@ html[data-candles="4"] { --four: url("/season/advent-flame.svg"); }
 @media (prefers-reduced-motion: reduce) {
   html[data-season] .home-globe::before, html[data-season] .home-globe::after { transition: none; animation: none; }
 }
+
+/*
+ * The scene at the lower edge of the card that tells what is being celebrated
+ * (fest-shelf.tsx). It belongs to the festival of the card, not to the look of
+ * the day, and only takes room that the text leaves free.
+ */
+.fest-scene {
+  --sky: transparent; flex: 1 0 auto; margin: 12px -20px -20px; height: 116px; border-radius: 0 0 24px 24px;
+  background: var(--strip), linear-gradient(to top, var(--sky), transparent);
+  &[data-fest="lunar"] { --strip: url("/season/lunar-clouds.svg") repeat-x 40% 100% / auto 96px; --sky: oklch(0.62 0.2 27 / .26); }
+  &[data-fest="ramadan"] { --strip: url("/season/ramadan-town.svg") repeat-x 50% 100% / auto 92px; --sky: oklch(0.8 0.13 78 / .8); }
+  &[data-fest="valentine"] { --strip: url("/season/valentine-lace.svg") repeat-x 50% calc(100% + 6px) / auto 72px; --sky: oklch(0.66 0.2 0 / .5); }
+  &[data-fest="holi"] { --strip: url("/season/holi-bowls.svg") repeat-x 50% calc(100% + 8px) / auto 88px; --sky: oklch(0.65 0.22 330 / .26); }
+  &[data-fest="april"] { --strip: url("/season/april-waves.svg") repeat-x 30% calc(100% + 6px) / auto 90px; --sky: oklch(0.72 0.11 225 / .4); }
+  &[data-fest="midsummer"] { --strip: url("/season/midsummer-lake.svg") repeat-x 78% 100% / auto 116px; --sky: oklch(0.82 0.14 68 / .85); }
+  &[data-fest="diwali"] { --strip: url("/season/diwali-lamps-lit.svg") repeat-x 50% 100% / auto 116px; --sky: oklch(0.7 0.17 55 / .42); }
+  &[data-fest="halloween"] { --strip: url("/season/halloween-hill.svg") repeat-x 86% 100% / auto 116px; --sky: oklch(0.68 0.17 45 / .75); }
+  &[data-fest="advent"] { --strip: url("/season/advent-village-lit.svg") repeat-x 50% 100% / auto 74px; --sky: oklch(0.36 0.1 262); }
+}

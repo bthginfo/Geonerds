@@ -17,7 +17,7 @@ A bilingual DE/EN geography arcade with varied games, meaningful learning feedba
 ## Capabilities and Constraints
 
 - Existing Next.js 16 / React / Tailwind application, same GitHub repository and domain.
-- GEO catalogue (40 permanent games and five seasonal ones as of 30 Dec 2026, the seasonal ones returning every year with their festival), daily puzzles with a shared daily board per difficulty, daily/weekly mixed runs, saved progression, XP/ranks/badges, country Dex and mastery-gated outlines/recipes.
+- GEO catalogue (40 permanent games and fourteen seasonal ones as of 30 Dec 2026; twelve festivals bring the seasonal ones back every year by themselves), daily puzzles with a shared daily board per difficulty, daily/weekly mixed runs, saved progression, XP/ranks/badges, country Dex and mastery-gated outlines/recipes.
 - Retired games stay resolvable by name for historical scores, badges and challenges (`src/games/retired.ts`); catalogue decisions use anonymous play counters (`gn_play_stats`) and account runs.
 - Accounts, public badges, device/global/duel leaderboards, seeded asynchronous challenges, shareable guest invitations, random/open challenges, immediate unranked bot training in supported games.
 - Community submissions, private administrator review and targeted release notifications.

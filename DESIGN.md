@@ -176,7 +176,7 @@ The front matter holds the light values and their dark counterparts. Components 
 - **Maps** share one set of tokens in every game: `--map-sea`, `--map-sea-deep`, `--map-land`, `--map-border`, `--map-line`. Terrain games (Country Golf, Balloon Voyage) paint real elevation instead.
 - **Knowledge.** `--dex-discovered`, `-researched`, `-unlocked` and `-mastered` show how well a country is known: the more ink, the more knowledge, and gold for mastered.
 - **Medals** are bronze, silver and gold, with a different edge for each.
-- **Night.** Games that play at night (Midnight Chase, Flag Fireworks, the Geo-Nerd show, Sleigh Drop) keep their dark sky in both themes (`night-ground`).
+- **Night.** Games that play at night (Midnight Chase, Flag Fireworks, the Geo-Nerd show, Sleigh Drop, Lantern Light, Sea of Lights, Ghost Countries) keep their dark sky in both themes (`night-ground`).
 
 ## Typography
 
@@ -197,12 +197,22 @@ Text wraps instead of being cut off. Names in answer tiles may take two lines.
 
 ## Home
 
-1. **Hero.** One line of headline, the daily puzzle and a random game, then the globe with a lit country and four answers. On a phone all of this stands above the navigation. Level and introduction follow. At Christmas, New Year and Easter its colours and ornaments change (`data-season`), never its contents or its order; Settings can turn the ornaments off. Easter has the largest set: the globe wears bunny ears that prick up at a right answer and hang at a wrong one, and sits in a meadow at dawn with eggs painted as flags and a moai from Easter Island (`public/season`).
-2. **Keep playing** (or a good start for new players), **Today** with one large puzzle and the others beside it, seasonal and new games, what is popular this week. A season with a single game shows it large beside a small question of the day (`EasterCustom`); a season with two shows them as a pair.
+1. **Hero.** One line of headline, the daily puzzle and a random game, then the globe with a lit country and four answers. On a phone all of this stands above the navigation. Level and introduction follow. During a festival its colours and ornaments change, never its contents or its order (see Festivals).
+2. **Keep playing** (or a good start for new players), **Today** with one large puzzle and the others beside it, seasonal and new games, what is popular this week. A festival with one game shows it large, beside it two or three sentences on what is being celebrated; when several festivals are on, the games of the others stand below that text. A festival with two games shows them as a pair.
 3. **Duels, collection, leaderboard, field journal.**
 4. **All games** with search and a topic filter that stays below the header. Tiles form a mosaic whose rows are always full; where a tile is wide, name and line move onto the picture.
 
 Tiles are picture first: no card around them, name and one short line (at most 58 characters) below. Lift on hover, press on touch.
+
+## Festivals
+
+`data-season` on `<html>` names the look of the day; it is set before the first paint, so nothing flashes or moves. `src/app/season.css` holds every look, `public/season` the pictures, `hero-sky.tsx` what drifts through the hero. Settings turn the decoration off.
+
+- **What may change:** the garland under the header (it goes up as soon as the page scrolls), something small on the logo, the ground of the hero and the ornaments around its globe. Nothing else on the page is dressed up.
+- **One idea each, taken from the feast itself.** Ramadan: the globe rests in a crescent over a town at dusk. Lunar New Year: a dragon carries it. Valentine's Day: an arrow goes through it. Holi: a white Earth in a cloud of powder. Easter: bunny ears in a meadow at dawn. 1 April: south is up, and paper fish swim by. Midsummer: a wreath of flowers above a lake at night. Diwali: a rangoli above a row of lamps. Halloween: the globe is a pumpkin. Advent: a wreath with as many burning candles as there have been Sundays.
+- **The globe takes part.** It has its own inks per look, and its ornaments answer: ears prick up or hang, the arrow goes deeper or slips back, the dragon turns (`data-mood`).
+- **With respect.** Religious feasts are shown with light, pattern and architecture, never with people, texts or sacred objects as jokes. The greeting is the one people use themselves.
+- With reduced motion everything stands still.
 
 ## Covers
 

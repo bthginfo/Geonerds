@@ -83,15 +83,37 @@ and the FAQ are built from the registry, so a new game appears there by itself.
 | Game | `/play/…` | What you do |
 |------|---------|-------------|
 | **Sleigh Drop** | `sleigh-drop` | Drop each gift over the right country. |
-| **24 Doors** | `advent-doors` | Which winter custom belongs to which country? |
+| **Winter Customs** | `advent-doors` | Which winter custom belongs to which country? |
 | **Midnight Chase** | `midnight-chase` | In which city does the New Year begin right now? |
 | **Flag Fireworks** | `flag-fireworks` | Name the flag before the sparks fade. |
 | **Chick Parade** | `chick-parade` | Hop across a 3D globe, hatch the right eggs and lead the chicks to Easter Island. |
 
-Seasonal games are listed only during their season; their pages and scores keep
-working all year. `src/lib/season.ts` holds the calendar: Christmas, New Year and
-Easter come back every year by themselves, moving dates included. `/?season=easter`
-shows a season before its time, `/?season=off` the everyday look.
+Seasonal games are listed only during their festival; their pages, scores and
+duels keep working all year.
+
+### Festivals
+
+Twelve festivals bring their own games and dress the site up: Advent, Christmas,
+New Year, Lunar New Year, Ramadan and Eid, Valentine's Day, Holi, Easter,
+1 April, Midsummer, Diwali and Halloween. They come back every year by
+themselves, by the visitor's own calendar, and nobody has to switch anything on.
+
+- `src/lib/season.ts` holds the calendar. Fixed and computed dates (Easter,
+  Midsummer Eve) never run out. Feasts that follow the moon are in tables from
+  2027 to 2050 with their sources; a test asks for more years as soon as fewer
+  than ten are left.
+- Several festivals can be on at once. The nearest one sets the look, and all of
+  their games share one shelf on the home page.
+- `/?season=halloween` shows a festival before its time, `/?season=off` the
+  everyday look. The names are in `SEASONS`.
+- A new festival needs its days in `season.ts`, its look in
+  `src/app/season.css` and `src/components/season/hero-sky.tsx`, its words in
+  `src/components/season/festival-words.ts` and its games in
+  `src/games/categories.ts`.
+- The Advent calendar opens one door a day from 1 to 24 December and is the same
+  for everybody. The puzzles come from a seed per year, so do not touch
+  `src/games/advent-calendar/puzzles.ts` or `lore.ts` in December: doors would
+  change under the players.
 
 The **daily** and **weekly challenge** mix rounds from these games into one run
 that is the same for every player. **Speed Duel** is played live, against a
