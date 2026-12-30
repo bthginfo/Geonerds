@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { useReducedMotion } from "framer-motion";
 import { X, Heart, Flame, Clock, Star } from "lucide-react";
 import { useT } from "@/i18n/I18nProvider";
-import { formatNumber, formatTime, cn } from "@/lib/utils";
+import { formatNumber, formatTime, cn, tweenAt } from "@/lib/utils";
 import { GameHelpButton, useGameInfo } from "./game-help";
 import { LeaveSheet, type LeaveInfo } from "./leave-sheet";
 import { getGame } from "@/games/registry";
@@ -77,7 +77,7 @@ export function ScorePill({ value }: { value: number }) {
     if (reducedMotion) { setShown(value); return; }
     const start = performance.now();
     let frame = requestAnimationFrame(function step(now) {
-      const p = Math.min(1, (now - start) / 420);
+      const p = tweenAt(now, start, 420);
       setShown(Math.round(from + (value - from) * (1 - (1 - p) ** 3)));
       if (p < 1) frame = requestAnimationFrame(step);
     });

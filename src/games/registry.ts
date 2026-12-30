@@ -42,6 +42,7 @@ import {
   Clock12,
   PartyPopper,
   LandPlot,
+  Egg,
   Wind,
   type LucideIcon,
 } from "lucide-react";
@@ -502,6 +503,15 @@ export const GAMES: GameConfig[] = [
     supportsDifficulty: true,
     supportsTimed: false,
     setupNoteKey: "flagfireworks.setupNote",
+  },
+  {
+    id: "chick-parade",
+    season: "easter",
+    icon: Egg,
+    gradient: "from-violet-600 via-pink-500 to-amber-400",
+    supportsDifficulty: true,
+    supportsTimed: false,
+    setupNoteKey: "chickparade.setupNote",
   },
 ];
 

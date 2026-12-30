@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { categoryOf, GAME_CATEGORIES, getGameCategories, SEASON_CATEGORIES } from "./categories";
 import { GAMES, PERMANENT_GAMES } from "./registry";
 import { isFeaturedGame } from "./featured";
+import { SEASONS } from "@/lib/season";
 
 describe("themed game catalog", () => {
   const ids = GAME_CATEGORIES.flatMap((category) => category.games);
@@ -9,11 +10,12 @@ describe("themed game catalog", () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect([...ids].sort()).toEqual(PERMANENT_GAMES.map((game) => game.id).sort());
   });
-  it("adds the two seasonal games on top only while their season runs", () => {
+  it("adds seasonal games on top only while their season runs", () => {
     const now = Date.parse("2026-12-25T12:00:00Z");
-    for (const season of ["holiday", "newyear"] as const) {
+    for (const season of SEASONS) {
       const guests = GAMES.filter((game) => game.season === season).map((game) => game.id);
-      expect(guests).toHaveLength(2);
+      expect(guests).toHaveLength(season === "easter" ? 1 : 2);
+      expect(SEASON_CATEGORIES[season].until.de).toMatch(/^Bis /);
       expect(SEASON_CATEGORIES[season].games).toEqual(guests);
       const live = getGameCategories(now, GAMES, season);
       expect(live[0]).toBe(SEASON_CATEGORIES[season]);

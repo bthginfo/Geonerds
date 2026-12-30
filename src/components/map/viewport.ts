@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { select } from "d3-selection";
 import { zoom, zoomIdentity, type ZoomBehavior } from "d3-zoom";
+import { tweenAt } from "@/lib/utils";
 
 /** Logical size of the world maps (the SVG viewBox). */
 export const MAP_W = 980;
@@ -134,7 +135,7 @@ export function useMapZoom(svgRef: RefObject<SVGSVGElement | null>, { initialSca
     const a = centre(from), b = centre(target);
     const start = performance.now();
     const step = (now: number) => {
-      const p = Math.min(1, (now - start) / 420);
+      const p = tweenAt(now, start, 420);
       if (p >= 1) { tweenRef.current = null; apply(target); return; }
       const e = 1 - (1 - p) ** 3;
       const k = from.k * (target.k / from.k) ** e;

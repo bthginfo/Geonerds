@@ -197,8 +197,8 @@ Text wraps instead of being cut off. Names in answer tiles may take two lines.
 
 ## Home
 
-1. **Hero.** One line of headline, the daily puzzle and a random game, then the globe with a lit country and four answers. On a phone all of this stands above the navigation. Level and introduction follow. In the holiday and New Year weeks only its colours and small ornaments change (`data-season`); Settings can turn the ornaments off.
-2. **Keep playing** (or a good start for new players), **Today** with one large puzzle and the others beside it, seasonal and new games, what is popular this week.
+1. **Hero.** One line of headline, the daily puzzle and a random game, then the globe with a lit country and four answers. On a phone all of this stands above the navigation. Level and introduction follow. At Christmas, New Year and Easter its colours and ornaments change (`data-season`), never its contents or its order; Settings can turn the ornaments off. Easter has the largest set: the globe wears bunny ears that prick up at a right answer and hang at a wrong one, and sits in a meadow at dawn with eggs painted as flags and a moai from Easter Island (`public/season`).
+2. **Keep playing** (or a good start for new players), **Today** with one large puzzle and the others beside it, seasonal and new games, what is popular this week. A season with a single game shows it large beside a small question of the day (`EasterCustom`); a season with two shows them as a pair.
 3. **Duels, collection, leaderboard, field journal.**
 4. **All games** with search and a topic filter that stays below the header. Tiles form a mosaic whose rows are always full; where a tile is wide, name and line move onto the picture.
 

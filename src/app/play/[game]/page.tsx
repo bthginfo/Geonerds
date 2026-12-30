@@ -72,6 +72,7 @@ const FlagScratchGame = dynamic(() => import("@/games/flag-scratch/flag-scratch-
 
 const FivePinsGame = dynamic(() => import("@/games/five-pins/five-pins-game").then((m) => m.FivePinsGame), { loading: ColorFlagLoading });
 const SkyCourierGame = dynamic(() => import("@/games/sky-courier/sky-courier-game").then((m) => m.SkyCourierGame), { loading: ColorFlagLoading });
+const ChickParadeGame = dynamic(() => import("@/games/chick-parade/chick-parade-game").then((m) => m.ChickParadeGame), { loading: ColorFlagLoading });
 const SleighDropGame = dynamic(() => import("@/games/sleigh-drop/sleigh-drop-game").then((m) => m.SleighDropGame), { loading: ColorFlagLoading });
 const AdventDoorsGame = dynamic(() => import("@/games/advent-doors/advent-doors-game").then((m) => m.AdventDoorsGame), { loading: ColorFlagLoading });
 const MidnightChaseGame = dynamic(() => import("@/games/midnight-chase/midnight-chase-game").then((m) => m.MidnightChaseGame), { loading: ColorFlagLoading });
@@ -119,6 +120,7 @@ const COMPONENTS: Partial<Record<GameId, (h: PlayHandlers) => React.ReactNode>> 
   "five-pins": (h) => <FivePinsGame {...h} />,
   "sky-courier": (h) => <SkyCourierGame {...h} />,
   "sleigh-drop": (h) => <SleighDropGame {...h} />,
+  "chick-parade": (h) => <ChickParadeGame {...h} />,
   "advent-doors": (h) => <AdventDoorsGame {...h} />,
   "midnight-chase": (h) => <MidnightChaseGame {...h} />,
   "flag-fireworks": (h) => <FlagFireworksGame {...h} />,

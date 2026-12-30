@@ -2,6 +2,7 @@
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { createSeededRandom } from "@/lib/random";
+import { tweenAt } from "@/lib/utils";
 import { SCRATCH_BRUSH_RADIUS, revealedFraction, type ScratchSpot } from "./generator";
 
 /** One erase stroke in normalised coordinates (x, y of width/height; r in width units). A dot has equal ends. */
@@ -202,7 +203,7 @@ export const ScratchCanvas = forwardRef<ScratchCanvasHandle, {
         const canvas = canvasRef.current;
         const ctx = mainContext();
         if (!canvas || !ctx) return;
-        const progress = Math.min(1, (now - started) / 260);
+        const progress = tweenAt(now, started, 260);
         const eased = 1 - (1 - progress) ** 3;
         eraseStroke(ctx, { ...final, r: Math.max(0.002, spot.r * eased) }, canvas.width, canvas.height);
         if (progress < 1) requestAnimationFrame(grow);

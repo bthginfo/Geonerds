@@ -14,7 +14,7 @@ const HUES: Partial<Record<GameId, number>> = {
   grid: 276, minesweeper: 212, "border-chain": 200, connections: 272, neighbors: 296, route: 60, "world-empire": 352,
   capitals: 62, "speed-duel": 42, "higher-lower": 188, ranking: 244, origin: 342, nameall: 205, millionaire: 278,
   "country-golf": 128, "balloon-voyage": 52,
-  "sleigh-drop": 200, "advent-doors": 355, "midnight-chase": 282, "flag-fireworks": 325,
+  "sleigh-drop": 200, "advent-doors": 355, "midnight-chase": 282, "flag-fireworks": 325, "chick-parade": 95,
   daily: 48, weekly: 285,
 };
 
