@@ -10,6 +10,7 @@ export const GAMEPLAY_STORAGE_KEYS = [
   "geonerds-score-outbox",
   "geonerds-world-empire-v1",
   "geonerds-duel-recordings",
+  "geonerds-advent",
   // Leftovers of the removed Poke-Nerds and Wine-Nerds areas on returning devices.
   "poke-nerds-progression",
   "poke-nerds-dex",

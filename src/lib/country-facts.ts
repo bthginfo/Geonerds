@@ -164,7 +164,7 @@ export const COUNTRY_FACTS: Record<string, Fact[]> = {
     { en: "The ancient fortress of Masada is a UNESCO World Heritage site.", de: "Die antike Festung Masada gehört zum UNESCO-Welterbe." },
   ],
   EGY: [
-    { en: "The Great Pyramid stood as the tallest human structure for ~3,800 years.", de: "Die Cheops-Pyramide war ~3.800 Jahre lang das höchste Bauwerk der Menschheit." },
+    { en: "The Great Pyramid stood as the tallest human structure for about 3,800 years.", de: "Die Cheops-Pyramide war rund 3.800 Jahre lang das höchste Bauwerk der Menschheit." },
     { en: "The Nile is generally considered the longest river on Earth.", de: "Der Nil gilt allgemein als längster Fluss der Erde." },
   ],
   ZAF: [

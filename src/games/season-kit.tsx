@@ -13,6 +13,9 @@ import { sound } from "@/lib/sound";
 /** Ten extra points per right answer in a row, at most fifty. */
 export const streakBonus = (streakBefore: number) => Math.min(50, streakBefore * 10);
 
+/** The run as a row of little pictures. Long runs are broken into rows of six, so that they fit on every screen. */
+const picture = (marks: RunMark[], icon: string) => marks.map((mark, i) => `${i && marks.length > 12 && i % 6 === 0 ? "\n" : ""}${mark.good ? icon : "▫️"}`).join("");
+
 export interface RunMark extends ReviewItem { points: number; /** Counts for the collection. */ cca3?: string }
 
 export function useRunLog(handlers: PlayHandlers, total: number, { name, icon }: { name: string; icon: string }) {
@@ -47,7 +50,7 @@ export function useRunLog(handlers: PlayHandlers, total: number, { name, icon }:
       durationMs: Math.max(500, (endedAt.current ?? Date.now()) - startedAt.current), marks: all.map((mark) => mark.good),
       countryHits: [...new Set(all.flatMap((mark) => (mark.good && mark.cca3 ? [mark.cca3] : [])))],
       review: all,
-      wrap: practice ? undefined : { share: `GeoNerds ${name} ${icon}\n${all.map((mark) => (mark.good ? icon : "▫️")).join("")}\n${correct}/${all.length}\ngeo-nerds.com` },
+      wrap: practice ? undefined : { share: `GeoNerds ${name} ${icon}\n${picture(all, icon)}\n${correct}/${all.length}\ngeo-nerds.com` },
     });
   };
   const complete = marks.length >= total;

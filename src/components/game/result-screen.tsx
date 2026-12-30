@@ -201,7 +201,7 @@ export function ResultScreen({ result, isRecord, before = null, practice = false
         <div className="grid min-w-0 gap-4">
           {wrap?.share && !practice && (
             <Panel title={de ? "Zum Teilen" : "To share"}>
-              <pre className="whitespace-pre-wrap break-words rounded-2xl bg-muted/70 px-4 py-3 font-sans text-[15px] leading-snug">{wrap.share}</pre>
+              <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl bg-muted/70 px-4 py-3 font-sans text-[15px] leading-snug">{wrap.share}</pre>
               <Button variant="secondary" className="mt-3 w-full" onClick={share}>{copied ? <Check className="h-4 w-4" aria-hidden /> : <Share2 className="h-4 w-4" aria-hidden />}{copied ? t("result.copied") : de ? "Ergebnis teilen" : "Share result"}</Button>
               {wrap.daily && <NextDaily />}
             </Panel>

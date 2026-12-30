@@ -61,7 +61,7 @@ const MAX_SCORE: Record<string, Rule> = {
   "midsummer-sun": (c, miss, m) => 1000 * m * (c + miss),
   "sea-of-lights": (c, miss, m) => 1000 * m * (c + miss),
   "ghost-countries": (c, miss, m) => 1000 * m * (c + miss),
-  "advent-calendar": (c, miss, m) => 1000 * m * (c + miss),
+  "advent-calendar": (c, miss) => 300 * c + 100 * miss,
   // Loose: long combo chains could pay more per piece, but not over a whole run.
   "atlas-blast": (c, miss, m) => m * (600 * (c + miss) + 90 * c),
 };
@@ -70,7 +70,7 @@ const MAX_SCORE: Record<string, Rule> = {
 const MAX_TOTAL: Record<string, number> = {
   ranking: 50, "flag-scratch": 5, "rare-finds": 5, "five-pins": 5, "size-up": 6, "city-finder": 40, jigsaw: 72, connections: 6, grid: 9, minesweeper: 4,
   "geo-groups": 4, "letter-atlas": 1, "place-trails": 8, "geo-brackets": 12,
-  "sleigh-drop": 12, "advent-doors": 24, "midnight-chase": 12, "flag-fireworks": 12, "chick-parade": 12,
+  "sleigh-drop": 12, "advent-doors": 24, "midnight-chase": 12, "flag-fireworks": 12, "chick-parade": 12, "advent-calendar": 24,
   "country-golf": 9,
 };
 /**
@@ -82,7 +82,7 @@ const MIN_MS: Record<string, number> = {
   flags: 900, capitals: 1200, outline: 1000, origin: 1200, "map-click": 1000, colorflag: 1000, nameall: 1000, "flag-mosaic": 1000, "flag-pie": 1500,
   "atlas-match": 1400, "city-finder": 1500, "geo-brackets": 3000, "higher-lower": 1500, "place-trails": 2000, "rare-finds": 3000, "speed-duel": 2000,
   connections: 1500, draw: 3000, grid: 3000, millionaire: 2000, neighbors: 2500, pin: 2500, route: 1300, "sky-courier": 300, waters: 1500,
-  "sleigh-drop": 1500, "advent-doors": 1500, "midnight-chase": 900, "flag-fireworks": 1500, "chick-parade": 2000,
+  "sleigh-drop": 1500, "advent-doors": 1500, "midnight-chase": 900, "flag-fireworks": 1500, "chick-parade": 2000, "advent-calendar": 1500,
   "country-golf": 3000, "balloon-voyage": 1500,
 };
 
