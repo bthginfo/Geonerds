@@ -1,0 +1,62 @@
+/* The game brings its own evening instead of the blue-grey of the dark theme. */
+.game {
+  --background: #3f0f27;
+  --foreground: #fff3ec;
+  --card: #4b1730;
+  --card-foreground: #fff3ec;
+  --muted: #652742;
+  --muted-foreground: #ecc3c6;
+  --border: #7b3853;
+  /* Not quite opaque: Chromium leaves out what lies under opaque boxes, and then loses as much at the lower edge of the canvas. */
+  --band: rgb(50 11 31 / 0.985);
+  --glass: var(--band);
+  --glass-highlight: rgb(255 214 208 / 0.08);
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100dvh;
+  z-index: 45;
+  display: grid;
+  grid-template: "bar" auto "ask" auto "globe" minmax(0, 1fr) "foot" auto / minmax(0, 1fr);
+  overflow: hidden;
+  background: #3f0f27;
+}
+.bar { grid-area: bar; position: relative; z-index: 30; min-width: 0; }
+/* Hardly anything shines through the bar here, so blurring the globe behind it would only cost time. */
+.bar :global(.geo-glass) { padding-top: env(safe-area-inset-top, 0px); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+.tools { grid-area: globe; place-self: end; position: relative; z-index: 10; display: grid; gap: 8px; padding: 0 12px 14px; }
+.foot { grid-area: foot; position: relative; z-index: 10; min-width: 0; }
+.panel { position: relative; padding: 5px 16px max(10px, env(safe-area-inset-bottom)); background: var(--band); }
+.panel > * { max-width: 26rem; margin-inline: auto; }
+.dock { width: 100%; max-width: 28rem; margin-inline: auto; }
+
+/* The couple on a paper band that is cut in scallops, like the lace around the globe. */
+.ask { grid-area: ask; position: relative; z-index: 10; min-width: 0; padding: 6px 10px 5px; background: var(--band); }
+.ask::after, .panel::before { content: ""; position: absolute; left: 0; right: 0; height: 9px; max-width: none; background: radial-gradient(circle at 50% 0, var(--band) 8.5px, transparent 9.2px) 50% 0 / 18px 9px repeat-x; }
+.ask::after { top: 100%; }
+.panel::before { bottom: 100%; transform: scaleY(-1); }
+.couple { display: grid; grid-template-columns: minmax(0, 1fr) 58px minmax(0, 1fr); align-items: center; max-width: 34rem; margin-inline: auto; text-align: center; }
+.name { display: block; font-family: var(--font-display); font-size: 22px; font-weight: 700; line-height: 1.05; color: #fff; text-wrap: balance; }
+.home { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 4px; font-size: 13px; line-height: 1.25; color: var(--muted-foreground); }
+.help { padding-bottom: 8px; text-align: center; font-size: 15px; font-weight: 500; line-height: 1.25; }
+.column { display: none; }
+
+@media (orientation: landscape) and (min-width: 600px) {
+  .game { grid-template: "bar bar" auto "globe ask" auto "globe foot" minmax(0, 1fr) / minmax(0, 1fr) clamp(19rem, 46vw, 25rem); }
+  .column { grid-area: 2 / 2 / -1 / -1; position: relative; z-index: 5; display: block; background: var(--band); }
+  .column::before { content: ""; position: absolute; inset: 0 100% 0 auto; width: 9px; background: radial-gradient(circle at 100% 50%, var(--band) 8.5px, transparent 9.2px) 0 0 / 9px 18px repeat-y; }
+  .ask { padding: clamp(6px, calc((100dvh - 30rem) * 0.6), 17rem) 12px 8px; background: none; }
+  .ask::after { display: none; }
+  .foot { padding: 0 max(12px, env(safe-area-inset-right)) 0 12px; }
+  .panel { padding: 8px 4px; background: none; }
+  .panel::before { display: none; }
+}
+@media (min-width: 700px) and (min-height: 600px) {
+  .couple { grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr); }
+  .name { font-size: 28px; }
+  .home { font-size: 15px; }
+  .help { padding-bottom: 12px; font-size: 16px; }
+}
+
+.tag, .away { position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap; border-radius: 6px; font-family: var(--font-display); font-size: 15px; font-weight: 700; line-height: 1.2; transition: opacity 160ms; box-shadow: 0 2px 5px rgb(70 5 35 / 0.45); }
+.tag { padding: 3px 8px 4px; background: #fffaf3; color: #571735; }
+.away { padding: 2px 8px 3px; background: #b31555; color: #fff; font-variant-numeric: tabular-nums; }

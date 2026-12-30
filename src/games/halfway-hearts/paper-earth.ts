@@ -181,12 +181,12 @@ export class PaperEarth {
     const lines = mesh(world, world.objects.countries, (a, b) => a !== b).coordinates;
     this.borders = new THREE.Mesh(lineGeometry(lines, 1.0004), new THREE.ShaderMaterial({
       side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
-      uniforms: { uPixel: this.shared.uPixel, uWidth: { value: 1.7 }, uColor: { value: new THREE.Color(PAPER.border) } },
+      uniforms: { uPixel: this.shared.uPixel, uWidth: { value: 1.5 }, uColor: { value: new THREE.Color(PAPER.border) } },
       vertexShader: LINE_VERTEX,
       fragmentShader: `uniform vec3 uColor; varying vec3 vPos; varying float vAcross;
         void main() {
           float facing = dot(normalize(vPos), normalize(cameraPosition - vPos));
-          gl_FragColor = vec4(uColor, smoothstep(1.0, 0.45, abs(vAcross)) * smoothstep(0.02, 0.3, facing) * 0.85);
+          gl_FragColor = vec4(uColor, smoothstep(1.0, 0.45, abs(vAcross)) * smoothstep(0.02, 0.3, facing) * 0.62);
           #include <colorspace_fragment>
         }`,
     }));
