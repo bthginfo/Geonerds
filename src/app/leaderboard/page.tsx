@@ -140,7 +140,7 @@ function LeaderboardContent() {
                       key={key} label={de ? "Weitere Plätze" : "Further ranks"}
                       entries={board.scores.map((score, index) => ({
                         key: `${score.name}-${score.game_id}-${index}`, rank: page * PAGE + index + 1, name: score.name, href: `/u/${encodeURIComponent(score.name)}`,
-                        detail: describe(filter === "all" ? score.game_id : null, score.difficulty, score.duration_ms), value: formatNumber(score.score, locale),
+                        detail: filter === "advent-calendar" ? (de ? `${score.correct} von ${score.total} Türchen gelöst` : `${score.correct} of ${score.total} doors solved`) : describe(filter === "all" ? score.game_id : null, score.difficulty, score.duration_ms), value: formatNumber(score.score, locale),
                         game: filter === "all" ? score.game_id : undefined, own: user?.name.toLocaleLowerCase() === score.name.toLocaleLowerCase(),
                       }))}
                     />
@@ -152,6 +152,7 @@ function LeaderboardContent() {
                       <Link href="/settings#account" className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">{t("account.signIn")}</Link>
                     </div>
                   )}
+                  {filter === "advent-calendar" && <p className="mt-5 text-sm leading-relaxed text-muted-foreground">{de ? "Hier zählen alle Türchen seit dem 1. Dezember zusammen, egal wann du sie geöffnet hast." : "All doors since 1 December are added up here, no matter when you opened them."}</p>}
                   {filter === "all" && <p className="mt-5 text-sm leading-relaxed text-muted-foreground">{de ? "Punkte aus verschiedenen Spielen lassen sich schlecht vergleichen. Wähle ein Spiel für den direkten Vergleich." : "Points from different games are hard to compare. Choose one game for a direct comparison."}</p>}
                 </>
               )}
