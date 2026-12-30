@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import { geoGraticule10, geoNaturalEarth1, geoPath } from "d3-geo";
+import { geoGraticule, geoNaturalEarth1, geoPath } from "d3-geo";
 import { getCountryByCca2, getCountryByCca3 } from "@/data/countries";
 import { loadCountries } from "@/lib/geo";
 import { cn } from "@/lib/utils";
@@ -29,7 +29,9 @@ export function marksOf(review: readonly ReviewItem[]): RunMark[] {
 }
 
 const STEP_MS = 90, GROW_MS = 420;
-const graticule = geoGraticule10();
+/** How close the map may go, as a multiple of the whole world. Places in one country need more than countries in their surroundings. */
+const CLOSEST = { countries: 4, places: 16 };
+const graticule = geoGraticule().extentMinor([[-180, -90 + 1e-6], [180, 90 - 1e-6]])();
 
 /** The run on a world map: right answers green, wrong ones red, in the order they were given. */
 export function RunMap({ marks, path = [], className }: {
@@ -56,6 +58,8 @@ export function RunMap({ marks, path = [], className }: {
 
     void loadCountries("110m").then((world) => {
       if (!live) return;
+      const shapes = new Map(world.map((country) => [String(country.id), country as unknown as GeoJSON.Feature]));
+      let fine: typeof world | null = null;
       const setUp = () => {
         const context = canvas.getContext("2d");
         const box = canvas.getBoundingClientRect(), height = box.height;
@@ -81,19 +85,23 @@ export function RunMap({ marks, path = [], className }: {
         const world2: [number, number][] = [[-168, north], [-168, south], [178, north], [178, south]];
         const fit = (points: [number, number][], pad: number) => projection.fitExtent([[pad, pad], [width - pad, height - pad]], { type: "MultiPoint", coordinates: points });
         fit(world2, rim);
-        const widest = projection.scale();
+        const widest = projection.scale(), closest = widest * (runMarks.some((mark) => mark.countries.length) ? CLOSEST.countries : CLOSEST.places);
         if (spots.length > 1) {
+          const flat = spots.map((spot) => projection(spot)!), xs = flat.map(([x]) => x), ys = flat.map(([, y]) => y);
+          const middle = projection.invert!([(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2])!;
           fit(spots, Math.min(width, height) * 0.24);
           if (projection.scale() < widest * 1.25) fit(world2, rim);
-          else if (projection.scale() > widest * 4) {
-            const middle = projection.invert!([width / 2, height / 2])!;
-            projection.scale(widest * 4);
-            const at = projection(middle)!, shift = projection.translate();
-            projection.translate([shift[0] + width / 2 - at[0], shift[1] + height / 2 - at[1]]);
+          else if (projection.scale() > closest) {
+            // Also when every question was about one and the same place, which has no width to fit.
+            const at = projection.scale(closest).translate([0, 0])(middle)!;
+            projection.translate([width / 2 - at[0], height / 2 - at[1]]);
           }
         }
         const draw = geoPath(projection, context);
-        const shapes = new Map(world.map((country) => [String(country.id), country as unknown as GeoJSON.Feature]));
+        // Close up, the coarse borders would show their corners. The finer ones follow as soon as they are there.
+        const close = projection.scale() > widest * (CLOSEST.countries + 0.5);
+        if (close && !fine) void loadCountries("50m").then((list) => { if (live && !fine) { fine = list; setUp(); } }).catch(() => undefined);
+        const lands = ((close && fine) || world) as unknown as GeoJSON.Feature[];
         // The land does not change while the marks appear.
         const base = document.createElement("canvas");
         base.width = canvas.width; base.height = canvas.height;
@@ -101,8 +109,8 @@ export function RunMap({ marks, path = [], className }: {
         ground.scale(ratio, ratio);
         ground.fillStyle = sea; ground.fillRect(0, 0, width, height);
         ground.beginPath(); drawBase(graticule); ground.strokeStyle = dark ? "rgba(255,255,255,.07)" : "rgba(255,255,255,.5)"; ground.lineWidth = 0.7; ground.stroke();
-        ground.beginPath(); drawBase({ type: "FeatureCollection", features: [...shapes.values()] }); ground.fillStyle = land; ground.fill();
-        ground.strokeStyle = border; ground.lineWidth = 0.45; ground.stroke();
+        ground.beginPath(); drawBase({ type: "FeatureCollection", features: lands }); ground.fillStyle = land; ground.fill();
+        ground.strokeStyle = border; ground.lineWidth = close ? 0.9 : 0.45; ground.stroke();
 
         redraw = (elapsed) => {
           const time = still ? Infinity : elapsed;
