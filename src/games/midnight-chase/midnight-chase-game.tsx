@@ -51,7 +51,7 @@ export function MidnightChaseGame(handlers: PlayHandlers) {
     const points = good ? Math.round((100 + streakBonus(log.streak)) * DIFFICULTY_MULTIPLIER[handlers.difficulty]) : 0;
     const country = getCountryByCca3(round.answer.cca3), other = round.options.find((c) => c.en === id);
     setGained(points);
-    log.add({ good, points, cca3: round.answer.cca3, key: round.answer.en, answer: nameOf(round.answer), subject: country && countryName(country, locale), flag: country?.flag, picked: !good && other ? nameOf(other) : undefined });
+    log.add({ good, points, cca3: round.answer.cca3, key: round.answer.en, answer: nameOf(round.answer), subject: country && countryName(country, locale), flag: country?.flag, picked: !good && other ? nameOf(other) : undefined, at: [round.answer.lat, round.answer.lng] });
   };
   const latest = useRef(answer);
   useEffect(() => { latest.current = answer; });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { geoCentroid } from "d3-geo";
 import type { PlayHandlers } from "@/components/game/game-shell";
 import { QuizGame, type QuizRound } from "@/games/quiz-core";
 import { FeatureMap } from "@/components/map/feature-map";
@@ -32,6 +33,7 @@ export function WatersGame({ difficulty, mode, roundCount, timed, practice, seed
         random
       );
       const options = shuffle([answer, ...distractors], random).map((w) => ({ id: w.id, label: waterLabel(w, locale) }));
+      const [lng, lat] = geoCentroid({ type: "Feature", properties: null, geometry: answer.geometry });
       return {
         key: answer.id,
         prompt: (
@@ -44,6 +46,7 @@ export function WatersGame({ difficulty, mode, roundCount, timed, practice, seed
         correctId: answer.id,
         accepted: answer.accepted,
         answerLabel: waterLabel(answer, locale),
+        at: [lat, lng],
       };
     });
   }, [waters, difficulty, roundCount, locale, seed, recent]);

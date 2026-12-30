@@ -26,7 +26,7 @@ export function AdastraGame(handlers: VisualPlayHandlers) {
     describe: (index) => {
       const { city, photo } = rounds[index];
       const country = (city.countryCodes?.length ?? 0) > 1 ? undefined : getCountryByCca3(city.cca3);
-      return { key: photo.id, answer: city.name[locale], subject: country && countryName(country, locale), flag: country?.flag };
+      return { key: photo.id, answer: city.name[locale], subject: country && countryName(country, locale), flag: country?.flag, at: city.latlng };
     },
   });
   const round = rounds[session.index];

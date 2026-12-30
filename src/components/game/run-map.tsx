@@ -12,14 +12,14 @@ export interface RunMark {
   /** Countries to colour, as ISO numeric codes. */
   countries: string[];
   /** [lat, lng] of the place itself, or of a country too small to see. */
-  at: [number, number][];
+  at: (readonly [number, number])[];
   /** [lat, lng] of a guess somewhere else: a line leads from it to the place. */
-  from?: [number, number];
+  from?: readonly [number, number];
 }
 
 /** Where the questions of a run lie: from the item itself, the country codes in its key, or its flag. */
 export function marksOf(review: readonly ReviewItem[]): RunMark[] {
-  return review.flatMap((item) => {
+  return review.flatMap((item): RunMark[] => {
     if (item.at) return [{ good: item.good, countries: [], at: [item.at], from: item.from }];
     const named = [...new Set(item.key.match(/\b[A-Z]{3}\b/g) ?? [])].flatMap((code) => getCountryByCca3(code) ?? []);
     const countries = named.length ? named : item.flag ? [getCountryByCca2(item.flag)].flatMap((country) => country ?? []) : [];

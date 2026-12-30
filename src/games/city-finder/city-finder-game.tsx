@@ -309,11 +309,14 @@ export function CityFinderGame({ difficulty, roundCount, practice, challenge, re
   function handOver() {
     if (reported.current || !run || !results.length) return;
     reported.current = true;
+    const latLng = ([lng, lat]: LngLat): [number, number] => [lat, lng];
     const review: ReviewItem[] = results.map((entry) => ({
       key: cityKey(run.cca3, entry.city),
       good: isCorrect(entry),
       answer: label(entry.city),
       subject: [t("cityfinder.off", { km: km(entry.distance) }), entry.shape && t("cityfinder.draw.overlap", { percent: Math.round(entry.shape.iou * 100) })].filter(Boolean).join(", "),
+      at: latLng(cityLngLat(entry.city)),
+      from: latLng(entry.guess),
     }));
     onFinish({
       score: practice ? 0 : Math.max(0, Math.round(score)),

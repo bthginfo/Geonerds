@@ -17,9 +17,9 @@ export interface ReviewItem {
   /** The wrong answer given. */
   picked?: string;
   /** [lat, lng] for the map of the run, where key and flag do not name a country. */
-  at?: [number, number];
+  at?: readonly [number, number];
   /** [lat, lng] of the player's guess, if it was a spot on the map. */
-  from?: [number, number];
+  from?: readonly [number, number];
 }
 
 /** Every question of a run, mistakes first: that is where there is something to learn. */

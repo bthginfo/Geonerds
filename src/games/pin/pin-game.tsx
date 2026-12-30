@@ -195,6 +195,8 @@ export function PinGame({ difficulty, roundCount, timed, recent, practice, chall
     reviewRef.current.push({
       key: target.key, good, answer: target.label[locale], flag: country?.flag,
       subject: dist < 1 ? (de ? "Volltreffer" : "bullseye") : `${formatNumber(dist, locale)} km`,
+      // Whole countries are coloured on the map of the run, places get a dot and a line from the pin.
+      ...(target.ccn3 ? {} : { at: [target.lat, target.lng], from: [pin[1], pin[0]] }),
     });
     if (good) {
       sound.correct();

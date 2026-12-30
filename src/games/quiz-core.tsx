@@ -43,6 +43,8 @@ export interface QuizRound {
   subject?: string;
   /** Country for the small globe, the fact and the collection. */
   factCountry?: Country;
+  /** [lat, lng] for the map of the run, when the answer is not a country. */
+  at?: [number, number];
 }
 
 export function QuizGame({
@@ -151,6 +153,7 @@ export function QuizGame({
     reviewRef.current.push({
       key: round.key, good: correct, answer: round.answerLabel, subject: round.subject,
       flag: round.answerFlag ?? round.factCountry?.flag,
+      at: round.at,
       picked: correct ? undefined : option?.label ?? typed,
     });
     if (correct) {
