@@ -73,6 +73,15 @@ const FlagScratchGame = dynamic(() => import("@/games/flag-scratch/flag-scratch-
 const FivePinsGame = dynamic(() => import("@/games/five-pins/five-pins-game").then((m) => m.FivePinsGame), { loading: ColorFlagLoading });
 const SkyCourierGame = dynamic(() => import("@/games/sky-courier/sky-courier-game").then((m) => m.SkyCourierGame), { loading: ColorFlagLoading });
 const ChickParadeGame = dynamic(() => import("@/games/chick-parade/chick-parade-game").then((m) => m.ChickParadeGame), { loading: ColorFlagLoading });
+const SunsetLanternsGame = dynamic(() => import("@/games/sunset-lanterns/sunset-lanterns-game").then((m) => m.SunsetLanternsGame), { loading: ColorFlagLoading });
+const JourneyHomeGame = dynamic(() => import("@/games/journey-home/journey-home-game").then((m) => m.JourneyHomeGame), { loading: ColorFlagLoading });
+const HalfwayHeartsGame = dynamic(() => import("@/games/halfway-hearts/halfway-hearts-game").then((m) => m.HalfwayHeartsGame), { loading: ColorFlagLoading });
+const PowderPlanetGame = dynamic(() => import("@/games/powder-planet/powder-planet-game").then((m) => m.PowderPlanetGame), { loading: ColorFlagLoading });
+const FoolsAtlasGame = dynamic(() => import("@/games/fools-atlas/fools-atlas-game").then((m) => m.FoolsAtlasGame), { loading: ColorFlagLoading });
+const MidsummerSunGame = dynamic(() => import("@/games/midsummer-sun/midsummer-sun-game").then((m) => m.MidsummerSunGame), { loading: ColorFlagLoading });
+const SeaOfLightsGame = dynamic(() => import("@/games/sea-of-lights/sea-of-lights-game").then((m) => m.SeaOfLightsGame), { loading: ColorFlagLoading });
+const GhostCountriesGame = dynamic(() => import("@/games/ghost-countries/ghost-countries-game").then((m) => m.GhostCountriesGame), { loading: ColorFlagLoading });
+const AdventCalendarGame = dynamic(() => import("@/games/advent-calendar/advent-calendar-game").then((m) => m.AdventCalendarGame), { loading: ColorFlagLoading });
 const SleighDropGame = dynamic(() => import("@/games/sleigh-drop/sleigh-drop-game").then((m) => m.SleighDropGame), { loading: ColorFlagLoading });
 const AdventDoorsGame = dynamic(() => import("@/games/advent-doors/advent-doors-game").then((m) => m.AdventDoorsGame), { loading: ColorFlagLoading });
 const MidnightChaseGame = dynamic(() => import("@/games/midnight-chase/midnight-chase-game").then((m) => m.MidnightChaseGame), { loading: ColorFlagLoading });
@@ -121,6 +130,15 @@ const COMPONENTS: Partial<Record<GameId, (h: PlayHandlers) => React.ReactNode>> 
   "sky-courier": (h) => <SkyCourierGame {...h} />,
   "sleigh-drop": (h) => <SleighDropGame {...h} />,
   "chick-parade": (h) => <ChickParadeGame {...h} />,
+  "sunset-lanterns": (h) => <SunsetLanternsGame {...h} />,
+  "journey-home": (h) => <JourneyHomeGame {...h} />,
+  "halfway-hearts": (h) => <HalfwayHeartsGame {...h} />,
+  "powder-planet": (h) => <PowderPlanetGame {...h} />,
+  "fools-atlas": (h) => <FoolsAtlasGame {...h} />,
+  "midsummer-sun": (h) => <MidsummerSunGame {...h} />,
+  "sea-of-lights": (h) => <SeaOfLightsGame {...h} />,
+  "ghost-countries": (h) => <GhostCountriesGame {...h} />,
+  "advent-calendar": (h) => <AdventCalendarGame {...h} />,
   "advent-doors": (h) => <AdventDoorsGame {...h} />,
   "midnight-chase": (h) => <MidnightChaseGame {...h} />,
   "flag-fireworks": (h) => <FlagFireworksGame {...h} />,

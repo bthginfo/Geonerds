@@ -7,15 +7,14 @@ import { CoverArt } from "@/components/home/game-art";
 import { PageHead } from "@/components/layout/page-head";
 import { getGameCategories } from "@/games/categories";
 import { GAMES, getGame } from "@/games/registry";
-import { useSeason } from "@/hooks/use-season";
+import { useFestivals } from "@/hooks/use-season";
 import { useT } from "@/i18n/I18nProvider";
 
 /** The rules of every game, grouped by theme. The texts stay in the page, so search engines and in-page search find them. */
 export default function HowToPage() {
   const { t, locale } = useT();
   const de = locale === "de";
-  const season = useSeason();
-  const groups = getGameCategories(null, GAMES, season);
+  const groups = getGameCategories(null, GAMES, useFestivals());
 
   return (
     <div className="geo-page flex-1">

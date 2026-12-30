@@ -65,7 +65,7 @@ export function mosaicSpan(index: number, count: number): string {
 }
 
 /** Wide picture with the name on it, for the one or two games a shelf wants to put forward. */
-export function GameFeature({ game, meta = {}, className, sizes = "(min-width: 1024px) 560px, 94vw", cta, eager }: { game: GameConfig; meta?: GameTileMeta; className?: string; sizes?: string; cta?: string; eager?: boolean }) {
+export function GameFeature({ game, meta = {}, className, sizes = "(min-width: 1024px) 560px, 94vw", cta, note, eager }: { game: GameConfig; meta?: GameTileMeta; className?: string; sizes?: string; cta?: string; /** Stands beside the button. */ note?: string; eager?: boolean }) {
   const { t } = useT();
   const pathname = usePathname();
   return (
@@ -75,9 +75,10 @@ export function GameFeature({ game, meta = {}, className, sizes = "(min-width: 1
       <div className="relative p-4 sm:p-5">
         <h3 className="text-balance font-display text-2xl font-bold leading-[1.05] sm:text-3xl">{t(`games.${game.id}.name`)}</h3>
         <span className="mt-1 block max-w-md text-sm leading-snug text-white/90">{t(`games.${game.id}.short`)}</span>
-        {(cta || !!meta.streak) && (
+        {(cta || note || !!meta.streak) && (
           <span className="mt-3 flex flex-wrap items-center gap-3">
             {cta && <span className="inline-flex min-h-10 items-center rounded-xl bg-white px-4 text-sm font-bold text-slate-900">{cta}</span>}
+            {note && <span className="text-sm font-medium text-white/90">{note}</span>}
             {!!meta.streak && <span className="inline-flex items-center gap-1 text-sm font-semibold tabular-nums"><Flame className="h-4 w-4 fill-[#ffcf3f] text-[#ffcf3f]" aria-hidden />{meta.streak}</span>}
           </span>
         )}
@@ -87,7 +88,7 @@ export function GameFeature({ game, meta = {}, className, sizes = "(min-width: 1
 }
 
 /** One line: small picture, name, state. For lists. */
-export function GameRow({ game, meta = {}, className }: { game: GameConfig; meta?: GameTileMeta; className?: string }) {
+export function GameRow({ game, meta = {}, line, className }: { game: GameConfig; meta?: GameTileMeta; /** In place of the short description. */ line?: string; className?: string }) {
   const { t, locale } = useT();
   const pathname = usePathname();
   const de = locale === "de";
@@ -97,7 +98,7 @@ export function GameRow({ game, meta = {}, className }: { game: GameConfig; meta
       <span className="min-w-0 flex-1">
         <span className="block font-display text-base font-bold leading-tight group-hover:text-primary">{t(`games.${game.id}.name`)}</span>
         <span className="mt-0.5 flex items-center gap-2.5 text-[13px] leading-[1.25] text-muted-foreground">
-          <span className={cn("line-clamp-2", meta.solvedToday && "font-semibold text-success")}>{meta.solvedToday ? (de ? "Heute gelöst" : "Solved today") : t(`games.${game.id}.short`)}</span>
+          <span className={cn("line-clamp-2", meta.solvedToday && "font-semibold text-success")}>{meta.solvedToday ? (de ? "Heute gelöst" : "Solved today") : line ?? t(`games.${game.id}.short`)}</span>
           {!!meta.streak && <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold tabular-nums text-orange-700 dark:text-orange-300"><Flame className="h-3.5 w-3.5" aria-hidden />{meta.streak}</span>}
         </span>
       </span>

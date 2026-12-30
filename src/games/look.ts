@@ -15,6 +15,7 @@ const HUES: Partial<Record<GameId, number>> = {
   capitals: 62, "speed-duel": 42, "higher-lower": 188, ranking: 244, origin: 342, nameall: 205, millionaire: 278,
   "country-golf": 128, "balloon-voyage": 52,
   "sleigh-drop": 200, "advent-doors": 355, "midnight-chase": 282, "flag-fireworks": 325, "chick-parade": 95,
+  "sunset-lanterns": 185, "journey-home": 88, "halfway-hearts": 2, "powder-planet": 328, "fools-atlas": 222, "midsummer-sun": 112, "sea-of-lights": 76, "ghost-countries": 300, "advent-calendar": 174,
   daily: 48, weekly: 285,
 };
 

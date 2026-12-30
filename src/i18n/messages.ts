@@ -15,6 +15,15 @@ import { ADVENT_DOORS_MESSAGES } from "@/games/advent-doors/messages";
 import { MIDNIGHT_CHASE_MESSAGES } from "@/games/midnight-chase/messages";
 import { FLAG_FIREWORKS_MESSAGES } from "@/games/flag-fireworks/messages";
 import { CHICK_PARADE_MESSAGES } from "@/games/chick-parade/messages";
+import { SUNSET_LANTERNS_MESSAGES } from "@/games/sunset-lanterns/messages";
+import { JOURNEY_HOME_MESSAGES } from "@/games/journey-home/messages";
+import { HALFWAY_HEARTS_MESSAGES } from "@/games/halfway-hearts/messages";
+import { POWDER_PLANET_MESSAGES } from "@/games/powder-planet/messages";
+import { FOOLS_ATLAS_MESSAGES } from "@/games/fools-atlas/messages";
+import { MIDSUMMER_SUN_MESSAGES } from "@/games/midsummer-sun/messages";
+import { SEA_OF_LIGHTS_MESSAGES } from "@/games/sea-of-lights/messages";
+import { GHOST_COUNTRIES_MESSAGES } from "@/games/ghost-countries/messages";
+import { ADVENT_CALENDAR_MESSAGES } from "@/games/advent-calendar/messages";
 import { SIZE_UP_MESSAGES } from "@/games/size-up/messages";
 import { COUNTRY_GOLF_MESSAGES } from "@/games/country-golf/messages";
 import { BALLOON_VOYAGE_MESSAGES } from "@/games/balloon-voyage/messages";
@@ -41,6 +50,15 @@ export const messages: Record<Locale, Dict> = {
     ...MIDNIGHT_CHASE_MESSAGES.en,
     ...FLAG_FIREWORKS_MESSAGES.en,
     ...CHICK_PARADE_MESSAGES.en,
+    ...SUNSET_LANTERNS_MESSAGES.en,
+    ...JOURNEY_HOME_MESSAGES.en,
+    ...HALFWAY_HEARTS_MESSAGES.en,
+    ...POWDER_PLANET_MESSAGES.en,
+    ...FOOLS_ATLAS_MESSAGES.en,
+    ...MIDSUMMER_SUN_MESSAGES.en,
+    ...SEA_OF_LIGHTS_MESSAGES.en,
+    ...GHOST_COUNTRIES_MESSAGES.en,
+    ...ADVENT_CALENDAR_MESSAGES.en,
     ...SIZE_UP_MESSAGES.en,
     ...COUNTRY_GOLF_MESSAGES.en,
     ...BALLOON_VOYAGE_MESSAGES.en,
@@ -479,6 +497,15 @@ export const messages: Record<Locale, Dict> = {
     ...MIDNIGHT_CHASE_MESSAGES.de,
     ...FLAG_FIREWORKS_MESSAGES.de,
     ...CHICK_PARADE_MESSAGES.de,
+    ...SUNSET_LANTERNS_MESSAGES.de,
+    ...JOURNEY_HOME_MESSAGES.de,
+    ...HALFWAY_HEARTS_MESSAGES.de,
+    ...POWDER_PLANET_MESSAGES.de,
+    ...FOOLS_ATLAS_MESSAGES.de,
+    ...MIDSUMMER_SUN_MESSAGES.de,
+    ...SEA_OF_LIGHTS_MESSAGES.de,
+    ...GHOST_COUNTRIES_MESSAGES.de,
+    ...ADVENT_CALENDAR_MESSAGES.de,
     ...SIZE_UP_MESSAGES.de,
     ...COUNTRY_GOLF_MESSAGES.de,
     ...BALLOON_VOYAGE_MESSAGES.de,

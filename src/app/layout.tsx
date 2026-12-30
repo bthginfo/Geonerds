@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow_Semi_Condensed, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import "./season.css";
 import { SITE_URL } from "@/lib/site";
 import { LANGUAGE_SCRIPT } from "@/i18n/first-paint";
 import { seasonScript } from "@/lib/season";

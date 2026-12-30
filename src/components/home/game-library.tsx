@@ -18,13 +18,13 @@ const SHORT: Record<string, { de: string; en: string }> = {
 };
 
 /** All games by theme, with search and a filter that stays in reach while scrolling. */
-export function GameLibrary({ now, season, metaFor }: { now: number | null; season: Season | null; metaFor: (game: GameConfig) => GameTileMeta }) {
+export function GameLibrary({ now, festivals, metaFor }: { now: number | null; festivals: readonly Season[]; metaFor: (game: GameConfig) => GameTileMeta }) {
   const { t, locale } = useT();
   const de = locale === "de";
   const root = useRef<HTMLElement>(null);
   const [category, setCategory] = useState("all");
   const [query, setQuery] = useState("");
-  const categories = useMemo(() => getGameCategories(now, GAMES, season), [now, season]);
+  const categories = useMemo(() => getGameCategories(now, GAMES, festivals), [now, festivals]);
   const active = categories.some((group) => group.id === category) ? category : "all";
   const needle = query.trim().toLocaleLowerCase(locale);
   const sections = useMemo(() => categories.filter((group) => (active === "all" ? needle || group.id !== "season" : group.id === active)).map((group) => ({

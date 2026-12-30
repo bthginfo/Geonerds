@@ -13,7 +13,7 @@ export function loadCoasts(): Promise<number[][]> {
 /** The small globe: turns with the balloon and shows the way flown so far, never the way ahead. Its rim fills up to the next border. */
 export function drawGlobe(canvas: HTMLCanvasElement, size: number, coast: readonly number[][] | null, [lng, lat]: Point, tracks: readonly (readonly Point[])[], leg: number) {
   const dpr = Math.min(2, window.devicePixelRatio || 1), px = Math.round(size * dpr);
-  if (canvas.width !== px) canvas.width = canvas.height = px;
+  if (canvas.width !== px || canvas.height !== px) canvas.width = canvas.height = px;
   const ctx = canvas.getContext("2d")!, r = size / 2 - 4.5, c = size / 2, sin = Math.sin(lat * RAD), cos = Math.cos(lat * RAD);
   // Orthographic view from straight above; what lies behind the edge is laid onto the edge.
   const project = (x: number, y: number) => {

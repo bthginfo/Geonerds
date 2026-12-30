@@ -82,7 +82,16 @@ export type GameId =
   | "advent-doors"
   | "midnight-chase"
   | "flag-fireworks"
-  | "chick-parade";
+  | "chick-parade"
+  | "sunset-lanterns"
+  | "journey-home"
+  | "halfway-hearts"
+  | "powder-planet"
+  | "fools-atlas"
+  | "midsummer-sun"
+  | "sea-of-lights"
+  | "ghost-countries"
+  | "advent-calendar";
 
 export type Difficulty = "easy" | "medium" | "hard";
 

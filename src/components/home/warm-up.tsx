@@ -13,6 +13,9 @@ import { regionLabel } from "@/lib/regions";
 import { sound } from "@/lib/sound";
 import type { Country } from "@/lib/types";
 import { cn, tweenAt } from "@/lib/utils";
+import { useSeason } from "@/hooks/use-season";
+import type { Season } from "@/lib/season";
+import { useSettings } from "@/store/settings";
 import { useT } from "@/i18n/I18nProvider";
 import { localizedHref } from "@/i18n/locale-path";
 import { dealWarmUp, viewOf, type GlobeView, type WarmUpRound } from "./warm-up-round";
@@ -21,33 +24,67 @@ const BEST_KEY = "geonerds-warmup";
 const GRATICULE = geoGraticule10();
 const START: GlobeView = { lon: -40, lat: 18, zoom: 1 };
 
-interface Scene { view: GlobeView; lit?: CountryFeature; litAlpha: number; name?: string }
+/** Colours of the globe, from .home-globe in globals.css or from the look of a festival in season.css. */
+const INKS = ["air", "sea-1", "sea-2", "sea-3", "grid", "land", "coast", "lit", "glow", "lit-edge"] as const;
+type Inks = Record<(typeof INKS)[number], string>;
+function readInks(canvas: HTMLCanvasElement): Inks {
+  const style = getComputedStyle(canvas);
+  return Object.fromEntries(INKS.map((ink) => [ink, style.getPropertyValue(`--${ink}`).trim()])) as Inks;
+}
 
-function paint(canvas: HTMLCanvasElement, features: readonly CountryFeature[], scene: Scene) {
+interface Scene { view: GlobeView; lit?: CountryFeature; litAlpha: number; name?: string }
+interface Dress {
+  inks: Inks;
+  look: Season | null;
+  /** Holi: countries named correctly keep the powder they got. */
+  powder: ReadonlyMap<CountryFeature, string>;
+}
+
+/** Ribs of the Halloween pumpkin: they run from stem to base and turn with the globe. */
+function drawRibs(ctx: CanvasRenderingContext2D, center: number, radius: number, lon: number, px: number) {
+  ctx.save();
+  ctx.beginPath(); ctx.arc(center, center, radius, 0, 7); ctx.clip();
+  const first = -90 - ((lon % 30) + 30) % 30;
+  for (const [shift, color, width] of [[15, "rgba(255,214,150,.2)", 20], [0, "rgba(96,26,0,.34)", 6]] as const) {
+    ctx.beginPath();
+    for (let angle = first + shift; angle < 90; angle += 30) {
+      const side = Math.sin((angle * Math.PI) / 180);
+      if (angle > -90) { ctx.moveTo(center, center - radius); ctx.ellipse(center, center, radius * Math.abs(side), radius, 0, -Math.PI / 2, Math.PI / 2, side < 0); }
+    }
+    ctx.strokeStyle = color; ctx.lineWidth = width * px; ctx.stroke();
+  }
+  ctx.restore();
+}
+const POWDERS = ["#ff2e8a", "#ffb400", "#17b978", "#7a3cff", "#ff5a1f", "#12a5e8"];
+
+function paint(canvas: HTMLCanvasElement, features: readonly CountryFeature[], scene: Scene, { inks, look, powder }: Dress) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const size = canvas.width, center = size / 2, radius = size * 0.462, { lon, lat, zoom } = scene.view;
-  const projection = geoOrthographic().rotate([-lon, -lat]).translate([center, center]).scale(radius * zoom)
+  // On the first of April south is up.
+  const projection = geoOrthographic().rotate([-lon, -lat, look === "april" ? 180 : 0]).translate([center, center]).scale(radius * zoom)
     .clipAngle(zoom <= 1 ? 90 : (Math.asin(1 / zoom) * 180) / Math.PI).precision(0.4);
   const path = geoPath(projection, ctx), px = size / 340;
   ctx.clearRect(0, 0, size, size);
   const air = ctx.createRadialGradient(center, center, radius * 0.96, center, center, radius * 1.08);
-  air.addColorStop(0, "rgba(150,196,255,.55)"); air.addColorStop(1, "rgba(150,196,255,0)");
+  air.addColorStop(0, `rgb(${inks.air} / .55)`); air.addColorStop(1, `rgb(${inks.air} / 0)`);
   ctx.fillStyle = air; ctx.fillRect(0, 0, size, size);
   const sea = ctx.createRadialGradient(center - radius * 0.35, center - radius * 0.45, radius * 0.1, center, center, radius);
-  sea.addColorStop(0, "#2f5fd0"); sea.addColorStop(0.55, "#17388f"); sea.addColorStop(1, "#0a1c56");
+  sea.addColorStop(0, inks["sea-1"]); sea.addColorStop(0.55, inks["sea-2"]); sea.addColorStop(1, inks["sea-3"]);
   ctx.beginPath(); ctx.arc(center, center, radius, 0, 7); ctx.fillStyle = sea; ctx.fill();
-  ctx.beginPath(); path(GRATICULE); ctx.strokeStyle = "rgba(190,214,255,.13)"; ctx.lineWidth = px; ctx.stroke();
+  ctx.beginPath(); path(GRATICULE); ctx.strokeStyle = inks.grid; ctx.lineWidth = px; ctx.stroke();
   ctx.beginPath();
   for (const feature of features) if (feature !== scene.lit) path(feature as unknown as GeoJSON.Feature);
-  ctx.fillStyle = "#6f96e6"; ctx.fill();
-  ctx.strokeStyle = "rgba(10,28,86,.75)"; ctx.lineWidth = 1.1 * px; ctx.lineJoin = "round"; ctx.stroke();
+  ctx.fillStyle = inks.land; ctx.fill();
+  ctx.strokeStyle = inks.coast; ctx.lineWidth = 1.1 * px; ctx.lineJoin = "round"; ctx.stroke();
+  if (look === "halloween") drawRibs(ctx, center, radius, lon, px);
+  for (const [feature, color] of powder) if (feature !== scene.lit) { ctx.beginPath(); path(feature as unknown as GeoJSON.Feature); ctx.fillStyle = color; ctx.fill(); ctx.stroke(); }
   if (scene.lit) {
     ctx.beginPath(); path(scene.lit as unknown as GeoJSON.Feature);
-    ctx.fillStyle = "#6f96e6"; ctx.fill();
+    ctx.fillStyle = inks.land; ctx.fill();
     ctx.globalAlpha = scene.litAlpha;
-    ctx.save(); ctx.shadowColor = "#ffb300"; ctx.shadowBlur = 26 * px; ctx.fillStyle = "#ffcf3f"; ctx.fill(); ctx.fill(); ctx.restore();
-    ctx.strokeStyle = "#fff6d6"; ctx.lineWidth = 1.2 * px; ctx.stroke();
+    ctx.save(); ctx.shadowColor = inks.glow; ctx.shadowBlur = 26 * px; ctx.fillStyle = inks.lit; ctx.fill(); ctx.fill(); ctx.restore();
+    ctx.strokeStyle = inks["lit-edge"]; ctx.lineWidth = 1.2 * px; ctx.stroke();
     ctx.globalAlpha = 1;
   }
   // Light from the upper left, shade on the far side.
@@ -75,6 +112,8 @@ export function WarmUp() {
   const frame = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const recent = useRef<string[]>([]);
+  const season = useSeason(), festive = useSettings((state) => state.festive), look = festive ? season : null;
+  const dress = useRef<Dress | null>(null);
   const [round, setRound] = useState<WarmUpRound | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [streak, setStreak] = useState(0);
@@ -84,8 +123,14 @@ export function WarmUp() {
   const good = picked !== null && picked === round?.answer.cca3;
 
   const draw = useCallback(() => {
-    if (canvas.current && shapes.current) paint(canvas.current, [...shapes.current.values()], scene.current);
+    if (canvas.current && shapes.current && dress.current) paint(canvas.current, [...shapes.current.values()], scene.current, dress.current);
   }, []);
+
+  // One frame later, when <html> names the new look too.
+  useEffect(() => {
+    const id = requestAnimationFrame(() => { if (canvas.current) { dress.current = { inks: readInks(canvas.current), look, powder: new Map() }; draw(); } });
+    return () => cancelAnimationFrame(id);
+  }, [draw, look]);
 
   /** Lifts off, turns and comes down over the next country. */
   const flyTo = useCallback((answer: Country) => {
@@ -130,7 +175,8 @@ export function WarmUp() {
     if (!element) return;
     const observer = new ResizeObserver(() => {
       const size = Math.round(element.clientWidth * Math.min(2, devicePixelRatio || 1));
-      if (!size || size === element.width) return;
+      // A fresh canvas is 300 wide but only 150 high, so the width alone does not tell.
+      if (!size || (size === element.width && size === element.height)) return;
       element.width = element.height = size;
       draw();
     });
@@ -147,6 +193,7 @@ export function WarmUp() {
     if (serie > best) { setBest(serie); try { localStorage.setItem(BEST_KEY, String(serie)); } catch { /* private mode */ } }
     cancelAnimationFrame(frame.current);
     const lit = shapes.current?.get(String(round.answer.ccn3));
+    if (lit && right && look === "holi" && dress.current) dress.current.powder = new Map(dress.current.powder).set(lit, POWDERS[dress.current.powder.size % POWDERS.length]);
     if (lit) { scene.current = { view: viewOf(lit.geometry), lit, litAlpha: 1, name: countryName(round.answer, locale) }; draw(); }
     timer.current = setTimeout(() => next(serie), right ? 1150 : 2300);
   }
@@ -155,7 +202,7 @@ export function WarmUp() {
   const drag = useRef<{ x: number; y: number } | null>(null);
   function onPointerMove(event: React.PointerEvent) {
     if (!drag.current || !canvas.current) return;
-    const { view } = scene.current, per = 57.3 / (canvas.current.clientWidth * 0.462 * view.zoom);
+    const { view } = scene.current, per = (look === "april" ? -57.3 : 57.3) / (canvas.current.clientWidth * 0.462 * view.zoom);
     scene.current = { ...scene.current, view: { ...view, lon: view.lon - (event.clientX - drag.current.x) * per, lat: Math.max(-80, Math.min(80, view.lat + (event.clientY - drag.current.y) * per)) } };
     drag.current = { x: event.clientX, y: event.clientY };
     draw();

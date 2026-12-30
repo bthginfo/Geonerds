@@ -53,6 +53,15 @@ const MAX_SCORE: Record<string, Rule> = {
   "flag-fireworks": (c, _, m) => 200 * m * c,
   // Per egg 100, 50 for speed, 10 for each of eleven chicks, and 25 more when its chick arrives.
   "chick-parade": (c, miss, m) => 285 * m * c + 65 * m * miss,
+  "sunset-lanterns": (c, miss, m) => 1000 * m * (c + miss),
+  "journey-home": (c, miss, m) => 1000 * m * (c + miss),
+  "halfway-hearts": (c, miss, m) => 1000 * m * (c + miss),
+  "powder-planet": (c, miss, m) => 1000 * m * (c + miss),
+  "fools-atlas": (c, miss, m) => 1000 * m * (c + miss),
+  "midsummer-sun": (c, miss, m) => 1000 * m * (c + miss),
+  "sea-of-lights": (c, miss, m) => 1000 * m * (c + miss),
+  "ghost-countries": (c, miss, m) => 1000 * m * (c + miss),
+  "advent-calendar": (c, miss, m) => 1000 * m * (c + miss),
   // Loose: long combo chains could pay more per piece, but not over a whole run.
   "atlas-blast": (c, miss, m) => m * (600 * (c + miss) + 90 * c),
 };

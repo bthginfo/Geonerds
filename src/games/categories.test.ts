@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryOf, GAME_CATEGORIES, getGameCategories, SEASON_CATEGORIES } from "./categories";
+import { categoryOf, festiveCategory, GAME_CATEGORIES, getGameCategories, isListed, SEASON_CATEGORIES } from "./categories";
 import { GAMES, PERMANENT_GAMES } from "./registry";
 import { isFeaturedGame } from "./featured";
 import { SEASONS } from "@/lib/season";
@@ -14,15 +14,23 @@ describe("themed game catalog", () => {
     const now = Date.parse("2026-12-25T12:00:00Z");
     for (const season of SEASONS) {
       const guests = GAMES.filter((game) => game.season === season).map((game) => game.id);
-      expect(guests).toHaveLength(season === "easter" ? 1 : 2);
-      expect(SEASON_CATEGORIES[season].until.de).toMatch(/^Bis /);
+      expect(guests.length, season).toBeGreaterThan(0);
       expect(SEASON_CATEGORIES[season].games).toEqual(guests);
-      const live = getGameCategories(now, GAMES, season);
+      const live = getGameCategories(now, GAMES, [season]);
       expect(live[0]).toBe(SEASON_CATEGORIES[season]);
       expect(live.slice(1)).toEqual(getGameCategories(now));
       expect(getGameCategories(now).flatMap((group) => group.games)).not.toContain(guests[0]);
       expect(categoryOf(guests[0])).toBe(SEASON_CATEGORIES[season]);
     }
+  });
+  it("puts the games of several festivals on one shelf, in the order of the festivals", () => {
+    const shelf = festiveCategory(["valentine", "ramadan", "lunar"])!;
+    expect(shelf.games).toEqual(["halfway-hearts", "sunset-lanterns", "journey-home"]);
+    expect(shelf.description).toEqual({ de: "Valentinstag, Ramadan und Mondneujahr.", en: "Valentine’s Day, Ramadan and Lunar New Year." });
+    expect(getGameCategories(null, GAMES, ["valentine", "ramadan", "lunar"]).filter((group) => group.id === "season")).toHaveLength(1);
+    expect(festiveCategory([])).toBeNull();
+    expect(GAMES.filter((game) => isListed(game, []))).toEqual(PERMANENT_GAMES);
+    expect(GAMES.filter((game) => isListed(game, ["holi"])).map((game) => game.id)).toContain("powder-planet");
   });
   it("keeps Flag Quiz first and Grid/Minesweeper together in the middle", () => {
     expect(ids[0]).toBe("flags");
