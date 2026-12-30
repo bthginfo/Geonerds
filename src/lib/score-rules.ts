@@ -53,14 +53,18 @@ const MAX_SCORE: Record<string, Rule> = {
   "flag-fireworks": (c, _, m) => 200 * m * c,
   // Per egg 100, 50 for speed, 10 for each of eleven chicks, and 25 more when its chick arrives.
   "chick-parade": (c, miss, m) => 285 * m * c + 65 * m * miss,
-  "sunset-lanterns": (c, miss, m) => 1000 * m * (c + miss),
-  "journey-home": (c, miss, m) => 1000 * m * (c + miss),
-  "halfway-hearts": (c, miss, m) => 1000 * m * (c + miss),
-  "powder-planet": (c, miss, m) => 1000 * m * (c + miss),
-  "fools-atlas": (c, miss, m) => 1000 * m * (c + miss),
-  "midsummer-sun": (c, miss, m) => 1000 * m * (c + miss),
-  "sea-of-lights": (c, miss, m) => 1000 * m * (c + miss),
-  "ghost-countries": (c, miss, m) => 1000 * m * (c + miss),
+  "sunset-lanterns": (c, _, m) => 150 * m * c,
+  // Per passenger home in time 100, 50 for the streak and 50 when the whole train is early.
+  "journey-home": (c, _, m) => 200 * m * c,
+  "halfway-hearts": (c, miss, m) => 150 * m * c + 66 * m * miss,
+  "powder-planet": (c, miss, m) => 200 * m * c + 20 * m * miss,
+  // Missed: one of two pranks on a page found at once.
+  "fools-atlas": (c, miss, m) => 150 * m * c + 50 * m * miss,
+  "midsummer-sun": (c, miss, m) => 200 * m * c + 79 * m * miss,
+  // Missed: lit up with a hint.
+  "sea-of-lights": (c, miss, m) => 300 * m * c + 240 * m * miss,
+  // On top 20 for every country of the broken ones: two small ones and the big one at the end.
+  "ghost-countries": (c, _, m, run) => 150 * m * c + 20 * m * (run.difficulty === "hard" ? 21 : 10),
   "advent-calendar": (c, miss) => 300 * c + 100 * miss,
   // Loose: long combo chains could pay more per piece, but not over a whole run.
   "atlas-blast": (c, miss, m) => m * (600 * (c + miss) + 90 * c),
@@ -71,6 +75,7 @@ const MAX_TOTAL: Record<string, number> = {
   ranking: 50, "flag-scratch": 5, "rare-finds": 5, "five-pins": 5, "size-up": 6, "city-finder": 40, jigsaw: 72, connections: 6, grid: 9, minesweeper: 4,
   "geo-groups": 4, "letter-atlas": 1, "place-trails": 8, "geo-brackets": 12,
   "sleigh-drop": 12, "advent-doors": 24, "midnight-chase": 12, "flag-fireworks": 12, "chick-parade": 12, "advent-calendar": 24,
+  "sunset-lanterns": 12, "journey-home": 18, "halfway-hearts": 8, "powder-planet": 15, "fools-atlas": 10, "midsummer-sun": 10, "sea-of-lights": 6, "ghost-countries": 10,
   "country-golf": 9,
 };
 /**
@@ -83,6 +88,7 @@ const MIN_MS: Record<string, number> = {
   "atlas-match": 1400, "city-finder": 1500, "geo-brackets": 3000, "higher-lower": 1500, "place-trails": 2000, "rare-finds": 3000, "speed-duel": 2000,
   connections: 1500, draw: 3000, grid: 3000, millionaire: 2000, neighbors: 2500, pin: 2500, route: 1300, "sky-courier": 300, waters: 1500,
   "sleigh-drop": 1500, "advent-doors": 1500, "midnight-chase": 900, "flag-fireworks": 1500, "chick-parade": 2000, "advent-calendar": 1500,
+  "sunset-lanterns": 1500, "journey-home": 700, "halfway-hearts": 2000, "powder-planet": 1000, "fools-atlas": 1500, "midsummer-sun": 1500, "sea-of-lights": 1500, "ghost-countries": 1500,
   "country-golf": 3000, "balloon-voyage": 1500,
 };
 
