@@ -26,8 +26,8 @@ export default function FeedbackAdminPage() {
           <div className="min-w-0"><p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-primary"><ShieldCheck aria-hidden="true" className="h-3.5 w-3.5" />{de ? "Nur für TheCreator" : "TheCreator only"}</p><h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">{de ? "Ideen aus der Community" : "Community ideas"}</h1><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{de ? "Kleine Wünsche, neue Spiele und hilfreiche Hinweise – gesammelt an einem privaten Ort." : "Small wishes, new games and helpful notes, gathered in one private place."}</p></div>
         </header>
         {!loaded ? <Loading label={de ? "Konto wird geprüft …" : "Checking account …"} /> : !configured ? (
-          <StatePanel title={de ? "Online-Verbindung fehlt" : "Online service isn't connected"}>
-            <p>{de ? "Die private Ideenliste ist ohne Online-Datenbank nicht verfügbar." : "The private ideas list isn't available without the online database."}</p>
+          <StatePanel title={de ? "Online-Verbindung fehlt" : "Online service isn’t connected"}>
+            <p>{de ? "Die private Ideenliste ist ohne Online-Datenbank nicht verfügbar." : "The private ideas list isn’t available without the online database."}</p>
             <Button variant="outline" className="mt-4" onClick={() => void useAuth.getState().refresh()}>{de ? "Erneut prüfen" : "Check again"}</Button>
           </StatePanel>
         ) : !user ? (
@@ -178,9 +178,9 @@ function Loading({ label }: { label: string }) {
 function adminError(error: string, locale: string) {
   const de = locale === "de";
   if (error === "unauthorized") return de ? "Deine Anmeldung ist abgelaufen. Bitte melde dich erneut mit dem TheCreator-Konto an." : "Your sign-in has expired. Please sign in again with the TheCreator account.";
-  if (error === "forbidden") return de ? "Der Server erlaubt diesem Konto keinen Zugriff auf private Einsendungen." : "The server doesn't allow this account to access private submissions.";
-  if (error === "not_configured") return de ? "Die Online-Datenbank ist noch nicht verbunden. Es können keine Einsendungen geladen werden." : "The online database isn't connected yet. Submissions can't be loaded.";
-  if (error === "not_found") return de ? "Diese Einsendung wurde nicht gefunden. Aktualisiere die Liste." : "This submission wasn't found. Refresh the list.";
+  if (error === "forbidden") return de ? "Der Server erlaubt diesem Konto keinen Zugriff auf private Einsendungen." : "The server doesn’t allow this account to access private submissions.";
+  if (error === "not_configured") return de ? "Die Online-Datenbank ist noch nicht verbunden. Es können keine Einsendungen geladen werden." : "The online database isn’t connected yet. Submissions can’t be loaded.";
+  if (error === "not_found") return de ? "Diese Einsendung wurde nicht gefunden. Aktualisiere die Liste." : "This submission wasn’t found. Refresh the list.";
   if (error === "author_unavailable") return de ? "Zu dieser Einsendung ist kein erreichbares Konto mehr vorhanden. Das Bot-Update wurde nicht gesendet. Aktualisiere die Liste." : "This submission no longer has an available account. The bot update was not sent. Refresh the list.";
   if (error === "invalid_notification") return de ? "Dieses Update kann so nicht gesendet werden. Aktualisiere die Liste und nutze „Bot-Update senden“ erneut." : "This update could not be sent with these settings. Refresh the list and use Send bot update again.";
   if (error === "network_error") return de ? "Die Verbindung ist unterbrochen. Bitte versuche es erneut." : "The connection was interrupted. Please try again.";

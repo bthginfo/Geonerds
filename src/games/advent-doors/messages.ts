@@ -9,7 +9,7 @@ export const ADVENT_DOORS_MESSAGES: Record<Locale, Record<string, string>> = {
     "adventdoors.pick": "Which door do you open?",
     "adventdoors.door": "Door {n}", "adventdoors.opened": "Door {n}, open: {country}",
     "adventdoors.where": "Where is this the custom?",
-    "adventdoors.hint": "Second clue (half the points)", "adventdoors.hintPractice": "Second clue", "adventdoors.wrong": "It's {country}.",
+    "adventdoors.hint": "Second clue (half the points)", "adventdoors.hintPractice": "Second clue", "adventdoors.wrong": "It’s {country}.",
     "adventdoors.next": "Back to the calendar", "adventdoors.finish": "See result", "adventdoors.detailPractice": "{n} of {total} customs placed.",
   },
   de: {

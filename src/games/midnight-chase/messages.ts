@@ -7,7 +7,7 @@ export const MIDNIGHT_CHASE_MESSAGES: Record<Locale, Record<string, string>> = {
     "howto.midnight-chase": "You see what time it is in one city. In exactly one of the cities on the map the new year begins at this moment. Find it before the countdown reaches zero.\nRounds: Twelve rounds follow the New Year in its real order, from the Pacific to the Americas. After each answer you see the local time everywhere, and the golden band shows where midnight is.\nPoints: 100 for a right answer. Every right answer in a row adds 10, up to 50. All of it times the level.\nLevels: On Easy the golden band is always visible. On Hard the cities lie only a few time zones apart, some with half-hour offsets.\nPractice: There is no countdown.",
     "midnightchase.setupNote": "Rule of thumb: the further east, the earlier the new year begins. Real time zones have a few surprises.",
     "midnightchase.clock": "In {city} it is now", "midnightchase.ask": "Where does {year} begin right now?",
-    "midnightchase.map": "World map with the cities to choose from", "midnightchase.left": "{n} seconds left", "midnightchase.wrong": "Midnight strikes in {city}.", "midnightchase.time": "Time's up! Midnight strikes in {city}.", "midnightchase.finish": "See result", "midnightchase.detailPractice": "{n} of {total} midnights found.",
+    "midnightchase.map": "World map with the cities to choose from", "midnightchase.left": "{n} seconds left", "midnightchase.wrong": "Midnight strikes in {city}.", "midnightchase.time": "Time’s up! Midnight strikes in {city}.", "midnightchase.finish": "See result", "midnightchase.detailPractice": "{n} of {total} midnights found.",
   },
   de: {
     "games.midnight-chase.name": "Mitternachtsjagd",

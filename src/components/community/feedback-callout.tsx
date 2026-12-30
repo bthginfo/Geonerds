@@ -78,7 +78,7 @@ export function FeedbackCallout() {
       <section aria-labelledby="feedback-callout-title" className="w-full">
         <div className="min-w-0">
           <h2 id="feedback-callout-title" className="flex items-center gap-2 font-display text-xl font-bold leading-tight"><MessageCircleHeart className="h-5 w-5 shrink-0 text-primary" aria-hidden />{locale === "de" ? "Deine Ideen machen GeoNerds besser" : "Your ideas make GeoNerds better"}</h2>
-          <p className="mt-1.5 text-[15px] leading-relaxed text-muted-foreground">{locale === "de" ? "Was fehlt dir noch? Teile einen Wunsch, eine Spielidee oder eine Verbesserung." : "What's missing? Share a wish, a game idea, or a small improvement."}</p>
+          <p className="mt-1.5 text-[15px] leading-relaxed text-muted-foreground">{locale === "de" ? "Was fehlt dir noch? Teile einen Wunsch, eine Spielidee oder eine Verbesserung." : "What’s missing? Share a wish, a game idea, or a small improvement."}</p>
         </div>
         <div className="mt-3 flex min-w-0 flex-wrap items-center gap-3">
           <Button type="button" variant="secondary" onClick={() => setOpen(true)} className="shrink-0 whitespace-nowrap">{locale === "de" ? "Idee teilen" : "Share an idea"}</Button>
@@ -101,7 +101,7 @@ export function FeedbackCallout() {
           </div>
         ) : (
           <form onSubmit={submit} noValidate>
-            <p id={`${textareaId}-hint`} className="mb-5 text-sm leading-relaxed text-muted-foreground">{locale === "de" ? "Was fehlt dir? Teile eine Spielidee, einen Fehler oder eine kleine Verbesserung. Jede Entdeckung zählt." : "What's missing? Share a game idea, a bug or a small improvement. Every discovery counts."}</p>
+            <p id={`${textareaId}-hint`} className="mb-5 text-sm leading-relaxed text-muted-foreground">{locale === "de" ? "Was fehlt dir? Teile eine Spielidee, einen Fehler oder eine kleine Verbesserung. Jede Entdeckung zählt." : "What’s missing? Share a game idea, a bug or a small improvement. Every discovery counts."}</p>
             <label htmlFor={textareaId} className="mb-2 block text-sm font-semibold">{locale === "de" ? "Deine Nachricht" : "Your message"}</label>
             <textarea
               id={textareaId}
@@ -113,7 +113,7 @@ export function FeedbackCallout() {
               rows={5}
               aria-describedby={`${textareaId}-hint ${textareaId}-count${error ? ` ${textareaId}-error` : ""}`}
               aria-invalid={error?.error === "invalid_message" || undefined}
-              placeholder={locale === "de" ? "Ich würde mich freuen, wenn …" : "I'd love it if …"}
+              placeholder={locale === "de" ? "Ich würde mich freuen, wenn …" : "I’d love it if …"}
               onChange={(event) => {
                 const value = event.target.value;
                 if (submission.current && parseFeedbackMessage(value) !== submission.current.message) submission.current = null;
@@ -145,10 +145,10 @@ function feedbackError(error: CommunityRequestError, locale: string) {
     const minutes = Math.max(1, Math.ceil((error.retryAfter ?? 60) / 60));
     return de ? `Kurz durchatmen: Bitte versuche es in ${minutes} ${minutes === 1 ? "Minute" : "Minuten"} erneut. Dein Entwurf bleibt hier.` : `A little breather: please try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}. Your draft is still here.`;
   }
-  if (error.error === "not_configured") return de ? "Ideen können gerade nicht gespeichert werden, weil die Online-Verbindung noch fehlt. Behalte deinen Entwurf und versuche es später erneut." : "Ideas can't be saved yet because the online service isn't connected. Keep your draft and try again later.";
-  if (error.error === "network_error") return de ? "Wir konnten nicht bestätigen, ob deine Idee angekommen ist. Dein Entwurf bleibt hier. Du kannst dieselbe Nachricht sicher erneut senden." : "We couldn't confirm whether your idea arrived. Your draft is still here. You can safely retry the same message.";
+  if (error.error === "not_configured") return de ? "Ideen können gerade nicht gespeichert werden, weil die Online-Verbindung noch fehlt. Behalte deinen Entwurf und versuche es später erneut." : "Ideas can’t be saved yet because the online service isn’t connected. Keep your draft and try again later.";
+  if (error.error === "network_error") return de ? "Wir konnten nicht bestätigen, ob deine Idee angekommen ist. Dein Entwurf bleibt hier. Du kannst dieselbe Nachricht sicher erneut senden." : "We couldn’t confirm whether your idea arrived. Your draft is still here. You can safely retry the same message.";
   if (error.error === "identity_changed") return de ? "Dein Konto hat sich während des Sendens geändert. Die Idee könnte mit der vorherigen Anmeldung angekommen sein. Dein Entwurf bleibt zur Prüfung hier." : "Your account changed while sending. The idea may have arrived under your previous sign-in. Your draft is kept here for you to review.";
-  if (error.error === "submission_conflict") return de ? "Dieser Sendeversuch konnte nicht wiederverwendet werden. Bearbeite deine Nachricht und versuche es erneut." : "This sending attempt couldn't be reused. Edit your message and try again.";
-  if (["invalid_origin", "forbidden", "invalid_id", "bad_request"].includes(error.error)) return de ? "Diese Anfrage wurde nicht akzeptiert. Dein Entwurf ist unverändert. Bitte versuche es später erneut." : "This request wasn't accepted. Your draft is unchanged. Please try again later.";
-  return de ? "Die Online-Verbindung ist gerade nicht verfügbar. Deine Idee wurde nicht bestätigt; dein Entwurf bleibt hier. Versuche es erneut." : "The online service is currently unavailable. Your idea hasn't been confirmed; your draft is still here. Please try again.";
+  if (error.error === "submission_conflict") return de ? "Dieser Sendeversuch konnte nicht wiederverwendet werden. Bearbeite deine Nachricht und versuche es erneut." : "This sending attempt couldn’t be reused. Edit your message and try again.";
+  if (["invalid_origin", "forbidden", "invalid_id", "bad_request"].includes(error.error)) return de ? "Diese Anfrage wurde nicht akzeptiert. Dein Entwurf ist unverändert. Bitte versuche es später erneut." : "This request wasn’t accepted. Your draft is unchanged. Please try again later.";
+  return de ? "Die Online-Verbindung ist gerade nicht verfügbar. Deine Idee wurde nicht bestätigt; dein Entwurf bleibt hier. Versuche es erneut." : "The online service is currently unavailable. Your idea hasn’t been confirmed; your draft is still here. Please try again.";
 }

@@ -46,7 +46,7 @@ export function AdminPlayStats() {
         </div>
       </div>
       <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{de ? "Starts und Abschlüsse zählen alle Spielenden anonym (auch Gäste). Kontorunden zeigen gespeicherte Ergebnisse angemeldeter Spielender." : "Starts and finishes count every player anonymously (guests too). Account runs show saved results of signed-in players."}</p>
-      {failed ? <p role="alert" className="mt-4 text-sm text-danger">{de ? "Statistik konnte nicht geladen werden." : "Couldn't load stats."}</p>
+      {failed ? <p role="alert" className="mt-4 text-sm text-danger">{de ? "Statistik konnte nicht geladen werden." : "Couldn’t load stats."}</p>
         : !data ? <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden />{t("common.loading")}</p>
         : rows.length === 0 ? <p className="mt-4 text-sm text-muted-foreground">{de ? "Noch keine Daten in diesem Zeitraum." : "No data in this period yet."}</p>
         : (

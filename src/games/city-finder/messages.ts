@@ -13,8 +13,8 @@ export const CITY_FINDER_MESSAGES: Record<Locale, Record<string, string>> = {
     "scope.draw": "Draw the city",
 
     "cityfinder.pick.title": "Choose a country",
-    "cityfinder.pool.easy": "Easy: each country's 10 best-known cities.",
-    "cityfinder.pool.medium": "Medium: each country's 20 best-known cities.",
+    "cityfinder.pool.easy": "Easy: each country’s 10 best-known cities.",
+    "cityfinder.pool.medium": "Medium: each country’s 20 best-known cities.",
     "cityfinder.pool.hard": "Hard: up to 40 cities per country, smaller ones included.",
     "cityfinder.pick.search": "Search countries",
     "cityfinder.pick.clear": "Clear search",

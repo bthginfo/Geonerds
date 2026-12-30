@@ -14,10 +14,10 @@ export interface GlobeSceneHandle {
 const COPY = {
   en: {
     loading: "Loading the globe…",
-    title: "The 3D globe can't run here",
+    title: "The 3D globe can’t run here",
     body: "This game needs WebGL. It may be switched off in your browser, or your device ran out of graphics memory. Close other tabs or turn on hardware acceleration, then try again.",
-    network: "The globe images didn't load. Check your connection and try again.",
-    lost: "Your device paused the graphics. The globe comes back on its own in a moment. If it doesn't, reload it.",
+    network: "The globe images didn’t load. Check your connection and try again.",
+    lost: "Your device paused the graphics. The globe comes back on its own in a moment. If it doesn’t, reload it.",
     retry: "Try again",
     exit: "Back to the game page",
     credit: "Earth: NASA Blue Marble, Natural Earth",

@@ -61,7 +61,7 @@ export function AdminScores() {
         </div>
       </div>
       <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{de ? "Auffällige Ergebnisse stehen erst nach deiner Freigabe in der Bestenliste." : "Unusual results appear on the leaderboard only after you approve them."}</p>
-      {failed && <p role="alert" className="mt-4 text-sm text-danger">{de ? "Das hat nicht geklappt. Lade die Seite neu und versuch es noch einmal." : "That didn't work. Reload the page and try again."}</p>}
+      {failed && <p role="alert" className="mt-4 text-sm text-danger">{de ? "Das hat nicht geklappt. Lade die Seite neu und versuch es noch einmal." : "That didn’t work. Reload the page and try again."}</p>}
       {!data ? !failed && <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden />{t("common.loading")}</p>
         : data.scores.length === 0 ? <p className="mt-4 text-sm text-muted-foreground">{de ? "Hier ist gerade nichts." : "Nothing here right now."}</p>
         : <ul className="mt-3 max-h-[480px] divide-y divide-border overflow-y-auto">

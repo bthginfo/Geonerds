@@ -80,7 +80,7 @@ const builders: Builder[] = [
     const distract = sampleWith(pool.filter((c) => c.cca3 !== a.cca3), 3, rng);
     return {
       key: `flag-${a.cca3}`,
-      question: qt(locale, "Which country's flag is this?", "Welches Land hat diese Flagge?"),
+      question: qt(locale, "Which country’s flag is this?", "Welches Land hat diese Flagge?"),
       prompt: <FitFlag code={a.flag} alt={qt(locale, "Flag", "Flagge")} />,
       picture: true,
       options: opts(countryOptions(withoutFlagTwin(a, [a, ...distract], pool), locale, false), rng),
@@ -154,7 +154,7 @@ const builders: Builder[] = [
     const distract = sampleWith(withCap.filter((c) => c.cca3 !== a.cca3), 3, rng);
     return {
       key: `bycap-${a.cca3}`,
-      question: qt(locale, "Which country's capital is this?", "Welches Land hat diese Hauptstadt?"),
+      question: qt(locale, "Which country’s capital is this?", "Welches Land hat diese Hauptstadt?"),
       prompt: <p className="text-balance text-center font-display text-5xl font-bold leading-none lg:text-7xl">{capitalLabel(a, locale)}</p>,
       subject: `${capitalLabel(a, locale)}: ${qt(locale, "capital of which country?", "Hauptstadt von welchem Land?")}`,
       options: opts(countryOptions([a, ...distract], locale), rng),

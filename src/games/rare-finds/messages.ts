@@ -4,7 +4,7 @@ export const RARE_FINDS_MESSAGES: Record<Locale, Record<string, string>> = {
   en: {
     "games.rare-finds.name": "Rare Finds",
     "games.rare-finds.short": "The rarer your answer, the more it scores.",
-    "howto.rare-finds": "You get five prompts, such as countries that border Germany or have Spanish as an official language. Name one country for each that fits and that few others think of.\nPoints: 10 to 100 per prompt. The fewer players pick your country, the more it is worth.\nRarity: It mixes today's real answers with an estimate of how well known the country is. The more answers come in, the more they count. Endless uses the estimate alone.\nRules: You can use each country once. One that does not fit scores 0, a typo costs nothing.\nMap: After each answer it shows all countries that fit, the rarer the darker.",
+    "howto.rare-finds": "You get five prompts, such as countries that border Germany or have Spanish as an official language. Name one country for each that fits and that few others think of.\nPoints: 10 to 100 per prompt. The fewer players pick your country, the more it is worth.\nRarity: It mixes today’s real answers with an estimate of how well known the country is. The more answers come in, the more they count. Endless uses the estimate alone.\nRules: You can use each country once. One that does not fit scores 0, a typo costs nothing.\nMap: After each answer it shows all countries that fit, the rarer the darker.",
     "rarefinds.setupNote": "In the daily puzzle, what others answer today counts. Endless uses an estimate.",
 
     "rarefinds.kickerChallenge": "Duel",

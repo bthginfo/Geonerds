@@ -250,7 +250,7 @@ export function WarmUp() {
           })}
         </div>
         <p className="mt-2.5 min-h-5 text-sm leading-snug text-white/85" aria-live="polite">
-          {failed ? (de ? "Der Globus lädt gerade nicht. Die Spiele funktionieren trotzdem." : "The globe can't load right now. The games still work.")
+          {failed ? (de ? "Der Globus lädt gerade nicht. Die Spiele funktionieren trotzdem." : "The globe can’t load right now. The games still work.")
             : picked !== null ? (good ? (de ? `Richtig: ${name}.` : `Right: ${name}.`) : (de ? `Richtig wäre: ${name}.` : `The answer: ${name}.`))
               : count >= 3 ? <Link href={localizedHref("/play/outline", pathname)} className="font-semibold text-white underline decoration-white/50 underline-offset-4 hover:decoration-white">{de ? "Mehr davon: Umrisse erraten" : "More like this: guess the outline"}</Link>
                 : best > 1 ? (de ? `Dein Rekord: ${best} in Folge.` : `Your best: ${best} in a row.`)

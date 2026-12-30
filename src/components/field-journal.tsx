@@ -50,7 +50,7 @@ export function FieldJournal() {
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <h2 id="journal-title" className="font-display text-xl font-bold leading-tight">{de ? "Dein Feldjournal" : "Your field journal"}</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">{done === daily.length ? (de ? "Alle Missionen von heute geschafft" : "All of today's missions done") : de ? `${done} von ${daily.length} Missionen heute geschafft` : `${done} of ${daily.length} missions done today`}</p>
+          <p className="mt-0.5 text-sm text-muted-foreground">{done === daily.length ? (de ? "Alle Missionen von heute geschafft" : "All of today’s missions done") : de ? `${done} von ${daily.length} Missionen heute geschafft` : `${done} of ${daily.length} missions done today`}</p>
         </div>
         <button type="button" aria-expanded={expanded} aria-controls={contentId} onClick={() => setExpanded((value) => !value)} aria-label={expanded ? (de ? "Journal schließen" : "Close journal") : (de ? "Journal öffnen" : "Open journal")} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground lg:hidden">
           <ChevronDown aria-hidden="true" className={cn("h-5 w-5 transition-transform motion-reduce:transition-none", expanded && "rotate-180")} />

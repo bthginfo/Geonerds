@@ -15,7 +15,7 @@ export function HomeFaq() {
     ["Eignet sich GeoNerds für Schule und Unterricht?", "Ja. Die Spiele laufen ohne Installation und ohne Anmeldung, die meisten haben mehrere Schwierigkeitsstufen, und nach jeder Antwort siehst du die Lösung."],
   ] : [
     ["What is GeoNerds?", `GeoNerds is a free website with ${PERMANENT_GAMES.length} geography games: flags, maps, capitals, cities, borders, word puzzles and logic. You play in the browser, on your phone or computer.`],
-    ["Is it free, and do I need an account?", "Every game is free and has no ads, and you don't need an account. With one, your results appear on the online leaderboard and you can challenge other players to a duel."],
+    ["Is it free, and do I need an account?", "Every game is free and has no ads, and you don’t need an account. With one, your results appear on the online leaderboard and you can challenge other players to a duel."],
     ["Which games are new every day?", "Country Golf, Balloon Voyage, Five Pins, Geo Groups, Letter Atlas, Place Trails, Geo Brackets, Rare Finds, Bigger Than You Think and Flag Scratch. New boards arrive at midnight UTC and are the same for every player."],
     ["Where should I start?", "Try Flag Quiz or Find on Map on Easy. Practice mode has no points and no lives, and shows the solution to every question."],
     ["Can I use GeoNerds in class?", "Yes. The games need no installation or sign-up, most have several difficulty levels, and the solution is shown after each answer."],

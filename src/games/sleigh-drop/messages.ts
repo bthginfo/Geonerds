@@ -16,7 +16,7 @@ export const SLEIGH_DROP_MESSAGES: Record<Locale, Record<string, string>> = {
     "sleighdrop.sea": "Splash! That was the sea",
     "sleighdrop.missed": "Flew past {country}",
     "sleighdrop.pause": "Pause", "sleighdrop.resume": "Resume", "sleighdrop.paused": "Short break",
-    "sleighdrop.loading": "Loading the map…", "sleighdrop.failed": "The map didn't load. Check your connection and try again.", "sleighdrop.retry": "Try again",
+    "sleighdrop.loading": "Loading the map…", "sleighdrop.failed": "The map didn’t load. Check your connection and try again.", "sleighdrop.retry": "Try again",
     "sleighdrop.note.sea": "in the sea", "sleighdrop.note.missed": "flew past", "sleighdrop.note.landed": "landed in {country}", "sleighdrop.note.near": "just missed",
   },
   de: {
