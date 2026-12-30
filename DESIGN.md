@@ -216,11 +216,11 @@ Tiles are picture first: no card around them, name and one short line (at most 5
 
 ## Covers
 
-Every game, the daily and the weekly run have a cover of their own, rendered by `scripts/build-covers.mjs` from a scene in `scripts/covers/scenes/` (Country Golf and Balloon Voyage paint theirs with the game's own renderer, `cover.ts`). They look like cut paper and small models: strong single colour, one motif, light from the upper left, real country shapes and flags. No text except where the motif is a sign or letters. Two sizes, `-480.webp` and `-960.webp`; raise `COVER_VERSION` in `src/components/home/game-art.tsx` when a live cover changes. Covers are decorative for screen readers.
+Every game, the daily and the weekly run have a cover of their own, rendered by `scripts/build-covers.mjs` from a scene in `scripts/covers/scenes/` (Country Golf and Balloon Voyage paint theirs with the game's own renderer, `cover.ts`). They look like cut paper and small models: strong single colour, one motif, light from the upper left, real country shapes and flags. No text except where the motif is a sign or letters. Two sizes, `-480.webp` and `-960.webp`; raise `COVER_VERSION` in `src/components/home/game-art.tsx` when a live cover changes. Covers are decorative for screen readers. A shared link shows the same cover with the name on it, and Home a wall of covers; both are made while building (`src/lib/og-image.tsx`).
 
 ## A run
 
-**Before.** The setup page shows the cover, one paragraph on what to do, then the choices as segmented controls. The last choice is remembered per game. Start is always in view. Daily puzzles come first where a game has them.
+**Before.** The setup page shows the cover, one paragraph on what to do, then the choices as segmented controls. The last choice is remembered per game. Start is always in view. The page is sent complete, and only the start button waits for the script. Daily puzzles come first where a game has them.
 
 **During.** The bar holds leave, name, status and help, in the same order in every game: progress, time, lives, streak, score. Leaving asks before points are lost. Choice answers are the same tiles everywhere (`answers.tsx`), two by two on phones, a list with key numbers beside a large picture on desktops.
 
