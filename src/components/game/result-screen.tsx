@@ -98,6 +98,10 @@ export function ResultScreen({ result, isRecord, before = null, practice = false
   // A decided duel already shows points, answers and time side by side.
   const decided = challenge?.status === "saved" && challenge.challenge.status === "resolved" && Boolean(challenge.challenge.attempts);
   const stars = review.length > 2 ? starsFor(result.correct, result.total) : null;
+  const title = useRef<HTMLHeadingElement>(null);
+
+  // The button that led here is gone. Reading goes on at the headline, and Tab leads to the next round.
+  useEffect(() => { title.current?.focus({ preventScroll: true }); }, []);
 
   useEffect(() => {
     if (!soundPlayed.current) { sound.finish(); soundPlayed.current = true; }
@@ -145,7 +149,7 @@ export function ResultScreen({ result, isRecord, before = null, practice = false
           <div className="px-5 pb-5 pt-4 sm:px-7">
             {challenge && !decided && <ChallengeResultPanel {...challenge} />}
             <p className={cn("text-sm font-semibold text-muted-foreground", decided && "mb-2")}>{name}</p>
-            <h1 id="result-title" className={decided ? "sr-only" : "mt-0.5 font-display text-3xl font-bold leading-tight"}>{decided ? (de ? "Euer Duell" : "Your duel") : headline}</h1>
+            <h1 ref={title} id="result-title" tabIndex={-1} className={decided ? "sr-only" : "mt-0.5 font-display text-3xl font-bold leading-tight outline-none"}>{decided ? (de ? "Euer Duell" : "Your duel") : headline}</h1>
             {challenge && decided && <ChallengeResultPanel {...challenge} />}
             {stars !== null && !decided && (
               <p role="img" aria-label={de ? `${stars} von 3 Sternen` : `${stars} of 3 stars`} className="mt-2 flex items-end justify-center gap-1.5">
@@ -184,7 +188,7 @@ export function ResultScreen({ result, isRecord, before = null, practice = false
 
             {!challenge && onReplay && (
               <div className="mt-5 grid gap-2">
-                <Button size="lg" data-autofocus onClick={onReplay} className="rounded-2xl text-lg">{wrap?.daily && !practice ? <InfinityIcon className="h-5 w-5 shrink-0" aria-hidden /> : <RotateCcw className="h-5 w-5 shrink-0" aria-hidden />}{practice ? (de ? "Noch einmal üben" : "Practise again") : wrap?.daily ? (de ? "Endlos weiterspielen" : "Play an endless round") : de ? "Nochmal spielen" : "Play again"}</Button>
+                <Button size="lg" onClick={onReplay} className="rounded-2xl text-lg">{wrap?.daily && !practice ? <InfinityIcon className="h-5 w-5 shrink-0" aria-hidden /> : <RotateCcw className="h-5 w-5 shrink-0" aria-hidden />}{practice ? (de ? "Noch einmal üben" : "Practise again") : wrap?.daily ? (de ? "Endlos weiterspielen" : "Play an endless round") : de ? "Nochmal spielen" : "Play again"}</Button>
                 {onMistakes && mistakes.length > 0 && <Button variant="secondary" size="lg" onClick={() => onMistakes(mistakes.map((item) => item.key))} className="rounded-2xl"><Target className="h-5 w-5 shrink-0" aria-hidden />{de ? `${mistakes.length} Fehler üben` : `Practise ${mistakes.length} ${mistakes.length === 1 ? "mistake" : "mistakes"}`}</Button>}
               </div>
             )}
