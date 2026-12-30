@@ -14,6 +14,7 @@ import { SLEIGH_DROP_MESSAGES } from "@/games/sleigh-drop/messages";
 import { ADVENT_DOORS_MESSAGES } from "@/games/advent-doors/messages";
 import { MIDNIGHT_CHASE_MESSAGES } from "@/games/midnight-chase/messages";
 import { FLAG_FIREWORKS_MESSAGES } from "@/games/flag-fireworks/messages";
+import { CHICK_PARADE_MESSAGES } from "@/games/chick-parade/messages";
 import { SIZE_UP_MESSAGES } from "@/games/size-up/messages";
 import { COUNTRY_GOLF_MESSAGES } from "@/games/country-golf/messages";
 import { BALLOON_VOYAGE_MESSAGES } from "@/games/balloon-voyage/messages";
@@ -39,6 +40,7 @@ export const messages: Record<Locale, Dict> = {
     ...ADVENT_DOORS_MESSAGES.en,
     ...MIDNIGHT_CHASE_MESSAGES.en,
     ...FLAG_FIREWORKS_MESSAGES.en,
+    ...CHICK_PARADE_MESSAGES.en,
     ...SIZE_UP_MESSAGES.en,
     ...COUNTRY_GOLF_MESSAGES.en,
     ...BALLOON_VOYAGE_MESSAGES.en,
@@ -476,6 +478,7 @@ export const messages: Record<Locale, Dict> = {
     ...ADVENT_DOORS_MESSAGES.de,
     ...MIDNIGHT_CHASE_MESSAGES.de,
     ...FLAG_FIREWORKS_MESSAGES.de,
+    ...CHICK_PARADE_MESSAGES.de,
     ...SIZE_UP_MESSAGES.de,
     ...COUNTRY_GOLF_MESSAGES.de,
     ...BALLOON_VOYAGE_MESSAGES.de,

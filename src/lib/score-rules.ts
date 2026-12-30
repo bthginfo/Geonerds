@@ -51,6 +51,8 @@ const MAX_SCORE: Record<string, Rule> = {
   "advent-doors": (c) => 150 * c,
   "midnight-chase": (c, _, m) => 150 * m * c,
   "flag-fireworks": (c, _, m) => 200 * m * c,
+  // Per egg 100, 50 for speed, 10 for each of eleven chicks, and 25 more when its chick arrives.
+  "chick-parade": (c, miss, m) => 285 * m * c + 65 * m * miss,
   // Loose: long combo chains could pay more per piece, but not over a whole run.
   "atlas-blast": (c, miss, m) => m * (600 * (c + miss) + 90 * c),
 };
@@ -59,7 +61,7 @@ const MAX_SCORE: Record<string, Rule> = {
 const MAX_TOTAL: Record<string, number> = {
   ranking: 50, "flag-scratch": 5, "rare-finds": 5, "five-pins": 5, "size-up": 6, "city-finder": 40, jigsaw: 72, connections: 6, grid: 9, minesweeper: 4,
   "geo-groups": 4, "letter-atlas": 1, "place-trails": 8, "geo-brackets": 12,
-  "sleigh-drop": 12, "advent-doors": 24, "midnight-chase": 12, "flag-fireworks": 12,
+  "sleigh-drop": 12, "advent-doors": 24, "midnight-chase": 12, "flag-fireworks": 12, "chick-parade": 12,
   "country-golf": 9,
 };
 /**
@@ -71,7 +73,7 @@ const MIN_MS: Record<string, number> = {
   flags: 900, capitals: 1200, outline: 1000, origin: 1200, "map-click": 1000, colorflag: 1000, nameall: 1000, "flag-mosaic": 1000, "flag-pie": 1500,
   "atlas-match": 1400, "city-finder": 1500, "geo-brackets": 3000, "higher-lower": 1500, "place-trails": 2000, "rare-finds": 3000, "speed-duel": 2000,
   connections: 1500, draw: 3000, grid: 3000, millionaire: 2000, neighbors: 2500, pin: 2500, route: 1300, "sky-courier": 300, waters: 1500,
-  "sleigh-drop": 1500, "advent-doors": 1500, "midnight-chase": 900, "flag-fireworks": 1500,
+  "sleigh-drop": 1500, "advent-doors": 1500, "midnight-chase": 900, "flag-fireworks": 1500, "chick-parade": 2000,
   "country-golf": 3000, "balloon-voyage": 1500,
 };
 

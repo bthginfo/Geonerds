@@ -81,7 +81,8 @@ export type GameId =
   | "sleigh-drop"
   | "advent-doors"
   | "midnight-chase"
-  | "flag-fireworks";
+  | "flag-fireworks"
+  | "chick-parade";
 
 export type Difficulty = "easy" | "medium" | "hard";
 

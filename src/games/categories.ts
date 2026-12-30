@@ -1,4 +1,4 @@
-import { Flag, Shapes, Network, Globe2, PartyPopper, Puzzle, Snowflake, Sparkles, type LucideIcon } from "lucide-react";
+import { Flag, Shapes, Network, Globe2, Egg, PartyPopper, Puzzle, Snowflake, Sparkles, type LucideIcon } from "lucide-react";
 import type { GameId, Locale } from "@/lib/types";
 import { GAMES, type GameConfig } from "./registry";
 import { isFeaturedGame } from "./featured";
@@ -51,13 +51,15 @@ export const GAME_CATEGORIES: GameCategory[] = [
   },
 ];
 
-export const SEASON_CATEGORIES: Record<Season, GameCategory> = {
+/** Each seasonal shelf also says until when it stays. */
+export const SEASON_CATEGORIES: Record<Season, GameCategory & { until: Record<Locale, string> }> = {
   holiday: {
     id: "season",
     name: { de: "Feiertagsspiele", en: "Holiday games" },
     description: { de: "Geschenke, Türchen und Bräuche aus aller Welt. Nur bis zum 30. Dezember.", en: "Presents, doors and customs from around the world. Only until 30 December." },
     icon: Snowflake,
     games: ["sleigh-drop", "advent-doors"],
+    until: { de: "Bis 30. Dezember", en: "Until 30 December" },
   },
   newyear: {
     id: "season",
@@ -65,6 +67,15 @@ export const SEASON_CATEGORIES: Record<Season, GameCategory> = {
     description: { de: "Mitternacht, Zeitzonen und Feuerwerk. Nur bis zum 2. Januar.", en: "Midnight, time zones and fireworks. Only until 2 January." },
     icon: PartyPopper,
     games: ["midnight-chase", "flag-fireworks"],
+    until: { de: "Bis 2. Januar", en: "Until 2 January" },
+  },
+  easter: {
+    id: "season",
+    name: { de: "Osterspiel", en: "Easter game" },
+    description: { de: "Elf Länder, elf Küken und ein goldenes Ei auf der Osterinsel. Nur bis Ostermontag.", en: "Eleven countries, eleven chicks and a golden egg on Easter Island. Only until Easter Monday." },
+    icon: Egg,
+    games: ["chick-parade"],
+    until: { de: "Bis Ostermontag", en: "Until Easter Monday" },
   },
 };
 

@@ -9,11 +9,11 @@ import { isFeaturedGame, nextFeatureTransition } from "@/games/featured";
 import { useSeason } from "@/hooks/use-season";
 import { DAILY_PUZZLE_IDS, useDailyPuzzles } from "@/hooks/use-daily-puzzles";
 import { useAllRuns } from "@/hooks/use-scores";
-import { newYearOf, seasonAt } from "@/lib/season";
 import { apiPopularGames } from "@/lib/play-stats-client";
 import { FALLBACK_POPULAR } from "@/lib/play-stats";
 import { useT } from "@/i18n/I18nProvider";
 import { localizedHref } from "@/i18n/locale-path";
+import { cn } from "@/lib/utils";
 import { useProgression } from "@/store/progression";
 import { SupportCard } from "@/components/support-cta";
 import { FeedbackCallout } from "@/components/community/feedback-callout";
@@ -23,10 +23,12 @@ import { TodayBoard, useNextPuzzles } from "@/components/home/today-board";
 import { GameLibrary } from "@/components/home/game-library";
 import { ProgressBand } from "@/components/home/progress-band";
 import { HomeFaq } from "@/components/home/home-faq";
-import { GameRow, GameTile, type GameTileMeta } from "@/components/home/game-tile";
+import { GameFeature, GameRow, GameTile, type GameTileMeta } from "@/components/home/game-tile";
 import { Shelf, Swipe } from "@/components/home/shelf";
+import { seasonGreeting } from "@/components/season/greeting";
 
 const NewYearTicker = dynamic(() => import("@/components/season/new-year-ticker").then((m) => m.NewYearTicker), { ssr: false });
+const EasterCustom = dynamic(() => import("@/components/season/easter-custom").then((m) => m.EasterCustom), { ssr: false, loading: () => <div aria-hidden className="min-h-80 rounded-3xl bg-card" /> });
 /** For a first visit: known to everybody, quick, and different from each other. */
 const STARTERS = ["flags", "map-click", "capitals", "outline"];
 
@@ -102,16 +104,13 @@ export default function Home() {
     if (pick) router.push(localizedHref(`/play/${pick.id}`, pathname));
   }
 
-  const today = new Date(now ?? 0);
-  // Before midnight a wish for the way into the new year, afterwards the year itself.
-  const started = seasonAt(today) === "newyear" && today.getMonth() === 0;
-  const greeting = season === "holiday" ? (de ? "Frohe Feiertage" : "Happy holidays")
-    : season === "newyear" ? (started ? (de ? `Frohes neues Jahr ${newYearOf(today)}` : `Happy New Year ${newYearOf(today)}`) : de ? "Guten Rutsch" : "Happy New Year's Eve") : null;
+  // Two seasonal games stand next to the newest ones, a single one gets the full width.
+  const single = themed?.games.length === 1;
   const tile = "w-[44%] shrink-0 snap-start sm:w-auto";
 
   return (
     <div className="geo-page flex-1">
-      <HomeHero greeting={greeting} puzzle={puzzles.next} allSolved={puzzles.solved === DAILY_PUZZLE_IDS.length} points={points} onSurprise={surpriseMe} />
+      <HomeHero greeting={seasonGreeting(season, new Date(now ?? 0), locale)} puzzle={puzzles.next} allSolved={puzzles.solved === DAILY_PUZZLE_IDS.length} points={points} onSurprise={surpriseMe} />
       <CommunityNotification />
       <div className="space-y-12 lg:space-y-14">
         <Shelf id="resume-title" title={lately.length ? (de ? "Weiterspielen" : "Keep playing") : (de ? "Guter Einstieg" : "A good place to start")}>
@@ -125,16 +124,21 @@ export default function Home() {
         </Shelf>
 
         {(themed || newest.length > 0) && (
-          <div className={themed && newest.length > 0 ? "grid gap-x-5 gap-y-12 lg:grid-cols-2" : ""}>
+          <div className={cn("grid gap-x-5 gap-y-12", themed && !single && newest.length > 0 && "lg:grid-cols-2")}>
             {themed && (
-              <Shelf id="season-title" title={themed.name[locale]} action={season === "holiday" ? (de ? "Bis 30. Dezember" : "Until 30 December") : (de ? "Bis 2. Januar" : "Until 2 January")}>
+              <Shelf id="season-title" title={themed.name[locale]} action={themed.until[locale]}>
                 {season === "newyear" && <NewYearTicker />}
-                <div className="grid grid-cols-2 gap-3 lg:gap-5">{configs(themed.games).map((game) => <GameTile key={game.id} game={game} meta={metaFor(game)} />)}</div>
+                {single ? (
+                  <div className="grid gap-3 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)] lg:gap-5">
+                    {configs(themed.games).map((game) => <GameFeature key={game.id} game={game} meta={metaFor(game)} sizes="(min-width: 1024px) 700px, 94vw" cta={de ? "Jetzt spielen" : "Play now"} className="aspect-[16/11] sm:aspect-auto sm:min-h-80 lg:min-h-100 [&_img]:object-top" />)}
+                    {season === "easter" && <EasterCustom />}
+                  </div>
+                ) : <div className="grid grid-cols-2 gap-3 lg:gap-5">{configs(themed.games).map((game) => <GameTile key={game.id} game={game} meta={metaFor(game)} />)}</div>}
               </Shelf>
             )}
             {newest.length > 0 && (
               <Shelf id="fresh-title" title={de ? "Ganz neu" : "Brand new"} action={<a href="#new-games" className="font-semibold text-primary hover:underline">{de ? "Alle neuen Spiele" : "All new games"}</a>}>
-                <div className={`grid grid-cols-2 gap-3 lg:gap-5 ${themed ? "" : "lg:grid-cols-4"}`}>{newest.slice(0, themed ? 2 : 4).map((game) => <GameTile key={game.id} game={game} meta={{ ...metaFor(game), isNew: false }} />)}</div>
+                <div className={cn("grid grid-cols-2 gap-3 lg:gap-5", (!themed || single) && "lg:grid-cols-4")}>{newest.slice(0, themed && !single ? 2 : 4).map((game) => <GameTile key={game.id} game={game} meta={{ ...metaFor(game), isNew: false }} />)}</div>
               </Shelf>
             )}
           </div>

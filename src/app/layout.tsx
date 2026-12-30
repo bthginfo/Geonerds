@@ -3,7 +3,7 @@ import { Barlow_Semi_Condensed, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { SITE_URL } from "@/lib/site";
 import { LANGUAGE_SCRIPT } from "@/i18n/first-paint";
-import { SEASON_SCRIPT } from "@/lib/season";
+import { seasonScript } from "@/lib/season";
 import { Providers } from "@/components/providers";
 import { Header } from "@/components/layout/header";
 import { BottomNav } from "@/components/layout/bottom-nav";
@@ -101,7 +101,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} ${signs.variable} h-full`}>
       <body className="min-h-full antialiased">
-        <script dangerouslySetInnerHTML={{ __html: `${LANGUAGE_SCRIPT};${SEASON_SCRIPT}` }} />
+        <script dangerouslySetInnerHTML={{ __html: `${LANGUAGE_SCRIPT};${seasonScript()}` }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }}

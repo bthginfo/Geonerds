@@ -45,6 +45,7 @@ export function GlobeHost({
   onExit,
   label,
   className,
+  background = "#04060e",
 }: {
   create: (container: HTMLDivElement, events: { onContextLost: () => void; onContextRestored: () => void }) => GlobeSceneHandle;
   onReady?: () => void;
@@ -52,6 +53,8 @@ export function GlobeHost({
   /** Accessible name of the 3D view. */
   label: string;
   className?: string;
+  /** Colour of the sky around the globe. */
+  background?: string;
 }) {
   const { locale } = useT();
   const copy = COPY[locale];
@@ -88,9 +91,9 @@ export function GlobeHost({
   const failed = status === "webgl" || status === "network" || status === "lost";
   return (
     <div className={className}>
-      <div ref={container} role="img" aria-label={label} className="absolute inset-0 overflow-hidden bg-[#04060e]" />
+      <div ref={container} role="img" aria-label={label} className="absolute inset-0 overflow-hidden" style={{ backgroundColor: background }} />
       {status === "loading" && (
-        <div className="pointer-events-none absolute inset-0 grid place-items-center bg-[#04060e]" role="status">
+        <div className="pointer-events-none absolute inset-0 grid place-items-center" style={{ backgroundColor: background }} role="status">
           <p className="flex flex-col items-center gap-3 text-sm text-slate-300">
             <Globe2 className="h-9 w-9 animate-pulse text-sky-300 motion-reduce:animate-none" aria-hidden />
             {copy.loading}
