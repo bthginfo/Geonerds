@@ -1,12 +1,13 @@
 "use client";
 
-import { Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
+import { Suspense, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import type { AnswerMode, Difficulty, GameId, RunResult } from "@/lib/types";
 import { getGame } from "@/games/registry";
 import { useT } from "@/i18n/I18nProvider";
 import { scoreStore } from "@/lib/leaderboard/local";
+import { playedBefore } from "@/lib/known-game";
 import { apiStartRun } from "@/lib/online";
 import { submitScore } from "@/lib/score-outbox";
 import { useAuth } from "@/store/auth";
@@ -76,13 +77,16 @@ export interface PlayHandlers {
 
 type Phase = "setup" | "playing" | "result";
 
+/** Whether a game was played before is read anew with every render. */
+const neverChanges = () => () => undefined;
+
 interface GameShellProps {
   gameId: GameId;
   children: (h: PlayHandlers) => React.ReactNode;
 }
 
 export function GameShell(props: GameShellProps) {
-  return <Suspense fallback={<ShellLoading />}><GameShellRoute {...props} /></Suspense>;
+  return <Suspense fallback={<StartPreview gameId={props.gameId} />}><GameShellRoute {...props} /></Suspense>;
 }
 
 function GameShellRoute(props: GameShellProps) {
@@ -127,7 +131,7 @@ function GameShellContent({
   /** Best score and total points before this run. */
   const [before, setBefore] = useState<{ best: number; xp: number } | null>(null);
   const [bestScore, setBestScore] = useState(0);
-  const [played, setPlayed] = useState(true);
+  const played = useSyncExternalStore(neverChanges, () => playedBefore(gameId), () => false);
   const [challenge, setChallenge] = useState<GeoChallenge | null>(null);
   const [challengeLoading, setChallengeLoading] = useState(isChallenge);
   const [challengeFailure, setChallengeFailure] = useState<string>();
@@ -211,12 +215,14 @@ function GameShellContent({
   useEffect(() => {
     let active = true;
     void scoreStore.bestScore(gameId).then((best) => { if (active) setBestScore(best); }).catch(() => undefined);
-    void scoreStore.allRuns().then((runs) => { if (active) setPlayed(runs.some((run) => run.gameId === gameId)); }).catch(() => undefined);
     setStreak(dailyStreak(gameId));
     // Back on the start screen: last choices, and the endless mode once today's puzzle is solved.
     if (phase === "setup" && config) setSetup(readSetup(config));
     return () => { active = false; };
   }, [gameId, phase, config]);
+
+  // From here on `played` decides whether the game is introduced.
+  useEffect(() => { delete document.documentElement.dataset.known; }, []);
 
   // The description under the setup screen would only distract during a game.
   useEffect(() => {
@@ -465,6 +471,13 @@ function GameShellContent({
       onStart={(practiceRun) => startPlaying(practiceRun)}
     />
   );
+}
+
+/** The start screen as everybody gets it, sent with the page: name and picture are there at once. */
+function StartPreview({ gameId }: { gameId: GameId }) {
+  const config = getGame(gameId);
+  if (!config) return <ShellLoading />;
+  return <SetupScreen config={config} values={defaultSetup(config)} best={0} streak={0} firstTime waiting onChange={() => undefined} onStart={() => undefined} />;
 }
 
 function ShellLoading() {

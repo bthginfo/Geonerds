@@ -4,6 +4,7 @@ import "./globals.css";
 import "./season.css";
 import { SITE_URL } from "@/lib/site";
 import { LANGUAGE_SCRIPT } from "@/i18n/first-paint";
+import { KNOWN_GAME_SCRIPT } from "@/lib/known-game";
 import { seasonScript } from "@/lib/season";
 import { Providers } from "@/components/providers";
 import { Header } from "@/components/layout/header";
@@ -102,7 +103,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} ${signs.variable} h-full`}>
       <body className="min-h-full antialiased">
-        <script dangerouslySetInnerHTML={{ __html: `${LANGUAGE_SCRIPT};${seasonScript()}` }} />
+        <script dangerouslySetInnerHTML={{ __html: `${LANGUAGE_SCRIPT};${KNOWN_GAME_SCRIPT};${seasonScript()}` }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }}

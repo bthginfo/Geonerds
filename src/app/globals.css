@@ -163,6 +163,7 @@ input, textarea { caret-color: var(--primary); }
 }
 @supports not (backdrop-filter: blur(1px)) { .geo-glass { background: var(--card); } }
 
+html[data-known] [data-first-time] { display: none; }
 html[data-playing] .game-about, html[data-playing] .site-chrome, html[data-playing] .cookie-banner, html[lang="de"] .game-about[lang="en"] { display: none; }
 
 /* A game's own accent (src/games/look.ts). Buttons, focus and progress follow it. */

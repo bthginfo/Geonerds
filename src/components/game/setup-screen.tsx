@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, BookOpen, Check, CircleHelp, Flame, Play, Trophy } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, CircleHelp, Flame, Loader2, Play, Trophy } from "lucide-react";
 import type { GameConfig } from "@/games/registry";
 import type { Difficulty } from "@/lib/types";
 import { useT } from "@/i18n/I18nProvider";
@@ -73,7 +73,7 @@ export function SetupFrame({ config, back, onHelp, intro, label, children, bar }
 }
 
 /** Cover, a short word on the game, the choices, and one bar to start. */
-export function SetupScreen({ config, values, onChange, best, streak, firstTime, onStart }: {
+export function SetupScreen({ config, values, onChange, best, streak, firstTime, waiting = false, onStart }: {
   config: GameConfig;
   values: SetupValues;
   onChange: (change: Partial<SetupValues>) => void;
@@ -81,6 +81,8 @@ export function SetupScreen({ config, values, onChange, best, streak, firstTime,
   streak: number;
   /** Never played here: explain the game right away. */
   firstTime: boolean;
+  /** As sent with the page: the buttons work as soon as the script has taken over. */
+  waiting?: boolean;
   onStart: (practice: boolean) => void;
 }) {
   const { t, locale } = useT();
@@ -110,7 +112,7 @@ export function SetupScreen({ config, values, onChange, best, streak, firstTime,
               </p>
             )}
             {firstTime && (
-              <button type="button" onClick={() => setHelp(true)} className="mt-4 block w-full rounded-2xl bg-primary/8 px-4 py-3 text-left text-sm leading-relaxed ring-1 ring-inset ring-primary/15 transition-colors hover:bg-primary/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:hidden">
+              <button type="button" data-first-time onClick={() => setHelp(true)} className="mt-4 block w-full rounded-2xl bg-primary/8 px-4 py-3 text-left text-sm leading-relaxed ring-1 ring-inset ring-primary/15 transition-colors hover:bg-primary/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:hidden">
                 <span className="line-clamp-4">{howToParts(t(`howto.${id}`)).lead}</span>
                 <span className="mt-1 block font-semibold text-primary">{de ? "Ganze Anleitung" : "Full instructions"}</span>
               </button>
@@ -119,8 +121,8 @@ export function SetupScreen({ config, values, onChange, best, streak, firstTime,
       )}
       bar={(
         <>
-          <Button variant="secondary" size="lg" className="shrink-0 rounded-2xl px-4 sm:px-5" title={t("setup.practice.desc")} onClick={() => onStart(true)}><BookOpen className="h-5 w-5" aria-hidden />{de ? "Üben" : "Practice"}</Button>
-          <Button size="lg" data-start className="min-w-0 flex-1 rounded-2xl text-lg shadow-lg shadow-primary/25" onClick={() => onStart(false)}><Play className="h-5 w-5 shrink-0 fill-current" aria-hidden />{t("common.play")}</Button>
+          <Button variant="secondary" size="lg" className="shrink-0 rounded-2xl px-4 sm:px-5" title={t("setup.practice.desc")} disabled={waiting} onClick={() => onStart(true)}><BookOpen className="h-5 w-5" aria-hidden />{de ? "Üben" : "Practice"}</Button>
+          <Button size="lg" data-start className="min-w-0 flex-1 rounded-2xl text-lg shadow-lg shadow-primary/25" disabled={waiting} aria-busy={waiting || undefined} onClick={() => onStart(false)}>{waiting ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" aria-hidden /> : <Play className="h-5 w-5 shrink-0 fill-current" aria-hidden />}{t("common.play")}</Button>
         </>
       )}
     >
