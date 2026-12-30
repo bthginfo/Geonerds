@@ -1,5 +1,4 @@
-import { gameOgImage } from "@/lib/game-og-image";
-import { OG_SIZE } from "@/lib/og-image";
+import { gameOgImage, OG_SIZE } from "@/lib/og-image";
 import { translate } from "@/i18n/messages";
 import { GAMES } from "@/games/registry";
 
