@@ -115,6 +115,8 @@ themselves, by the visitor's own calendar, and nobody has to switch anything on.
   their games share one shelf on the home page.
 - `/?season=halloween` shows a festival before its time, `/?season=off` the
   everyday look. The names are in `SEASONS`.
+- `docs/festival-sources.md` keeps the sources of all facts, what we left out on
+  purpose, and what ages (the train times of The Great Journey Home, every year).
 - A new festival needs its days in `season.ts`, its look in
   `src/app/season.css` and `src/components/season/hero-sky.tsx`, its words in
   `src/components/season/festival-words.ts` and its games in
