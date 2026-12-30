@@ -160,7 +160,7 @@ export const COUNTRY_FACTS: Record<string, Fact[]> = {
     { en: "The Historic Areas of Istanbul, including Hagia Sophia, are UNESCO-listed.", de: "Die historischen Bereiche Istanbuls mit der Hagia Sophia gehören zum UNESCO-Welterbe." },
   ],
   ISR: [
-    { en: "The Dead Sea shore is the lowest land on Earth, ~430 m below sea level.", de: "Das Ufer des Toten Meeres ist der tiefste Landpunkt der Erde, ~430 m unter dem Meer." },
+    { en: "The Dead Sea shore is the lowest land on Earth, about 440 m below sea level.", de: "Das Ufer des Toten Meeres ist der tiefste Landpunkt der Erde, rund 440 m unter dem Meeresspiegel." },
     { en: "The ancient fortress of Masada is a UNESCO World Heritage site.", de: "Die antike Festung Masada gehört zum UNESCO-Welterbe." },
   ],
   EGY: [
