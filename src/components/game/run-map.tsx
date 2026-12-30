@@ -74,15 +74,17 @@ export function RunMap({ marks, path = [], className }: {
         const edge = dark ? "#0f172a" : "#ffffff";
 
         const projection = geoNaturalEarth1().rotate([-11, 0]);
-        // The whole inhabited world, or the region a run stayed in.
-        const world2: [number, number][] = [[-168, 72], [-168, -54], [178, 72], [178, -54]];
         const spots = [...runMarks.flatMap((mark) => [...mark.at, ...(mark.from ? [mark.from] : [])]), ...stops].map(([lat, lng]) => [lng, lat] as [number, number]);
+        // The whole inhabited world, or the region a run stayed in. A place near a pole pushes the edge outwards, with room for its dot.
+        const north = Math.min(90, Math.max(72, ...spots.map(([, lat]) => lat + 6))), south = Math.max(-90, Math.min(-54, ...spots.map(([, lat]) => lat - 6)));
+        const rim = north > 84 || south < -84 ? 9 : 4;
+        const world2: [number, number][] = [[-168, north], [-168, south], [178, north], [178, south]];
         const fit = (points: [number, number][], pad: number) => projection.fitExtent([[pad, pad], [width - pad, height - pad]], { type: "MultiPoint", coordinates: points });
-        fit(world2, 4);
+        fit(world2, rim);
         const widest = projection.scale();
         if (spots.length > 1) {
           fit(spots, Math.min(width, height) * 0.24);
-          if (projection.scale() < widest * 1.25) fit(world2, 4);
+          if (projection.scale() < widest * 1.25) fit(world2, rim);
           else if (projection.scale() > widest * 4) {
             const middle = projection.invert!([width / 2, height / 2])!;
             projection.scale(widest * 4);
