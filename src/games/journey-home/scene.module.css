@@ -1,0 +1,147 @@
+/* The game brings its own lacquer red instead of the blue-grey of the dark theme. */
+.stage {
+  --background: oklch(0.21 0.06 20);
+  --foreground: oklch(0.955 0.022 85);
+  --card: oklch(0.275 0.075 21);
+  --card-foreground: oklch(0.955 0.022 85);
+  --muted: oklch(0.345 0.085 22);
+  --muted-foreground: oklch(0.84 0.045 70);
+  --border: oklch(0.43 0.085 24);
+  --glass: oklch(0.245 0.07 20 / 0.94);
+  --glass-highlight: oklch(0.8 0.06 60 / 0.12);
+  --elevation: 0 6px 22px oklch(0.1 0.04 20 / 0.45);
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  grid-template: "bar" auto "time" auto "map" minmax(0, 1fr) "side" auto / minmax(0, 1fr);
+  background: #2d0a0d;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.bar { grid-area: bar; min-width: 0; padding-top: env(safe-area-inset-top, 0px); }
+.time { grid-area: time; min-width: 0; }
+.map { grid-area: map; min-width: 0; min-height: 0; position: relative; isolation: isolate; overflow: hidden; background: #3b0e11; touch-action: pinch-zoom; }
+.side { grid-area: side; min-width: 0; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.dock { position: absolute; inset: auto 0 0; z-index: 20; }
+.animal { position: absolute; left: 12px; top: 10px; width: 80px; pointer-events: none; filter: drop-shadow(1px 3px 3px rgb(0 0 0 / 0.45)); }
+
+/* The clock and the way to dinner. */
+.timeline { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 12px; }
+.clock { min-width: 86px; flex-shrink: 0; }
+.track { --used: 0; position: relative; height: 28px; min-width: 0; flex: 1; }
+
+/* One line about what is going on. It keeps its height whatever it says. */
+.info { height: 60px; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 0 12px; text-align: center; text-wrap: balance; container-type: inline-size; }
+/* The goal is one line at any width: its size follows from the number of letters, which are 0.43 em wide at most on average. */
+.goal { font-size: min(var(--largest, 20px), 100cqi / var(--letters) / 0.43); }
+.question { font-size: 18px; }
+.hint { font-size: 13px; }
+.note { font-size: 14px; }
+.fact { max-width: 36rem; font-size: 13px; line-height: 1.27; }
+.fact strong { font-size: 15px; }
+.ask { display: flex; width: 100%; max-width: 28rem; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
+
+/* The passengers. */
+.row { height: 92px; }
+.seats { display: flex; height: 100%; align-items: flex-start; justify-content: center; gap: 2px; padding: 0 6px; }
+/* They take their seats one after the other. */
+.seat { display: flex; min-width: 44px; max-width: 92px; flex: 1 1 auto; justify-content: center; animation: seat 0.42s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+.portrait { position: relative; display: block; width: 48px; height: 48px; border-radius: 50%; background: #f3e6c9; box-shadow: 0 2px 5px rgb(0 0 0 / 0.45); }
+.city { font-size: 13px; }
+.arrival { position: absolute; left: 50%; bottom: -4px; display: flex; height: 17px; align-items: center; gap: 2px; padding: 0 6px; border-radius: 9px; box-shadow: 0 0 0 2px #2d0a0d; font-size: 12px; font-weight: 700; line-height: 1; white-space: nowrap; transform: translateX(-50%); }
+.arrival svg { width: 12px; height: 12px; }
+
+/* The wish at the end stands beside the animal, in the free corner of the map. */
+.wish { position: absolute; left: 104px; top: 26px; color: #ffd564; font-size: 20px; line-height: 1.12; white-space: nowrap; pointer-events: none; animation: appear 0.9s 0.7s both; }
+.wish span { display: block; }
+.wish span + span { margin-top: 0.12em; color: #f3e6c9; font-size: 0.8em; font-weight: 600; }
+
+@media (max-width: 420px) and (orientation: portrait) {
+  .info { padding: 0 8px; }
+  .seats:has(> :nth-child(5)) .arrival { gap: 1px; padding: 0 4px; letter-spacing: -0.02em; }
+  .seats:has(> :nth-child(5)) .arrival svg { width: 11px; height: 11px; }
+}
+@media (max-height: 720px) and (orientation: portrait) {
+  .timeline { height: 46px; }
+  .info { height: 54px; }
+  .row { height: 82px; }
+  .portrait { width: 44px; height: 44px; }
+  .animal { width: 72px; }
+  .wish { left: 94px; top: 22px; font-size: 19px; }
+}
+/* A tablet held upright has room for larger people. */
+@media (min-width: 700px) and (max-width: 899px) and (min-height: 900px) {
+  .info { --largest: 24px; height: 78px; }
+  .question { font-size: 24px; }
+  .hint, .note, .fact { font-size: 16px; }
+  .fact strong { font-size: 18px; }
+  .row { height: 118px; }
+  .portrait { width: 66px; height: 66px; }
+  .seat { max-width: 120px; }
+  .city { font-size: 16px; }
+  .animal { width: 104px; }
+  .wish { left: 132px; top: 30px; font-size: 30px; }
+}
+/* A phone held sideways: the map takes the left side from top to bottom. */
+@media (orientation: landscape) and (max-height: 499px) {
+  .stage { grid-template: "map bar" auto "map time" auto "map side" minmax(0, 1fr) / minmax(0, 1fr) 286px; padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+  .side { position: relative; }
+  .timeline { height: 48px; }
+  .row { order: -1; height: 158px; }
+  .seats { display: grid; grid-template-columns: repeat(3, 1fr); align-content: start; }
+  .seat { max-width: none; }
+  .info { height: auto; flex: 1; min-height: 0; }
+  .ask { flex-direction: column; align-items: stretch; gap: 8px; text-align: center; }
+  .animal { width: 60px; }
+  .wish { left: 84px; top: 18px; }
+}
+/* A large screen: the bar on top, then the map with everything else beside it. */
+@media (min-width: 900px) and (min-height: 500px) {
+  .stage { grid-template: "bar bar" auto "map time" auto "map side" minmax(0, 1fr) / minmax(0, 1fr) clamp(300px, 26vw, 400px); }
+  .side { position: relative; padding: 0 10px 12px; }
+  .timeline { height: 108px; flex-wrap: wrap; align-content: center; justify-content: space-between; padding: 0 20px; }
+  .clock { zoom: 1.25; }
+  .track { order: 9; flex-basis: 100%; }
+  .info { --largest: 24px; height: clamp(148px, 30vh - 68px, 240px); padding: 0 4px; }
+  .question { font-size: 24px; }
+  .hint, .fact { font-size: 16px; }
+  .note { font-size: 18px; }
+  .fact { line-height: 1.4; }
+  .fact strong { display: block; margin-bottom: 2px; font-size: 20px; }
+  .ask { flex-direction: column; align-items: stretch; text-align: center; }
+  .row { height: auto; }
+  .seats { display: grid; grid-template-columns: repeat(3, 1fr); row-gap: 16px; padding: 8px 6px; }
+  .seat { max-width: none; }
+  .portrait { width: 74px; height: 74px; }
+  .city { font-size: 17px; }
+  .map { --animal: min(13vw, 21vh); }
+  .animal { left: 26px; top: 22px; width: var(--animal); }
+  .wish { left: calc(var(--animal) + 48px); top: calc(var(--animal) / 2 + 22px - 1.12em); font-size: min(3.2vw, 5.4vh); }
+}
+/* Somebody has got off and waves. */
+.welcome { animation: welcome 2.1s both; transform-origin: 50% 100%; }
+.arm { animation: wave 0.42s ease-in-out 5 alternate; }
+.bit { opacity: 0; animation: burst 0.85s cubic-bezier(0.15, 0.7, 0.3, 1) both; }
+.waiting { animation: sway 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 0; }
+.lighting { animation: light 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both; transform-box: fill-box; transform-origin: 50% 50%; }
+.name { animation: appear 0.45s both; }
+.draw { animation: draw 0.9s ease-out both; }
+.thought { animation: pulse 1.2s ease-in-out infinite; }
+.dusk { background: #cbb0ad; mix-blend-mode: multiply; transition: opacity 0.7s; }
+@keyframes welcome { 0% { transform: translate(-50%, -78%) scale(0.2); opacity: 0; } 14% { transform: translate(-50%, -100%) scale(1.08); opacity: 1; } 22%, 84% { transform: translate(-50%, -100%) scale(1); opacity: 1; } 100% { transform: translate(-50%, -106%) scale(0.96); opacity: 0; } }
+@keyframes wave { from { transform: rotate(-14deg); } to { transform: rotate(20deg); } }
+@keyframes burst { 0% { transform: translate(-50%, -50%) scale(0.4); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(calc(var(--x) - 50%), calc(var(--y) - 50%)) rotate(var(--turn)); opacity: 0; } }
+@keyframes sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@keyframes light { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.78; } }
+@keyframes seat { from { transform: translateY(14px) scale(0.7); opacity: 0; } to { transform: none; opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .seat, .wish, .welcome, .arm, .waiting, .lighting, .name, .draw, .thought { animation: none; }
+  .dusk { transition: none; }
+  .welcome { transform: translate(-50%, -100%); }
+}

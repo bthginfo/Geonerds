@@ -1,0 +1,83 @@
+import type { Locale } from "@/lib/types";
+
+/** The words of the game. They load with it; the setup screen has its own in messages.ts. */
+
+/** Half hours as hours: "2.5 h", in German "2,5 h". */
+const inHours = (halves: number, comma: string) => `${String(halves / 2).replace(".", comma)}\u00a0h`;
+const en = (halves: number) => inHours(halves, "."), de = (halves: number) => inHours(halves, ",");
+/** Small numbers in a sentence are words: next to a time of the clock a digit is easily misread. */
+const EN_NUMBERS = ["no", "one", "two", "three", "four", "five", "six"], DE_NUMBERS = ["keine", "eins", "zwei", "drei", "vier", "fünf", "sechs"];
+
+const EN = {
+  hours: en,
+  map: "Map of China with 36 railway stations. Arrow keys choose a station, Enter sends the train there.",
+  goal: (n: number) => (n === 1 ? "Get your passenger home by eight" : `Get all ${EN_NUMBERS[n]} home by eight`),
+  hint: { easy: "Tap a city to go there. Hold it to see how long it takes.", medium: "Tap a city to go there. Not sure where? Ask a passenger.", hard: "Tap a city to go there. Its name appears once you arrive." },
+  hintMouse: { easy: "Click a city and the train takes the fastest way.", medium: "Click a city to go there. Not sure where? Ask a passenger.", hard: "Click a city to go there. Its name appears once you arrive." },
+  dayBefore: (days: number) => (days === 1 ? "The train leaves the day before." : `The train leaves ${EN_NUMBERS[days]} days before.`), eve: (days: number) => (days === 1 ? "day before" : `${days} days before`), today: "New Year’s Eve", newYear: "New Year’s Day",
+  unknown: "City without a name",
+  there: (halves: number, clock: string) => `${en(halves)}, there at ${clock}`,
+  tooLate: "too late", tapToGo: "Tap to go",
+  here: "Your train is here",
+  station: (name: string, halves: number) => (halves ? `${name}, ${en(halves)} away` : `${name}, your train is here`),
+  livesHere: "a passenger lives here", nobody: "Nobody gets off here.",
+  clock: (clock: string, halves: number) => (halves >= 0 ? `It is ${clock}. ${en(halves)} left until dinner at eight.` : `It is ${clock}, after eight.`),
+  late: (halves: number) => `${en(halves)} late`,
+  passengers: "Passengers",
+  onBoard: (name: string) => `${name}, on board`,
+  homeAt: (name: string, clock: string) => `${name}, home at ${clock}`,
+  homeLate: (name: string, clock: string) => `${name}, home at ${clock}, too late`,
+  where: (name: string) => `Where is ${name}?`,
+  show: "Show me, for half an hour",
+  asked: (name: string) => `${name} is where the lantern hangs.`,
+  afterEight: "It is past eight, but everyone still gets home.",
+  afterEightShown: "It is past eight. Lanterns now hang wherever somebody is waiting.",
+  allHome: (clock: string) => `Everyone home by ${clock}`,
+  oneHome: (clock: string) => `Home at ${clock}`,
+  someLate: (n: number, total: number) => `${n} of ${total} home in time`,
+  allLate: "Home, but after eight",
+  best: "Best way", yours: "Your way",
+  perfect: (halves: number) => `There is no faster way: ${en(halves)}`,
+  next: "Next journey",
+  happy: "Happy New Year!",
+  arrivedLate: (clock: string, halves: number) => `Home at ${clock}, ${en(halves)} late`,
+  credit: "Map: Natural Earth",
+  back: "Close",
+};
+const DE: typeof EN = {
+  hours: de,
+  map: "Karte von China mit 36 Bahnhöfen. Die Pfeiltasten wählen einen Bahnhof, Enter schickt den Zug dorthin.",
+  goal: (n) => (n === 1 ? "Bring deinen Fahrgast bis 20 Uhr nach Hause" : `Bring alle ${DE_NUMBERS[n]} bis 20 Uhr nach Hause`),
+  hint: { easy: "Tippe auf eine Stadt. Halte sie, um die Fahrzeit zu sehen.", medium: "Tippe auf eine Stadt. Unsicher? Frag einen Fahrgast.", hard: "Tippe auf eine Stadt. Ihren Namen siehst du erst vor Ort." },
+  hintMouse: { easy: "Klicke auf eine Stadt, der Zug nimmt den schnellsten Weg.", medium: "Klicke auf eine Stadt. Unsicher? Frag einen Fahrgast.", hard: "Klicke auf eine Stadt. Ihren Namen siehst du erst vor Ort." },
+  dayBefore: (days) => (days === 1 ? "Der Zug fährt schon am Tag davor los." : `Der Zug fährt schon ${DE_NUMBERS[days]} Tage davor los.`), eve: (days) => `${days + 1} Tage vor Neujahr`, today: "Tag vor Neujahr", newYear: "Neujahr",
+  unknown: "Stadt ohne Namen",
+  there: (halves, clock) => `${de(halves)}, Ankunft ${clock}`,
+  tooLate: "zu spät", tapToGo: "Tippen zum Fahren",
+  here: "Hier steht dein Zug",
+  station: (name, halves) => (halves ? `${name}, ${de(halves)} entfernt` : `${name}, hier steht dein Zug`),
+  livesHere: "hier wohnt ein Fahrgast", nobody: "Hier steigt niemand aus.",
+  clock: (clock, halves) => (halves >= 0 ? `Es ist ${clock}. Noch ${de(halves)} bis zum Essen um 20 Uhr.` : `Es ist ${clock}, nach 20 Uhr.`),
+  late: (halves) => `${de(halves)} zu spät`,
+  passengers: "Fahrgäste",
+  onBoard: (name) => `${name}, im Zug`,
+  homeAt: (name, clock) => `${name}, zu Hause um ${clock}`,
+  homeLate: (name, clock) => `${name}, zu Hause um ${clock}, zu spät`,
+  where: (name) => `Wo liegt ${name}?`,
+  show: "Zeigen, für eine halbe Stunde",
+  asked: (name) => `${name} liegt dort, wo die Laterne hängt.`,
+  afterEight: "Es ist nach 20\u00a0Uhr, aber nach Hause kommen trotzdem alle.",
+  afterEightShown: "Es ist nach 20\u00a0Uhr. Jetzt hängen überall Laternen, wo noch jemand wartet.",
+  allHome: (clock) => `Alle zu Hause um ${clock}`,
+  oneHome: (clock) => `Zu Hause um ${clock}`,
+  someLate: (n, total) => `${n} von ${total} pünktlich zu Hause`,
+  allLate: "Zu Hause, aber nach 20\u00a0Uhr",
+  best: "Bester Weg", yours: "Dein Weg",
+  perfect: (halves) => `Schneller geht es nicht: ${de(halves)}`,
+  next: "Nächste Reise",
+  happy: "Frohes neues Jahr!",
+  arrivedLate: (clock, halves) => `Zu Hause um ${clock}, ${de(halves)} zu spät`,
+  credit: "Karte: Natural Earth",
+  back: "Schließen",
+};
+export const TEXTS: Record<Locale, typeof EN> = { en: EN, de: DE };

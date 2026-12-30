@@ -69,10 +69,10 @@ export const LINES: readonly Line[] = [
   // North
   ["beijing", "tianjin", 1], ["beijing", "hohhot", 4], ["beijing", "shijiazhuang", 2], ["tianjin", "jinan", 2],
   ["shijiazhuang", "taiyuan", 3], ["shijiazhuang", "zhengzhou", 3], ["shijiazhuang", "jinan", 3],
-  ["taiyuan", "hohhot", 6], ["taiyuan", "xian", 5], ["taiyuan", "zhengzhou", 5],
+  ["taiyuan", "hohhot", 6], ["taiyuan", "xian", 5],
   ["jinan", "qingdao", 3], ["jinan", "zhengzhou", 3], ["jinan", "nanjing", 4],
   // Centre
-  ["zhengzhou", "xian", 4], ["zhengzhou", "wuhan", 3], ["zhengzhou", "hefei", 4], ["zhengzhou", "chongqing", 9],
+  ["zhengzhou", "xian", 4], ["zhengzhou", "wuhan", 3],
   ["wuhan", "hefei", 3], ["wuhan", "changsha", 2], ["wuhan", "nanchang", 4], ["wuhan", "chongqing", 9], ["nanchang", "changsha", 2],
   // North-west
   ["xian", "lanzhou", 5], ["xian", "yinchuan", 6], ["xian", "chengdu", 6], ["hohhot", "yinchuan", 7], ["yinchuan", "lanzhou", 6],
