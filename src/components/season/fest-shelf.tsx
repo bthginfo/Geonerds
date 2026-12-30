@@ -25,7 +25,7 @@ export function FestShelf({ festivals, metaFor, above }: { festivals: readonly S
   const order = inOrder(festivals, today), lead = order[0];
   const [first, ...rest] = order.flatMap((season) => SEASON_CATEGORIES[season].games.map((id) => ({ season, game: getGame(id)! })));
   const several = festivals.length > 1, name = (season: Season) => SEASON_CATEGORIES[season].name[locale];
-  const story = festivalStory(lead, today, locale);
+  const story = festivalStory(lead, today, locale), feast = lead === "holiday" ? (de ? "Weihnachten" : "Christmas") : name(lead);
   const door = lead === "advent" && today.getMonth() === 11 && today.getDate() <= 24 ? today.getDate() : null;
   return (
     <Shelf id="season-title" title={several ? (de ? "Gerade gefeiert" : "Celebrated right now") : name(lead)} action={several ? undefined : untilWhen(lead, today, locale)}>
@@ -38,7 +38,7 @@ export function FestShelf({ festivals, metaFor, above }: { festivals: readonly S
         <div className="flex min-w-0 flex-col gap-3 *:rounded-3xl *:bg-card lg:gap-5">
           {lead === "easter" ? <EasterCustom className="flex-1" /> : story && (
             <section aria-labelledby="story-title" className="flex flex-1 flex-col p-4 max-lg:order-last sm:p-5">
-              <h3 id="story-title" className="font-display text-xl font-bold leading-[1.15]">{several ? name(lead) : de ? "Was wird gefeiert?" : "What is being celebrated?"}</h3>
+              <h3 id="story-title" className="font-display text-xl font-bold leading-[1.15]">{several ? feast : de ? "Was wird gefeiert?" : "What is being celebrated?"}</h3>
               <p className="mt-1.5 text-pretty text-[15px] leading-relaxed text-muted-foreground">{story}</p>
               {rest.length === 0 && <div aria-hidden data-fest={lead} className="fest-scene max-lg:hidden" />}
             </section>

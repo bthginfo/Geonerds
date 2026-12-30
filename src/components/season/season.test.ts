@@ -64,6 +64,8 @@ describe("words of the festivals", () => {
     expect(festivalStory("ramadan", now, "de")).toContain("voraussichtlich am 9. März");
     expect(festivalStory("lunar", now, "en")).toContain("The Year of the Goat begins on 6 February.");
     for (const season of SEASONS) for (const locale of ["de", "en"] as const) expect(festivalStory(season, now, locale)?.length ?? 200, season).toBeLessThan(330);
+    // Easter has a card of its own, New Year the clock.
+    expect(SEASONS.filter((season) => !festivalStory(season, now, "de"))).toEqual(["newyear", "easter"]);
   });
 });
 

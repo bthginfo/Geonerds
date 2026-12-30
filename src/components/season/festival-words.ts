@@ -102,6 +102,9 @@ export function festivalStory(season: Season, now: Date, locale: Locale): string
     case "advent": return de
       ? "Advent heißt Ankunft: die vier Wochen vor Weihnachten. Den ersten Adventskranz hängte Johann Hinrich Wichern 1839 in Hamburg auf. Den gedruckten Kalender machte der Münchner Verleger Gerhard Lang Anfang des 20. Jahrhunderts bekannt."
       : "Advent means arrival: the four weeks before Christmas. Johann Hinrich Wichern hung up the first Advent wreath in Hamburg in 1839. The printed calendar became popular in the early 20th century through Gerhard Lang, a publisher in Munich.";
+    case "holiday": return de
+      ? "An Weihnachten feiern Christen die Geburt Jesu. Geschenke gibt es aber nicht überall am selben Tag: in Deutschland an Heiligabend, in Großbritannien am Morgen danach und in Spanien meist erst am 6. Januar. In Serbien und Georgien feiert man Weihnachten am 7. Januar."
+      : "At Christmas, Christians celebrate the birth of Jesus. But presents do not come on the same day everywhere: on Christmas Eve in Germany, the next morning in Britain and usually not until 6 January in Spain. Serbia and Georgia celebrate Christmas on 7 January.";
     default: return null;
   }
 }
