@@ -46,8 +46,11 @@ export function DoorStage({ ask, picture, night = false, children }: { ask: Reac
     <div className="play-picture"><div className={css.window}><span className={css.wing} /><span className={css.wing} /><div className={cn(css.pane, night && css.night)}>{picture}</div><div className={css.sill}>{SILL_SNOW}</div></div></div>
     <div className="relative flex flex-col gap-3 pt-4 lg:gap-4 lg:pt-0">
       <h2 className={cn("text-balance font-display text-xl font-bold leading-snug text-white transition-opacity duration-200 sm:text-2xl lg:text-[1.7rem]", dock && "max-lg:opacity-0")}>{ask}</h2>
-      <div className={cn("flex flex-col gap-3 transition-opacity duration-200", dock && "pointer-events-none max-lg:opacity-0")} inert={Boolean(dock)}>{children}</div>
-      {dock && <div className="absolute inset-x-0 z-20 max-lg:bottom-[calc(-1*max(12px,env(safe-area-inset-bottom)))] lg:-bottom-2">{dock}</div>}
+      {/* The dock takes the place of the controls: from the lower edge up on phones, from the question down on desktops. */}
+      <div className="lg:relative">
+        <div className={cn("flex flex-col gap-3 transition-opacity duration-200", dock && "pointer-events-none opacity-0")} inert={Boolean(dock)}>{children}</div>
+        {dock && <div className="absolute inset-x-0 z-20 max-lg:bottom-[calc(-1*max(12px,env(safe-area-inset-bottom)))] lg:top-0">{dock}</div>}
+      </div>
     </div>
   </div>;
 }
