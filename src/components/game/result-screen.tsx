@@ -15,7 +15,7 @@ import { BADGES, badgeName } from "@/lib/badges";
 import { FlagImage } from "@/components/flag-image";
 import { getCountryByCca3, countryName } from "@/data/countries";
 import { SupportLink } from "@/components/support-cta";
-import { cn, formatNumber, formatTime } from "@/lib/utils";
+import { cn, formatNumber, formatTime, tweenAt } from "@/lib/utils";
 import { levelFromXp } from "@/lib/level";
 import { ChallengeResultPanel, type ChallengeResultState } from "@/components/challenges/challenge-result";
 import { PERMANENT_GAMES, getGame, type GameConfig } from "@/games/registry";
@@ -46,7 +46,7 @@ function useCountUp(target: number, still: boolean) {
     if (still) { setValue(target); return; }
     const start = performance.now(), span = Math.min(1100, 350 + target / 3);
     let frame = requestAnimationFrame(function step(now) {
-      const p = Math.min(1, (now - start) / span);
+      const p = tweenAt(now, start, span);
       setValue(Math.round(target * (1 - (1 - p) ** 3)));
       if (p < 1) frame = requestAnimationFrame(step);
     });

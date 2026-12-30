@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { geoCentroid, geoGraticule10, geoInterpolate, geoOrthographic, geoPath } from "d3-geo";
 import { loadCountries } from "@/lib/geo";
-import { cn } from "@/lib/utils";
+import { cn, tweenAt } from "@/lib/utils";
 
 /** Where the last globe stopped: the next one turns on from there. */
 let lastCenter: [number, number] = [12, 24];
@@ -67,7 +67,7 @@ export function LocatorGlobe({ ccn3, at, size = 84, className }: {
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { draw(goal); return; }
       const start = performance.now();
       const step = (now: number) => {
-        const p = Math.min(1, (now - start) / 850);
+        const p = tweenAt(now, start, 850);
         draw(way(1 - (1 - p) ** 3));
         if (p < 1) frame = requestAnimationFrame(step);
       };

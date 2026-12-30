@@ -8,7 +8,7 @@ import { useCommitOnLeave } from "@/games/use-commit-on-leave";
 import { haptic } from "@/lib/haptics";
 import { sound } from "@/lib/sound";
 
-/** What the four seasonal games share: counting a run and handing it over with a share text. */
+/** What the seasonal games share: counting a run and handing it over with a share text. */
 
 /** Ten extra points per right answer in a row, at most fifty. */
 export const streakBonus = (streakBefore: number) => Math.min(50, streakBefore * 10);

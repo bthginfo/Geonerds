@@ -12,7 +12,7 @@ import { haptic } from "@/lib/haptics";
 import { regionLabel } from "@/lib/regions";
 import { sound } from "@/lib/sound";
 import type { Country } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, tweenAt } from "@/lib/utils";
 import { useT } from "@/i18n/I18nProvider";
 import { localizedHref } from "@/i18n/locale-path";
 import { dealWarmUp, viewOf, type GlobeView, type WarmUpRound } from "./warm-up-round";
@@ -97,7 +97,7 @@ export function WarmUp() {
     const length = reduced ? 0 : 1050, start = performance.now();
     const lift = 0.45 * Math.min(1, geoDistance([from.lon, from.lat], [to.lon, to.lat]) / 0.8);
     const step = (now: number) => {
-      const t = length ? Math.min(1, (now - start) / length) : 1, ease = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+      const t = length ? tweenAt(now, start, length) : 1, ease = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
       const [lon, lat] = t === 1 ? [to.lon, to.lat] : turn(ease);
       const zoom = Math.max(1, Math.exp(Math.log(from.zoom) + (Math.log(to.zoom) - Math.log(from.zoom)) * ease) * (1 - lift * Math.sin(Math.PI * ease)));
       scene.current = t < 0.35 && before ? { view: { lon, lat, zoom }, lit: before, litAlpha: 1 - t / 0.35 } : { view: { lon, lat, zoom }, lit, litAlpha: Math.min(1, Math.max(0, (t - 0.35) / 0.5)) };

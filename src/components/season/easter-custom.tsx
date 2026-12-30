@@ -16,7 +16,8 @@ import { customOf } from "./easter-customs";
 export function EasterCustom({ className }: { className?: string }) {
   const { locale } = useT();
   const de = locale === "de";
-  const [custom] = useState(() => { const now = new Date(); return customOf(daysToEaster(now), now); });
+  const [today] = useState(() => new Date());
+  const days = daysToEaster(today), custom = customOf(days, today);
   const [picked, setPicked] = useState<string | null>(null);
   const countries = [custom.country, ...custom.others].map(getCountryByCca3).filter((country): country is Country => Boolean(country))
     .sort((a, b) => countryName(a, locale).localeCompare(countryName(b, locale), locale));
@@ -50,7 +51,9 @@ export function EasterCustom({ className }: { className?: string }) {
         })}
       </ul>
       <p className="mt-3 min-h-17 text-pretty text-sm leading-relaxed text-muted-foreground" aria-live="polite">
-        {picked === null ? (de ? "Morgen gibt es den nächsten Brauch." : "The next custom follows tomorrow.") : custom.tell[locale]}
+        {picked !== null ? custom.tell[locale]
+          : days === -1 ? (de ? "Das ist der letzte Brauch für dieses Jahr." : "This is the last custom for this year.")
+          : de ? "Morgen gibt es den nächsten Brauch." : "The next custom follows tomorrow."}
       </p>
     </section>
   );

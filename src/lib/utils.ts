@@ -43,6 +43,11 @@ export function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
+/** How far an animation has come, 0 to 1. A frame's own time can lie just before the start, so it must not go below 0. */
+export function tweenAt(now: number, start: number, span: number) {
+  return clamp((now - start) / span, 0, 1);
+}
+
 /** Great-circle distance in km between two [lng, lat] points. */
 export function haversineKm(a: [number, number], b: [number, number]): number {
   const R = 6371;

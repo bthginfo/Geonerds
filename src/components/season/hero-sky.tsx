@@ -16,7 +16,7 @@ export function HeroSky() {
 }
 
 /** Falling things are fainter behind the text, so that it stays easy to read. */
-const behindText = (width: number, x: number) => (width < 640 ? 0.5 : x < 0.42 ? 0.3 : 1);
+const behindText = (width: number, x: number) => (width < 640 ? 0.5 : x < 0.5 ? 0.3 : 1);
 
 function fireworks(canvas: HTMLCanvasElement) {
   const sparks = new Sparks();

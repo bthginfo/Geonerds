@@ -321,10 +321,10 @@ export function ChickParadeGame(handlers: PlayHandlers) {
 
       {phase === "over" && (
         <div ref={dock} className={cn("absolute inset-x-0 bottom-0 z-10 mx-auto w-full max-w-md lg:pb-4", LOW_LEFT)}>
-          <p className="pb-1.5 text-center text-[11px] text-white [text-shadow:0_1px_3px_#000]">{t("chickparade.credit")}</p>
+          <p className="mx-auto mb-2 w-fit rounded-full bg-[#2a1846]/75 px-2.5 py-0.5 text-[11px] text-white [@media(max-height:499px)]:hidden">{t("chickparade.credit")}</p>
           <AnswerDock className="mx-0" good={right > 0} last onNext={finish}
             title={marks.at(-1)?.code !== EASTER_ISLAND ? t("chickparade.endPractice") : arrived === 0 ? t("chickparade.endNone") : arrived === 1 ? t("chickparade.endOne") : t("chickparade.end", { n: arrived })}
-            answer={t("chickparade.first", { n: right, total: marks.length })}>
+            answer={marks.length > 1 ? t("chickparade.first", { n: right, total: marks.length }) : t(right ? "chickparade.firstOne" : "chickparade.firstNot")}>
             {marks.at(-1)?.code === EASTER_ISLAND && <p>{t("chickparade.fact")}</p>}
           </AnswerDock>
         </div>

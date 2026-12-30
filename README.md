@@ -86,9 +86,12 @@ and the FAQ are built from the registry, so a new game appears there by itself.
 | **24 Doors** | `advent-doors` | Which winter custom belongs to which country? |
 | **Midnight Chase** | `midnight-chase` | In which city does the New Year begin right now? |
 | **Flag Fireworks** | `flag-fireworks` | Name the flag before the sparks fade. |
+| **Chick Parade** | `chick-parade` | Hop across a 3D globe, hatch the right eggs and lead the chicks to Easter Island. |
 
-Seasonal games are listed only during their season (`src/lib/season.ts`); their
-pages, scores and duels keep working all year.
+Seasonal games are listed only during their season; their pages and scores keep
+working all year. `src/lib/season.ts` holds the calendar: Christmas, New Year and
+Easter come back every year by themselves, moving dates included. `/?season=easter`
+shows a season before its time, `/?season=off` the everyday look.
 
 The **daily** and **weekly challenge** mix rounds from these games into one run
 that is the same for every player. **Speed Duel** is played live, against a

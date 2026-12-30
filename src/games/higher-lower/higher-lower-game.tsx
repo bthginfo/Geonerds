@@ -16,7 +16,7 @@ import { haptic } from "@/lib/haptics";
 import { newRunSeed } from "@/lib/random";
 import { scoreForAnswer } from "@/lib/scoring";
 import { sound } from "@/lib/sound";
-import { cn } from "@/lib/utils";
+import { cn, tweenAt } from "@/lib/utils";
 import { comparisonChain, comparisonText, formatMetric, metricName, metricValue, pickFromChain, type Comparison, type Metric } from "./pairs";
 
 const MAX_LIVES = 3;
@@ -265,7 +265,7 @@ function RollingValue({ from, to, metric, locale }: { from: number; to: number; 
   useEffect(() => {
     const start = performance.now();
     let frame = requestAnimationFrame(function step(now) {
-      const p = Math.min(1, (now - start) / ROLL_MS), eased = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+      const p = tweenAt(now, start, ROLL_MS), eased = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
       setValue(metric === "neighbors" ? Math.round(from + (to - from) * eased) : from * (to / from) ** eased);
       if (p < 1) frame = requestAnimationFrame(step);
     });
