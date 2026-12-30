@@ -134,7 +134,7 @@ export function MidsummerSunGame(handlers: PlayHandlers) {
         />
       )}
       <div ref={bar} className="relative z-30 pt-[env(safe-area-inset-top,0px)]">
-        <GameTopBar title={x.bar} onExit={log.complete ? log.finish : handlers.onExit} leave={log.complete ? undefined : log.leave}>
+        <GameTopBar title={t("games.midsummer-sun.name")} onExit={log.complete ? log.finish : handlers.onExit} leave={log.complete ? undefined : log.leave}>
           <RoundPill current={index + 1} total={rounds.length} />
           <StreakPill value={streak} />
           {!practice && <ScorePill value={log.score} />}

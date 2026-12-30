@@ -14,7 +14,8 @@ import { getGame } from "@/games/registry";
 /**
  * The bar above every game: leave, name, status, help. Status chips come in one
  * fixed order for all games (see the order-* classes below), so the score is
- * always in the same place. The name shows only where it fits.
+ * always in the same place. The name shows only where it fits, and in the
+ * tightest spot a little smaller, so that a long word is never cut.
  */
 export function GameTopBar({
   title,
@@ -47,7 +48,7 @@ export function GameTopBar({
         <div className="@container flex min-w-0 flex-1 basis-0 items-center">
           <div className="hidden min-w-0 items-center gap-2 @min-[6.4rem]:flex">
             {Icon && <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground @min-[10rem]:flex"><Icon className="h-4.5 w-4.5" aria-hidden /></span>}
-            <span className="line-clamp-2 font-display text-[15px] font-bold leading-[1.05] sm:text-lg sm:leading-tight">{title}</span>
+            <span className="line-clamp-2 font-display text-[15px] font-bold leading-[1.05] @max-[7.1rem]:text-[13.5px] sm:text-lg sm:leading-tight">{title}</span>
           </div>
         </div>
         <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1 sm:gap-1.5">{children}</div>

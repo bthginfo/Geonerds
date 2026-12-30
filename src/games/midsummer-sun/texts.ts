@@ -11,8 +11,6 @@ const span = (minutes: number) => { const time = partsOf(minutes); return time.h
 
 export const TEXTS = {
   en: {
-    /** The name in the bar above the game, with places where it may break when points and streak need the room. */
-    bar: "Midsummer Sun",
     ask: { june: "How long is the day on 21\u00a0June?", december: "How long is the day on 21\u00a0December?" } satisfies Record<SolsticeDay, string>,
     date: { june: "21\u00a0June", december: "21\u00a0December" } satisfies Record<SolsticeDay, string>,
     month: { june: "June", december: "December" } satisfies Record<SolsticeDay, string>,
@@ -38,7 +36,6 @@ export const TEXTS = {
     globe: (city: string, light: boolean) => (light ? `Globe with day and night: how much of its circle ${city} spends in the light` : `Globe with ${city}`),
   },
   de: {
-    bar: "Mittsommer\u00adsonne",
     ask: { june: "Wie lang ist der Tag am 21.\u00a0Juni?", december: "Wie lang ist der Tag am 21.\u00a0Dezember?" } satisfies Record<SolsticeDay, string>,
     date: { june: "21.\u00a0Juni", december: "21.\u00a0Dezember" } satisfies Record<SolsticeDay, string>,
     month: { june: "Juni", december: "Dezember" } satisfies Record<SolsticeDay, string>,
