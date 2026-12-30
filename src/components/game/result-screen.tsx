@@ -18,8 +18,9 @@ import { SupportLink } from "@/components/support-cta";
 import { cn, formatNumber, formatTime, tweenAt } from "@/lib/utils";
 import { levelFromXp } from "@/lib/level";
 import { ChallengeResultPanel, type ChallengeResultState } from "@/components/challenges/challenge-result";
-import { PERMANENT_GAMES, getGame, type GameConfig } from "@/games/registry";
-import { categoryOf } from "@/games/categories";
+import { getGame } from "@/games/registry";
+import { upNext } from "@/games/up-next";
+import { useFestivals } from "@/hooks/use-season";
 import { gameStyle } from "@/games/look";
 import { GameArt } from "@/components/home/game-art";
 import { msUntilNextDaily } from "@/games/puzzle-kit";
@@ -269,16 +270,10 @@ function Panel({ title, icon, children }: { title: string; icon?: React.ReactNod
   );
 }
 
-/** Related games: two from the same theme, one from elsewhere, so players discover more. */
 function UpNext({ gameId, seed }: { gameId: string; seed: number }) {
   const { t, locale } = useT();
   const pathname = usePathname();
-  const own = categoryOf(gameId);
-  const turn = Math.abs(Math.floor(seed / 1000));
-  const same = (own?.games ?? []).filter((id) => id !== gameId && getGame(id));
-  const other = PERMANENT_GAMES.map((game) => game.id).filter((id) => id !== gameId && !own?.games.includes(id));
-  const ids = [...new Set([same[turn % Math.max(1, same.length)], same[(turn + 1) % Math.max(1, same.length)], other[(turn * 7) % Math.max(1, other.length)]])];
-  const games = ids.map((id) => (id ? getGame(id) : undefined)).filter((game): game is GameConfig => Boolean(game));
+  const games = upNext(gameId, Math.abs(Math.floor(seed / 1000)), useFestivals());
   if (!games.length) return null;
   return (
     <section aria-labelledby="up-next-title">

@@ -50,6 +50,12 @@ export function AdventCalendarGame(handlers: PlayHandlers) {
   useEffect(() => { const canvas = flakes.current; return canvas && outside ? snow(canvas, reduced) : undefined; }, [reduced, outside]);
   // The first door that can be opened has the focus, so that Enter opens it.
   useEffect(() => { const timer = window.setTimeout(() => { if (!document.querySelector('[role="dialog"]')) area.current?.querySelector<HTMLElement>("[data-state=today], [data-state=ready]")?.focus({ preventScroll: true }); }, 60); return () => window.clearTimeout(timer); }, [area]);
+  // Back on the street, the next door that can be opened has the focus, as soon as the street can be seen again.
+  useEffect(() => {
+    if (view || !last.current) return;
+    const timer = window.setTimeout(() => (area.current?.querySelector<HTMLElement>("[data-state=today], [data-state=ready]") ?? last.current)?.focus({ preventScroll: true }), 60);
+    return () => window.clearTimeout(timer);
+  }, [view, area]);
   // A visit counts even when somebody just closes the page after a door or two.
   useCommitOnLeave(run.finish, { active: counts && run.marks.length > 0, hiddenMs: 300_000 });
 
@@ -81,8 +87,6 @@ export function AdventCalendarGame(handlers: PlayHandlers) {
     if (!reduced && camera.current) await animate(camera.current, { scale: 1, x: 0, y: 0 }, { duration: 0.6, ease: [0.3, 0, 0.2, 1] });
     setView(null); moving.current = false;
     if (fresh) { if (available.every((other) => other === door || opened[other]) && available.length === DOORS) bells.feast(); else bells.lit(); }
-    const next = area.current?.querySelector<HTMLElement>("[data-state=today], [data-state=ready]");
-    (next ?? last.current)?.focus({ preventScroll: true });
   };
 
   const puzzle = view ? puzzles[view.door - 1] : null, before = view && !outcome ? opened[view.door] : undefined;

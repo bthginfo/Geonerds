@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { geoMercator, geoPath, type GeoProjection } from "d3-geo";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -41,11 +41,13 @@ const SILL_SNOW = <svg viewBox="0 0 400 15" preserveAspectRatio="none" aria-hidd
 
 /** One open window with a picture in it, and the question with its controls below or beside it. */
 export function DoorStage({ ask, picture, night = false, children }: { ask: React.ReactNode; picture: React.ReactNode; /** A window looking out into the night instead of a lit room. */ night?: boolean; children?: React.ReactNode }) {
-  const { dock } = useDoor();
+  const { dock } = useDoor(), question = useRef<HTMLHeadingElement>(null), waiting = !dock;
+  // Behind a door, the reading starts at the question, and Tab goes on to the answers.
+  useEffect(() => { const held = document.activeElement; if (waiting && (!held || held === document.body || held.closest("[inert]"))) question.current?.focus({ preventScroll: true }); }, [waiting]);
   return <div className="play-stage">
     <div className="play-picture"><div className={css.window}><span className={css.wing} /><span className={css.wing} /><div className={cn(css.pane, night && css.night)}>{picture}</div><div className={css.sill}>{SILL_SNOW}</div></div></div>
     <div className="relative flex flex-col gap-3 pt-4 lg:gap-4 lg:pt-0">
-      <h2 className={cn("text-balance font-display text-xl font-bold leading-snug text-white transition-opacity duration-200 sm:text-2xl lg:text-[1.7rem]", dock && "max-lg:opacity-0")}>{ask}</h2>
+      <h2 ref={question} tabIndex={-1} className={cn("text-balance font-display text-xl font-bold leading-snug text-white outline-none transition-opacity duration-200 sm:text-2xl lg:text-[1.7rem]", dock && "max-lg:opacity-0")}>{ask}</h2>
       {/* The dock takes the place of the controls: from the lower edge up on phones, from the question down on desktops. */}
       <div className="lg:relative">
         <div className={cn("flex flex-col gap-3 transition-opacity duration-200", dock && "pointer-events-none opacity-0")} inert={Boolean(dock)}>{children}</div>
