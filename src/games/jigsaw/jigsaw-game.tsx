@@ -205,7 +205,7 @@ export function JigsawGame({ difficulty, roundCount, practice, seed, recent, cha
     run.current.hits.add(anchor.cca3);
     const names = trouble.length ? new Intl.ListFormat(locale, { type: "conjunction" }).format(trouble) : "";
     run.current.review.push({
-      key: anchor.cca3, good: !trouble.length && !round.current.hinted, answer: name(anchor), flag: anchor.flag,
+      key: anchor.cca3, good: !trouble.length && !round.current.hinted, helped: !trouble.length && round.current.hinted, answer: name(anchor), flag: anchor.flag,
       subject: trouble.length ? (de ? `daneben bei ${names}` : `missed with ${names}`) : round.current.hinted ? (de ? "mit Tipp gelöst" : "solved with a hint") : de ? `${neighbors.length === 2 ? "beide" : `alle ${neighbors.length}`} Nachbarn auf Anhieb` : `${neighbors.length === 2 ? "both" : `all ${neighbors.length}`} neighbours first try`,
     });
     const summary = { earned: round.current.earned, missed: new Set(round.current.missed.keys()) };
