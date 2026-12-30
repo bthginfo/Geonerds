@@ -100,8 +100,8 @@ export function festivalStory(season: Season, now: Date, locale: Locale): string
       ? "Der Name kommt von All Hallows’ Eve, dem Abend vor Allerheiligen. Viele Bräuche stammen aus Irland, wo man früher Gesichter in Rüben schnitzte. Auswanderer nahmen sie mit nach Nordamerika, und dort wurde aus der Rübe der Kürbis."
       : "The name comes from All Hallows’ Eve, the evening before All Saints’ Day. Many customs are from Ireland, where faces used to be carved into turnips. Emigrants took them to North America, and there the turnip became a pumpkin.";
     case "advent": return de
-      ? "Advent heißt Ankunft: die vier Wochen vor Weihnachten. Den ersten Adventskranz hängte Johann Hinrich Wichern 1839 in Hamburg auf, den ersten gedruckten Adventskalender brachte Gerhard Lang Anfang des 20. Jahrhunderts in München heraus."
-      : "Advent means arrival: the four weeks before Christmas. Johann Hinrich Wichern hung up the first Advent wreath in Hamburg in 1839, and Gerhard Lang published the first printed Advent calendars in Munich in the early 20th century.";
+      ? "Advent heißt Ankunft: die vier Wochen vor Weihnachten. Den ersten Adventskranz hängte Johann Hinrich Wichern 1839 in Hamburg auf. Den gedruckten Kalender machte der Münchner Verleger Gerhard Lang Anfang des 20. Jahrhunderts bekannt."
+      : "Advent means arrival: the four weeks before Christmas. Johann Hinrich Wichern hung up the first Advent wreath in Hamburg in 1839. The printed calendar became popular in the early 20th century through Gerhard Lang, a publisher in Munich.";
     default: return null;
   }
 }

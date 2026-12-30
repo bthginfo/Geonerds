@@ -25,7 +25,7 @@ export function HomeHero({ greeting, puzzle, allSolved, points, onSurprise }: { 
       <HeroSky />
       <div className="home-hero relative">
         <div className="area-copy min-w-0">
-          {greeting && <p className="mb-1 text-[15px] font-semibold text-white/90">{greeting}</p>}
+          <p className="hero-greeting mb-1 text-[15px] font-semibold text-white/90">{greeting}</p>
           {/* One line on every phone, so that the four answers stay above the navigation. */}
           <h1 id="home-title" className={cn(de ? "text-[min(2.15rem,8.8vw)]" : "text-[min(2.15rem,7.05vw)]", "text-balance font-display font-bold leading-[1.02] sm:text-5xl lg:text-[3.6rem]")}>{de ? "Die Welt spielend kennen." : "Play your way around the world."}</h1>
           <p className="mt-4 hidden max-w-md text-base leading-relaxed text-white/90 lg:block">{intro(de)}</p>

@@ -18,6 +18,7 @@ import type { Season } from "@/lib/season";
 import { useSettings } from "@/store/settings";
 import { useT } from "@/i18n/I18nProvider";
 import { localizedHref } from "@/i18n/locale-path";
+import { Ball } from "./warm-up-frame";
 import { dealWarmUp, viewOf, type GlobeView, type WarmUpRound } from "./warm-up-round";
 
 const BEST_KEY = "geonerds-warmup";
@@ -212,10 +213,11 @@ export function WarmUp() {
   return (
     <>
       <div className="home-globe relative mx-auto aspect-square w-full max-w-[min(100%,24rem)]" data-mood={picked === null ? undefined : good ? "good" : "bad"}>
+        <Ball />
         <canvas
           ref={canvas} role="img"
           aria-label={round ? (de ? `Globus. Ein Land in ${regionLabel(round.answer.region, locale)} leuchtet.` : `Globe. A country in ${regionLabel(round.answer.region, locale)} is lit up.`) : (de ? "Globus" : "Globe")}
-          className="h-full w-full cursor-grab touch-pan-y font-display active:cursor-grabbing"
+          className="relative h-full w-full cursor-grab touch-pan-y font-display active:cursor-grabbing"
           onPointerDown={(event) => { drag.current = { x: event.clientX, y: event.clientY }; event.currentTarget.setPointerCapture(event.pointerId); }}
           onPointerMove={onPointerMove}
           onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}
@@ -228,7 +230,6 @@ export function WarmUp() {
             <p className="flex shrink-0 items-center gap-1 text-sm font-semibold tabular-nums text-white/85">
               <Flame className={cn("h-4 w-4", streak > 0 ? "fill-[#ffcf3f] text-[#ffcf3f]" : "text-white/60")} aria-hidden />
               <span className="sr-only">{de ? "Serie " : "Streak "}</span>{streak}
-              {best > 0 && <span className="font-medium text-white/65">{de ? `Rekord ${best}` : `best ${best}`}</span>}
             </p>
           )}
         </div>
@@ -250,9 +251,10 @@ export function WarmUp() {
         </div>
         <p className="mt-2.5 min-h-5 text-sm leading-snug text-white/85" aria-live="polite">
           {failed ? (de ? "Der Globus lädt gerade nicht. Die Spiele funktionieren trotzdem." : "The globe can't load right now. The games still work.")
-            : picked !== null ? (good ? (de ? `Richtig, das ist ${name}.` : `Right, that is ${name}.`) : (de ? `Das ist ${name}.` : `That is ${name}.`))
+            : picked !== null ? (good ? (de ? `Richtig: ${name}.` : `Right: ${name}.`) : (de ? `Richtig wäre: ${name}.` : `The answer: ${name}.`))
               : count >= 3 ? <Link href={localizedHref("/play/outline", pathname)} className="font-semibold text-white underline decoration-white/50 underline-offset-4 hover:decoration-white">{de ? "Mehr davon: Umrisse erraten" : "More like this: guess the outline"}</Link>
-                : (de ? "Zum Aufwärmen, ohne Punkte." : "Just a warm-up, no points.")}
+                : best > 1 ? (de ? `Dein Rekord: ${best} in Folge.` : `Your best: ${best} in a row.`)
+                  : (de ? "Zum Aufwärmen, ohne Punkte." : "Just a warm-up, no points.")}
         </p>
       </div>
     </>

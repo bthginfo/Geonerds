@@ -297,7 +297,7 @@ html[data-season="halloween"] {
     padding-top: 34px;
     padding-bottom: 112px;
     background:
-      url("/season/halloween-moon.svg") no-repeat right 34px top -28px / 176px,
+      url("/season/halloween-moon.svg") no-repeat right 42px top -22px / 152px,
       radial-gradient(44rem 14rem at 50% 100%, oklch(0.62 0.16 40 / .6), transparent 76%),
       linear-gradient(172deg, #160a2b, #341658 54%, #5b2468 84%, #7f3560);
   }

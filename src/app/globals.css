@@ -240,6 +240,9 @@ html[data-playing] .game-about, html[data-playing] .site-chrome, html[data-playi
 .home-hero { display: grid; gap: 12px; grid-template: "copy" "cta" "globe" "quiz" "foot" / minmax(0, 1fr); }
 .home-globe { --air: 150 196 255; --sea-1: #2f5fd0; --sea-2: #17388f; --sea-3: #0a1c56; --grid: rgb(190 214 255 / .13); --land: #6f96e6; --coast: rgb(10 28 86 / .75); --lit: #ffcf3f; --glow: #ffb300; --lit-edge: #fff6d6; }
 .home-hero > .area-copy { grid-area: copy; }
+/* During a festival the line above the title has its place before the greeting is known. */
+.hero-greeting { min-height: 1.5em; }
+html:not([data-season]) .hero-greeting:empty { display: none; }
 .home-hero > .home-globe { grid-area: globe; max-width: min(74vw, 29svh, 24rem); min-width: 10.5rem; }
 .home-hero > .home-quiz { grid-area: quiz; }
 .home-hero > .area-cta { grid-area: cta; }
