@@ -14,6 +14,7 @@ import { SwitchRow } from "@/components/ui/switch";
 import { GameArt } from "@/components/home/game-art";
 import { AdastraSetupPhoto } from "@/components/community/adastra-feature";
 import { cn, formatNumber } from "@/lib/utils";
+import { LEVEL_HINTS } from "@/games/level-hints";
 import { gameStyle } from "@/games/look";
 import { readDailyRecord, type DailyRecord } from "@/games/puzzle-kit";
 import { GameHelpContent } from "./game-help";
@@ -49,7 +50,7 @@ export function SetupFrame({ config, back, onHelp, intro, label, children, bar }
   const { t } = useT();
   return (
     <div className="game-scope play-ground flex flex-1 flex-col" style={gameStyle(config.id)}>
-      <div className="mx-auto grid w-full max-w-5xl flex-1 content-start lg:grid-cols-[minmax(0,1.15fr)_minmax(22rem,1fr)] lg:items-start lg:gap-10 lg:px-5 lg:py-10">
+      <div className="mx-auto grid w-full max-w-5xl flex-1 content-start flat:max-lg:grid-cols-[minmax(0,1fr)_minmax(19rem,1fr)] flat:max-lg:pl-[env(safe-area-inset-left)] flat:max-lg:pr-[env(safe-area-inset-right)] lg:grid-cols-[minmax(0,1.15fr)_minmax(22rem,1fr)] lg:items-start lg:gap-10 lg:px-5 lg:py-10">
         <div className="min-w-0">
           <div className="relative">
             <GameArt game={config} eager sizes="(min-width: 1024px) 560px, 100vw" className="aspect-[16/10] max-h-[38dvh] min-h-44 w-full lg:max-h-none lg:rounded-[28px]" />
@@ -142,7 +143,7 @@ export function SetupScreen({ config, values, onChange, best, streak, firstTime,
               </Row>
             ))}
             {config.supportsDifficulty && (
-              <Row label={t("common.difficulty")} hint={t(id === "adastra" ? `adastra.difficulty.${difficulty}` : `difficulty.${difficulty}.desc`)}>
+              <Row label={t("common.difficulty")} hint={LEVEL_HINTS[id]?.[locale][difficulty] ?? t(id === "adastra" ? `adastra.difficulty.${difficulty}` : `difficulty.${difficulty}.desc`)}>
                 <div className="geo-segmented grid grid-cols-3 gap-1">{DIFFICULTIES.map((d) => <button key={d} type="button" aria-pressed={difficulty === d} onClick={() => onChange({ difficulty: d })} className={SEGMENT}>{t(`difficulty.${d}`)}</button>)}</div>
               </Row>
             )}

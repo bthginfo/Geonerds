@@ -2,6 +2,8 @@
 @import "tailwindcss" source("../");
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* A phone held sideways: wide, but hardly taller than two buttons and a picture. */
+@custom-variant flat (@media (orientation: landscape) and (max-height: 499px));
 
 :root {
   --background: oklch(0.974 0.006 255);

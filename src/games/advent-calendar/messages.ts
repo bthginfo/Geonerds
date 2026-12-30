@@ -5,7 +5,7 @@ export const ADVENT_CALENDAR_MESSAGES: Record<Locale, Record<string, string>> = 
   en: {
     "games.advent-calendar.name": "Advent Calendar",
     "games.advent-calendar.short": "A little puzzle every day from 1 to 24 December.",
-    "howto.advent-calendar": "One more window opens on every day of December. A different puzzle waits behind each: biscuits in the shape of countries, a sleigh to stop, a flag to knit.\nDoors: Today's door glows. You can catch up on the ones you missed, and new ones open at midnight.\nPoints: Up to 300 for each door you solve. The better your answer, the more. A good try still earns up to 100.\nOnce: The first go at a door counts. You can look at it again afterwards.",
+    "howto.advent-calendar": "One more window opens on every day of December. A different puzzle waits behind each: biscuits in the shape of countries, a sleigh to stop, a flag to knit.\nDoors: Today’s door glows. You can catch up on the ones you missed, and new ones open at midnight.\nPoints: Up to 300 for each door you solve. The better your answer, the more. A good try still earns up to 100.\nOnce: The first go at a door counts. You can look at it again afterwards.",
     "adventcalendar.setupNote": "The calendar is the same for everybody and new every year. Outside December you can open the last one, all 24 doors at once.",
   },
   de: {

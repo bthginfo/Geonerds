@@ -16,7 +16,7 @@ const EN = {
   notInDuel: (n: number) => `Door ${n} is not part of this duel.`,
   done: "Finish",
   door: (n: number) => `Door ${n}`,
-  doorReady: "ready to open", doorToday: "today's door", doorShut: "still closed", doorGood: "solved", doorTried: "open, not solved",
+  doorReady: "ready to open", doorToday: "today’s door", doorShut: "still closed", doorGood: "solved", doorTried: "open, not solved",
   back: "Back to the street",
   before: (points: number) => `You opened this door earlier: ${points} points.`,
   beforePractice: "You have already opened this door.",

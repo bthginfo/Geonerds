@@ -109,7 +109,7 @@ export const REGIONS: Record<string, Record<Locale, Region>> = {
     de: { ...von("Dakar", "Cotonou"), fact: "Côte d'Ivoire hat fünf Nachbarn: Liberia, Guinea, Mali, Burkina Faso und Ghana." },
   },
   greatlakes: {
-    en: { name: "Africa's Great Lakes", ask: "Africa's Great Lakes", fact: "Three countries share Lake Victoria: Tanzania, Uganda and Kenya." },
+    en: { name: "Africa’s Great Lakes", ask: "Africa’s Great Lakes", fact: "Three countries share Lake Victoria: Tanzania, Uganda and Kenya." },
     de: { name: "Afrikas Große Seen", ask: "Afrikas Große Seen", fact: "Drei Länder teilen sich den Victoriasee: Tansania, Uganda und Kenia." },
   },
   southafrica: {

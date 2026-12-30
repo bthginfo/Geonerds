@@ -28,7 +28,7 @@ export const FACTS: Record<string, Record<Locale, string>> = {
     de: "Offiziell gilt in ganz China dieselbe Uhrzeit. Ganz im Westen geht die Sonne deshalb über zwei Stunden später unter.",
   },
   "Bandar Seri Begawan": {
-    en: "In Brunei's capital a cannon shot tells people that it is time for sungkai, the evening meal of Ramadan.",
+    en: "In Brunei’s capital a cannon shot tells people that it is time for sungkai, the evening meal of Ramadan.",
     de: "In Bruneis Hauptstadt meldet ein Kanonenschuss, dass es Zeit für Sungkai ist, das Abendessen im Ramadan.",
   },
   Semarang: {
@@ -61,7 +61,7 @@ export const FACTS: Record<string, Record<Locale, string>> = {
     de: "In ganz Indien gilt dieselbe Uhrzeit. In Kalkutta geht die Sonne deshalb rund eine Stunde früher unter als in Mumbai.",
   },
   Kathmandu: {
-    en: "Nepal's clocks are 15 minutes ahead of India's. Time zones with quarter hours are very rare.",
+    en: "Nepal’s clocks are 15 minutes ahead of India’s. Time zones with quarter hours are very rare.",
     de: "Nepals Uhren gehen denen in Indien 15 Minuten voraus. Zeitzonen mit Viertelstunden sind sehr selten.",
   },
   Colombo: {
@@ -150,7 +150,7 @@ export const FACTS: Record<string, Record<Locale, string>> = {
     de: "Nach 22 Jahren Pause kehrte 2015 die Kanone nach Medina zurück, die im Ramadan den Sonnenuntergang verkündet.",
   },
   Damascus: {
-    en: "Before sunset in Ramadan street sellers fry na'em, a crisp flatbread with date or grape syrup.",
+    en: "Before sunset in Ramadan street sellers fry na’em, a crisp flatbread with date or grape syrup.",
     de: "Vor dem Sonnenuntergang backen Straßenhändler im Ramadan Naem, ein knuspriges Fladenbrot mit Dattel- oder Traubensirup.",
   },
   Amman: {
@@ -203,7 +203,7 @@ export const FACTS: Record<string, Record<Locale, string>> = {
     de: "Ab dem zehnten Abend des Ramadan setzen Kinder in Mali Masken auf und tanzen für kleine Gaben: Yogoro.",
   },
   Casablanca: {
-    en: "Before dawn in Ramadan the nafar walks through Morocco's old towns and wakes people with a long horn.",
+    en: "Before dawn in Ramadan the nafar walks through Morocco’s old towns and wakes people with a long horn.",
     de: "Vor dem Morgengrauen zieht im Ramadan der Nafar durch Marokkos Altstädte und weckt die Leute mit einem langen Horn.",
   },
   Dakar: {
@@ -228,7 +228,7 @@ export const FACTS: Record<string, Record<Locale, string>> = {
     de: "Im Ramadan hängen Botschaften aus Lichtern zwischen den Minaretten. Diese Kunst, Mahya, ist rund 400 Jahre alt.",
   },
   Tirana: {
-    en: "In Albania drummers play the lodra, a drum with two heads, to announce the start and end of each day's fast.",
+    en: "In Albania drummers play the lodra, a drum with two heads, to announce the start and end of each day’s fast.",
     de: "In Albanien kündigen Trommler mit der Lodra, einer Trommel mit zwei Fellen, Anfang und Ende des Fastentags an.",
   },
   Sarajevo: {
