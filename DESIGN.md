@@ -176,7 +176,7 @@ The front matter holds the light values and their dark counterparts. Components 
 - **Maps** share one set of tokens in every game: `--map-sea`, `--map-sea-deep`, `--map-land`, `--map-border`, `--map-line`. Terrain games (Country Golf, Balloon Voyage) paint real elevation instead.
 - **Knowledge.** `--dex-discovered`, `-researched`, `-unlocked` and `-mastered` show how well a country is known: the more ink, the more knowledge, and gold for mastered.
 - **Medals** are bronze, silver and gold, with a different edge for each.
-- **Night.** Games that play at night (Midnight Chase, Flag Fireworks, the Geo-Nerd show, Sleigh Drop, Lantern Light, Sea of Lights, Ghost Countries) keep their dark sky in both themes (`night-ground`).
+- **Night.** Games that play at night (Midnight Chase, Flag Fireworks, the Geo-Nerd show, Sea of Lights, Ghost Countries) keep their dark sky in both themes (`night-ground`). Some games bring a stage of their own that is just as dark in both themes: the snowy night of Sleigh Drop, the dusk of Lantern Light, the lacquer of The Great Journey Home, the wine-red paper of Halfway Hearts, the violet behind Powder Planet.
 
 ## Typography
 

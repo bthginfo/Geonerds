@@ -56,7 +56,8 @@ export const ZONE_CITIES: ZoneCity[] = [
   z(1, "MEX", "Mexico City", "Mexiko-Stadt", 19.43, -99.13, "America/Mexico_City"),
   z(2, "USA", "Denver", "Denver", 39.74, -104.99, "America/Denver"),
   z(1, "USA", "Los Angeles", "Los Angeles", 34.05, -118.24, "America/Los_Angeles"),
-  z(2, "CAN", "Vancouver", "Vancouver", 49.28, -123.12, "America/Vancouver"),
+  // British Columbia has kept summer time since March 2026. Older devices do not know that yet, but they know Whitehorse, which has had the same time all year since 2020.
+  z(2, "CAN", "Vancouver", "Vancouver", 49.28, -123.12, "America/Whitehorse"),
   z(2, "USA", "Anchorage", "Anchorage", 61.22, -149.9, "America/Anchorage"),
   z(1, "USA", "Honolulu", "Honolulu", 21.31, -157.86, "Pacific/Honolulu"),
 ];

@@ -35,7 +35,9 @@ export function fanousGeometry(): THREE.BufferGeometry {
     const [r0, y0, part] = PROFILE[row], [r1, y1] = PROFILE[row + 1];
     for (let side = 0; side < SIDES; side++) quad([corner(r0, y0, side), corner(r0, y0, side + 1), corner(r1, y1, side + 1), corner(r1, y1, side)], part, side);
   }
-  const ring = new THREE.TorusGeometry(0.075, 0.016, 5, 12).translate(0, 1.2, 0).toNonIndexed();
+  // A leaning lantern shows its bottom.
+  for (let side = 0; side < SIDES; side++) quad([corner(PROFILE[0][0], 0, side + 1), corner(PROFILE[0][0], 0, side), corner(0, 0, side), corner(0, 0, side)], METAL, side);
+  const ring = new THREE.TorusGeometry(0.075, 0.016, 4, 9).translate(0, 1.2, 0).toNonIndexed();
   const at = ring.getAttribute("position"), up = ring.getAttribute("normal");
   for (let i = 0; i < at.count; i++) {
     position.push(at.getX(i), at.getY(i), at.getZ(i));
@@ -63,15 +65,10 @@ vec3 glassColor(float tint) {
 const vec3 AMBER = ${glsl(AMBER)};
 `;
 
-export const FANOUS_VERTEX = /* glsl */ `
-attribute vec4 look;
-varying vec4 vLook;
-varying vec3 vPart, vEye, vNormal2;
-varying float vLit, vTint;
-void fanous(vec3 local, vec3 normal, vec3 eye) { vLook = look; vPart = local; vNormal2 = normal; vEye = eye; }
-`;
-
-/** Needs vLook, vPart (place on the model), vEye (direction to the camera, in model space), vLit, vTint and vShade (sunlight). */
+/**
+ * vPart is the place on the model and vEye the direction to the camera seen from there, both in the
+ * lantern's own axes. vLit goes from cold to burning, vShade from night to full sun.
+ */
 export const FANOUS_FRAGMENT = /* glsl */ `
 varying vec4 vLook;
 varying vec3 vPart, vEye, vWorldNormal;
@@ -99,20 +96,25 @@ void main() {
     float line = inside(abs(shape + 0.03) - 0.035) * smoothstep(0.28, 0.1, fwidth(shape));
     metal = max(1.0 - inside(frame), line * 0.85);
   }
-  bool odd = mod(vLook.w, 2.0) > 0.5;
+  bool odd = mod(floor(vLook.w + 0.5), 2.0) > 0.5;
   vec3 accent = glassColor(vTint), glass = (inner > 0.5) == odd ? AMBER : accent;
 
-  float light = clamp(dot(n, uSun) * 0.6 + 0.4, 0.0, 1.0) * vShade, rim = pow(1.0 - abs(dot(normalize(vPart * vec3(1.0, 0.0, 1.0) + 1e-4), eye * vec3(1.0, 0.0, 1.0))), 2.0);
-  vec3 iron = vec3(0.036, 0.046, 0.062) * (0.55 + 1.5 * light) + vec3(0.32, 0.24, 0.13) * pow(light, 5.0) * 0.7;
-  vec3 brass = vec3(0.62, 0.34, 0.1) * (0.35 + 0.75 * flame) + vec3(0.95, 0.55, 0.18) * rim * 0.22;
-  vec3 dark = glass * 0.11 * (0.5 + light) + vec3(0.04, 0.06, 0.08) * light;
+  // Which way this face of the lantern points, seen in its own axes.
+  vec3 face = normalize(cross(dFdx(vPart), dFdy(vPart)));
+  face *= sign(dot(face, eye));
+  float light = clamp(dot(n, uSun) * 0.6 + 0.4, 0.0, 1.0) * vShade, shine = pow(max(dot(face, normalize(vec3(-0.5, 0.55, 0.67))), 0.0), 14.0);
+  vec3 iron = vec3(0.105, 0.068, 0.036) * (0.45 + 1.5 * light) + vec3(0.62, 0.45, 0.26) * shine * (0.05 + 0.3 * light);
+  // Ledges above and below the panes catch their light; everything else stands dark in front of it.
+  float ledge = pane || part > 2.5 ? 0.0 : smoothstep(0.2, 0.9, abs(face.y)) * step(0.01, vPart.y);
+  vec3 brass = vec3(0.3, 0.125, 0.028) * (0.55 + 0.5 * flame) + vec3(0.78, 0.4, 0.1) * ledge * 0.75 + vec3(1.0, 0.62, 0.26) * shine * 0.42;
+  vec3 dark = glass * glass * 0.13 * (0.7 + light) + vec3(0.018, 0.028, 0.04) + vec3(0.3, 0.36, 0.42) * pow(light, 9.0) * 0.5;
   vec3 burning = glass * (0.5 + 1.15 * flame) + vec3(1.0, 0.72, 0.34) * pow(flame, 4.0) * 0.75;
 
-  vec3 color = mix(mix(dark, burning, vLit), mix(iron, brass, vLit * 0.9), pane ? metal : 1.0);
+  vec3 color = mix(mix(dark, burning, vLit), mix(iron, brass, min(vLit, 1.0)), pane ? metal : 1.0);
   if (part > 2.5) {
     // Small holes in the dome let the light out.
     float hole = inside(length(vec2((fract(vLook.x * 2.0) - 0.5) * 1.3, y - 0.5)) - 0.24) * smoothstep(0.5, 0.2, fwidth(y));
-    color = mix(color, mix(vec3(0.02), vec3(1.0, 0.62, 0.24), vLit), hole * 0.9);
+    color = mix(color, mix(vec3(0.02), vec3(1.0, 0.66, 0.28), vLit), hole * 0.9);
   }
   gl_FragColor = vec4(color, 1.0);
   #include <colorspace_fragment>

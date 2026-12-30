@@ -65,25 +65,15 @@ export function sunsetOn(place: Spot & { zone: string }, day: Day): number | nul
   const off = wanted - dayNumber(place.zone, noon);
   if (off) noon = noonNear(place.lng, noon + off * 864e5);
   let at = noon + 6 * HOUR;
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 7; i++) {
     const sun = sunAt(at), share = (sin(SUNSET_ALTITUDE) - sin(place.lat) * sin(sun.lat)) / (cos(place.lat) * cos(sun.lat));
     if (Math.abs(share) >= 1) return null;
-    at = noon + (Math.acos(share) / RAD / 15) * HOUR;
+    // How far the Earth has turned since noon, and how far it has to turn until sunset.
+    const turned = wrap(place.lng - sun.lng), whole = Math.acos(share) / RAD;
+    at += ((whole - (turned < -90 ? turned + 360 : turned)) / 15) * HOUR;
   }
   return at;
 }
 
 /** The calendar day of an instant where the player is. */
 export const dayOf = (date: Date): Day => ({ year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() });
-
-/** Half a sunset line: from the end near one pole to the end near the other, west side in daylight. */
-export function sunsetLine(ms: number, steps = 64): Spot[] {
-  const sun = sunAt(ms), down = 90 - SUNSET_ALTITUDE;
-  return Array.from({ length: steps + 1 }, (_, i) => {
-    // Bearing from the point under the sun: north by way of east to south.
-    const bearing = (i / steps) * 180;
-    const lat = Math.asin(sin(sun.lat) * cos(down) + cos(sun.lat) * sin(down) * cos(bearing)) / RAD;
-    const lng = sun.lng + Math.atan2(sin(bearing) * sin(down) * cos(sun.lat), cos(down) - sin(sun.lat) * sin(lat)) / RAD;
-    return { lat, lng: wrap(lng) };
-  });
-}

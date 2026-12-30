@@ -20,7 +20,7 @@ export interface SunsetRound {
   from: number;
   /** Sunset in the right city. The line needs the whole time limit to get there. */
   at: number;
-  /** Middle of the picture: the line on its right, every city still to choose from on its left. */
+  /** Middle of the picture: the line on its right, the cities to choose from around it. */
   view: LatLng;
 }
 
@@ -73,14 +73,13 @@ export function lineAt(lat: number, ms: number): number | null {
 }
 
 const REACH = 60;
-/** Looks at the cities with the line on the right. Null when they do not fit on one side of the globe. */
+/** Looks at the cities with the night on the right. Null when they do not fit on one side of the globe. */
 function viewOf(cities: SunsetCity[], from: number): LatLng | null {
   const lats = cities.map((c) => c.lat), lat = clamp(((Math.min(...lats) + Math.max(...lats)) / 2) * 0.72, -30, 38);
   const line = lineAt(lat, from);
   if (line === null) return null;
   const west = Math.max(...cities.map((c) => wrapLng(line - c.lng)));
-  // Further round only when a city would otherwise lie on the edge.
-  const view = { lat, lng: wrapLng(line - clamp(west - 46, 34, 48)) }, middle = toVec3(view.lat, view.lng);
+  const view = { lat, lng: wrapLng(line - clamp(west / 2 + 6, 22, 48)) }, middle = toVec3(view.lat, view.lng);
   return cities.every((c) => angleBetween(middle, toVec3(c.lat, c.lng)) < REACH * RAD) ? view : null;
 }
 
