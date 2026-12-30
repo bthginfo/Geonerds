@@ -61,7 +61,7 @@ export function gameJsonLd(game: GameConfig, locale: Locale) {
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": ["VideoGame", "WebApplication"], name: about.name, url, description: about.short, inLanguage: locale,
+        "@type": ["VideoGame", "WebApplication"], name: about.name, url, description: about.short, image: `${SITE_URL}/covers/${game.id}-960.webp`, inLanguage: locale,
         genre: ["Geography", "Educational", about.category].filter(Boolean), gamePlatform: "Web browser", operatingSystem: "Any",
         applicationCategory: "GameApplication", playMode: "SinglePlayer", isAccessibleForFree: true,
         offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" }, isPartOf: { "@id": `${SITE_URL}/#website` },
