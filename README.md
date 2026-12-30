@@ -89,10 +89,10 @@ and the FAQ are built from the registry, so a new game appears there by itself.
 | **The Great Journey Home** | `journey-home` | Get everyone home by train in time for the Lunar New Year dinner. |
 | **Lantern Light** | `sunset-lanterns` | Follow the sunset around the Earth and light a lantern in each city it reaches. |
 | **Halfway Hearts** | `halfway-hearts` | Where exactly is halfway between two cities? |
-| **Powder Planet** | `powder-planet` | Throw coloured powder at the countries on call. |
+| **Powder Planet** | `powder-planet` | Throw coloured powder at the right countries. |
 | **Fool’s Atlas** | `fools-atlas` | Every map hides a prank. Can you spot it? |
 | **Chick Parade** | `chick-parade` | Hop across a 3D globe, hatch the right eggs and lead the chicks to Easter Island. |
-| **Midsummer Sun** | `midsummer-sun` | How long is the day in Cairo? Turn the flower wreath. |
+| **Midsummer Sun** | `midsummer-sun` | How long is the day in Cairo? Pull the flower wreath. |
 | **Sea of Lights** | `sea-of-lights` | Every lamp switches its neighbours too. |
 | **Ghost Countries** | `ghost-countries` | They no longer exist. Where do they haunt today? |
 | **Advent Calendar** | `advent-calendar` | A little puzzle every day from 1 to 24 December. |
